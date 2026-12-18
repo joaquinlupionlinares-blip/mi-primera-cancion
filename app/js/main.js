@@ -1,6 +1,8 @@
 // Mi Primera Canción · controlador de pantallas.
 import { STYLES, getStyle, customStyle, chordOf } from './music/styles.js';
 import { PIECES, CATEGORIES, LEVELS, getPiece } from './music/repertoire.js';
+import { transcribe } from './music/transcribe.js';
+import { monoSlice, detectNotes } from './app/transcriber.js';
 import { parseAbc, notesToAbc, keySignature } from './music/abc.js';
 import { mountScore } from './app/score.js';
 import { parseChord, chordNameEs, NOTE_NAMES } from './music/theory.js';
@@ -39,18 +41,21 @@ function go(screen) {
   history.pushState({ screen }, '');
 }
 window.addEventListener('popstate', () => { stopAll(); closeAllModals(); S.screen = backOf(S.screen); render(); });
-const backOf = (s) => ({ instrumento: 'home', bases: S.mode === 'ensayar' ? 'instrumento' : 'home', ensayo: 'bases', cancion: 'home', canciones: 'home', afinador: S.tunerFrom, repertorio: 'home', pieza: 'repertorio', editor: 'repertorio' }[s] || 'home');
+const backOf = (s) => ({ instrumento: 'home', bases: S.mode === 'ensayar' ? 'instrumento' : 'home', ensayo: 'bases', cancion: 'home', canciones: 'home', afinador: S.tunerFrom, repertorio: 'home', pieza: 'repertorio', editor: 'repertorio', sacar: 'repertorio' }[s] || 'home');
 
 function stopAll() {
   audio.transport?.stop();
   if (liveRec) cancelLiveRec();
   S.previewId = null;
   kb?.destroy(); kb = null;
+  trStopPreview();
+  if (trTimer) { clearInterval(trTimer); trTimer = null; audio.recorder?.stop().catch(() => {}); S.tr = { step: 'pick' }; }
+  trJob++;
 }
 
 function render() {
   pzScore = null;
-  const f = { home, instrumento, bases, ensayo, cancion, canciones, afinador, repertorio, pieza, editor }[S.screen] || home;
+  const f = { home, instrumento, bases, ensayo, cancion, canciones, afinador, repertorio, pieza, editor, sacar }[S.screen] || home;
   app.innerHTML = f();
   after[S.screen]?.();
 }
@@ -481,7 +486,10 @@ function repertorio() {
   const list = mine ? (S.myPieces || []) : PIECES.filter((p) => S.repCat === 'todas' || p.cat === S.repCat).sort((a, b) => a.level - b.level);
   return `${top('🎼 Tocar canciones')}
   <div class="chips cat-chips">${cats.map((c) => `<button class="chip ${S.repCat === c.id ? 'on' : ''}" data-act="rep-cat" data-id="${c.id}">${c.emoji} ${c.name}</button>`).join('')}</div>
-  ${mine ? `<div class="card"><p style="margin:0 0 10px">Escribe nota a nota cualquier canción que tengas en papel, también las de ahora. Se guarda solo en este móvil.</p><button class="btn primary" data-act="ed-new"><span class="ico">✏️</span> Escribir una melodía</button></div>` : ''}
+  ${mine ? `<div class="card"><p style="margin:0 0 10px">Tus canciones: sácalas de una canción que te guste o escríbelas nota a nota. Se guardan solo en este móvil.</p>
+    <div class="stack"><button class="btn primary" data-act="go-sacar"><span class="ico">🎧</span> Sacar la partitura de una canción</button>
+    <button class="btn" data-act="ed-new"><span class="ico">✏️</span> Escribir una melodía</button></div></div>`
+    : `<button class="tr-banner" data-act="go-sacar"><span class="ico">🎧</span><span><b>¿Te gusta una canción que no está?</b><small>Sácale la partitura: cántala o deja que la app la escuche.</small></span><span aria-hidden="true">›</span></button>`}
   <div class="piece-list">${list.map((p) => `<button class="piece-card" data-act="open-piece" data-id="${esc(p.id)}">
       <span class="pc-emoji">${p.mine ? '✏️' : catOf(p).emoji}</span>
       <span class="pc-main"><b>${esc(p.title)}</b><small>${esc(p.origin)}</small></span>
@@ -597,36 +605,96 @@ const ED_BPM = [[70, '🐢', 'Lenta'], [90, '🙂', 'Normal'], [112, '🐇', 'R�
 
 function editor() {
   const e = S.ed;
-  return `${top(e.id ? '✏️ Editar mi melodía' : '✏️ Escribir mi melodía')}
+  const fr = e.from;
+  const banner = fr ? `<p class="piece-note">🎧 <b>Borrador sacado ${fr.kind === 'canto' ? 'de tu voz' : 'de la canción'}.</b> Escúchalo y <b>toca cualquier nota de la partitura</b> para cambiarla.${fr.shift ? ` La he pasado de ${esc(fr.fromKey)} a ${esc(fr.toKey)} para que sea cómoda en el violín.` : ''}</p>` : '';
+  return `${top(e.id ? '✏️ Editar mi melodía' : fr ? '🎧 Mi canción sacada' : '✏️ Escribir mi melodía')}
+  ${banner}
   <div class="card score-card"><div class="score" id="score"></div><p class="sub center" id="ed-count"></p></div>
   <div id="ed-tools">${edToolsHtml()}</div>
   ${keyboardHtml(S.kbLo)}
-  <div class="chips" style="margin-top:10px"><button class="chip" data-act="ed-rest">🤫 Silencio</button><button class="chip" data-act="ed-undo">⌫ Borrar la última</button></div>
-  <details class="more" ${e.id ? '' : 'open'}><summary>⚙️ Título, compás y tonalidad</summary>
+  <div id="ed-actions">${edActionsHtml()}</div>
+  <details class="more" ${e.id || fr ? '' : 'open'}><summary>⚙️ Título, compás y tonalidad</summary>
     <label class="field">Título<input id="ed-title" value="${esc(e.title)}" maxlength="60" placeholder="Mi melodía"></label>
     <div id="ed-settings">${edSettingsHtml()}</div>
   </details>
-  <div class="sticky-actions">
+  <div class="sticky-actions ed-bar">
     <button class="btn quiet" data-act="ed-play"><span class="ico">▶</span> Escuchar</button>
     <button class="btn ok" data-act="ed-save" id="ed-save"><span class="ico">💾</span> Guardar</button>
   </div>
   ${e.id ? '<button class="btn quiet small" style="margin-top:14px" data-act="ed-del">🗑️ Borrar esta melodía</button>' : ''}`;
 }
+const DOTTED = (d) => [0.75, 1.5, 3, 6].includes(d);
 function edToolsHtml() {
   const e = S.ed;
+  const n = e.sel !== null && e.sel !== undefined ? e.notes[e.sel] : null;
+  if (n) {
+    const base = DOTTED(n.d) ? n.d / 1.5 : n.d;
+    const name = n.midi === null ? 'silencio' : (edFlat[edMap.indexOf(e.sel)]?.name || '');
+    return `<div class="sel-bar"><button class="chip" data-act="ed-prev" aria-label="Nota anterior">◀</button>
+      <b>Nota ${e.sel + 1} de ${e.notes.length}${name ? ` · ${esc(name)}` : ''}</b>
+      <button class="chip" data-act="ed-next" aria-label="Nota siguiente">▶</button></div>
+    <div class="label">Duración de esta nota</div>
+    <div class="seg dur-seg">${ED_DURS.map(([d, nm, sub]) => `<button class="${base === d ? 'sel' : ''}" data-act="ed-dur" data-id="${d}">${nm}<small>${sub}</small></button>`).join('')}</div>
+    <div class="chips" style="margin-top:8px"><button class="chip ${DOTTED(n.d) ? 'on' : 'off'}" data-act="ed-dot" aria-pressed="${DOTTED(n.d)}">• Con puntillo (+ la mitad)</button></div>
+    <p class="sub" style="margin:6px 4px 0">Toca una tecla para cambiar la nota.</p>`;
+  }
   return `<div class="label">Duración de la próxima nota</div>
-  <div class="seg dur-seg">${ED_DURS.map(([d, n, sub]) => `<button class="${e.dur === d ? 'sel' : ''}" data-act="ed-dur" data-id="${d}">${n}<small>${sub}</small></button>`).join('')}</div>
+  <div class="seg dur-seg">${ED_DURS.map(([d, nm, sub]) => `<button class="${e.dur === d ? 'sel' : ''}" data-act="ed-dur" data-id="${d}">${nm}<small>${sub}</small></button>`).join('')}</div>
   <div class="chips" style="margin-top:8px"><button class="chip ${e.dot ? 'on' : 'off'}" data-act="ed-dot" aria-pressed="${e.dot}">• Con puntillo (+ la mitad)</button></div>`;
+}
+function edActionsHtml() {
+  const e = S.ed;
+  if (e.sel !== null && e.sel !== undefined && e.notes[e.sel]) {
+    return `<div class="chips" style="margin-top:10px"><button class="chip" data-act="ed-rest">🤫 Silencio</button><button class="chip" data-act="ed-insert">➕ Otra nota detrás</button>
+      <button class="chip" data-act="ed-remove">🗑️ Borrar esta nota</button><button class="chip on" data-act="ed-done">✓ Listo</button></div>`;
+  }
+  return `<div class="chips" style="margin-top:10px"><button class="chip" data-act="ed-rest">🤫 Silencio</button><button class="chip" data-act="ed-undo">⌫ Borrar la última</button></div>
+    ${e.notes.length ? '<p class="sub" style="margin:6px 4px 0">Toca una nota de la partitura para cambiarla.</p>' : ''}`;
 }
 function edSettingsHtml() {
   const e = S.ed;
+  const bpms = e.from && !ED_BPM.some(([b]) => b === e.from.origBpm) ? [[e.from.origBpm, '🎵', 'Como la canción'], ...ED_BPM] : ED_BPM;
   return `<div class="label">Compás</div><div class="seg">${[[4, '4 tiempos (4/4)'], [3, '3 tiempos (3/4)']].map(([m, l]) => `<button class="${e.meter === m ? 'sel' : ''}" data-act="ed-meter" data-id="${m}">${l}</button>`).join('')}</div>
+  ${e.from ? `<div class="label">Rayas de compás</div><p class="sub" style="margin:0 4px 6px">Si los compases no empiezan donde la música carga el golpe, muévelos.</p>
+  <div class="seg"><button data-act="ed-shift" data-id="-1">◀ Un tiempo antes</button><button data-act="ed-shift" data-id="1">Un tiempo después ▶</button></div>` : ''}
   <div class="label">Tonalidad (como en tu papel)</div><div class="chips">${ED_KEYS.map(([k, l]) => `<button class="chip ${e.key === k ? 'on' : ''}" data-act="ed-key" data-id="${k}">${l}</button>`).join('')}</div>
-  <div class="label">Velocidad</div><div class="seg">${ED_BPM.map(([b, ic, l]) => `<button class="${e.bpm === b ? 'sel' : ''}" data-act="ed-bpm" data-id="${b}"><span class="ico">${ic}</span>${l}</button>`).join('')}</div>`;
+  <div class="label">Velocidad</div><div class="seg">${bpms.map(([b, ic, l]) => `<button class="${e.bpm === b ? 'sel' : ''}" data-act="ed-bpm" data-id="${b}"><span class="ico">${ic}</span>${l}</button>`).join('')}</div>`;
 }
 function edRefreshTools() {
   const t = document.getElementById('ed-tools'); if (t) t.innerHTML = edToolsHtml();
+  const a = document.getElementById('ed-actions'); if (a) a.innerHTML = edActionsHtml();
   const s = document.getElementById('ed-settings'); if (s) s.innerHTML = edSettingsHtml();
+}
+let edFlat = [], edMap = []; // notas dibujadas y a qué nota del editor pertenece cada una
+/** Cada nota dibujada (las largas se parten en varias ligadas) → índice de la nota en el editor; -1 = relleno. */
+function edNoteMap(flat, notes) {
+  const map = [];
+  let idx = 0, acc = 0;
+  for (const f of flat) {
+    map[map.length] = idx < notes.length ? idx : -1;
+    acc += f.d;
+    if (idx < notes.length && acc >= notes[idx].d - 1e-6) { idx++; acc = 0; }
+  }
+  return map;
+}
+function edSelect(i) {
+  const e = S.ed;
+  if (!e.notes.length) return;
+  e.sel = Math.max(0, Math.min(e.notes.length - 1, i));
+  const n = e.notes[e.sel];
+  if (n.midi !== null) edSound(n.midi);
+  edRefreshTools();
+  edRefreshScore();
+}
+function edSound(m) {
+  ensureAudio().then(() => audio.bank.load(audio.ctx, ['piano'])).then(() => audio.bank.play(audio.ctx, audio.liveOut, 'piano', m, audio.ctx.currentTime, 0.7, 0.7, { release: 0.4 })).catch(() => {});
+}
+/** Cambia la nota elegida sin romper la lista (copias, no se modifica en sitio). */
+function edSetSel(patch) {
+  const e = S.ed;
+  e.notes = e.notes.map((n, i) => (i === e.sel ? { ...n, ...patch } : n));
+  edRefreshTools();
+  edRefreshScore();
 }
 function edPiece() {
   const e = S.ed;
@@ -641,23 +709,60 @@ async function edRefreshScore() {
   const sv = document.getElementById('ed-save');
   if (sv) sv.disabled = e.notes.filter((n) => n.midi !== null).length < 4;
   if (!el) return;
-  if (!e.notes.length) { el.innerHTML = '<p class="sub center" style="padding:24px 0">🎼 Aquí aparecerá tu partitura</p>'; return; }
+  if (!e.notes.length) { el.innerHTML = '<p class="sub center" style="padding:24px 0">🎼 Aquí aparecerá tu partitura</p>'; edFlat = []; edMap = []; return; }
   try {
     const pc = edPiece();
     const parsed = parseAbc(pc);
+    const keepY = e.sel !== null && e.sel !== undefined ? window.scrollY : null;
     await mountScore(el, pc, parsed, { names: true, big: true });
-    // Resalta la última nota escrita, no los silencios que rellenan el compás.
-    const flat = parsed.bars.flatMap((b) => b.notes);
-    let fill = (e.meter - (beats % e.meter)) % e.meter;
-    let i = flat.length - 1;
-    while (fill > 1e-6 && i > 0 && flat[i].rest) { fill -= flat[i].d; i--; }
-    el.querySelectorAll('.abcjs-note, .abcjs-rest')[i]?.classList.add('now');
+    edFlat = parsed.bars.flatMap((b) => b.notes);
+    edMap = edNoteMap(edFlat, e.notes);
+    const drawn = el.querySelectorAll('.abcjs-note, .abcjs-rest');
+    if (e.sel !== null && e.sel !== undefined) {
+      edMap.forEach((idx, k) => { if (idx === e.sel) drawn[k]?.classList.add('picked'); });
+      if (keepY !== null) window.scrollTo(0, keepY);
+    } else {
+      // Resalta la última nota escrita, no los silencios que rellenan el compás.
+      drawn[edMap.lastIndexOf(e.notes.length - 1)]?.classList.add('now');
+    }
   } catch (err) { el.innerHTML = `<p class="sub center">${esc(err.message)}</p>`; }
+}
+/** Toque en la partitura: elige la nota dibujada más cercana al dedo. */
+function edScoreTap(ev) {
+  const el = document.getElementById('score');
+  if (!el || !edMap.length) return;
+  const drawn = [...el.querySelectorAll('.abcjs-note, .abcjs-rest')];
+  let best = -1, bestD = Infinity;
+  drawn.forEach((d, k) => {
+    const r = d.getBoundingClientRect();
+    const dx = Math.max(0, Math.abs(ev.clientX - (r.left + r.right) / 2) - r.width / 2);
+    const dy = Math.max(0, Math.abs(ev.clientY - (r.top + r.bottom) / 2) - r.height / 2);
+    const dist = dx + 0.6 * dy;
+    if (dist < bestD) { bestD = dist; best = k; }
+  });
+  if (best < 0 || bestD > 40) return;
+  let idx = edMap[best];
+  if (idx < 0) idx = S.ed.notes.length - 1; // relleno del final: la última nota
+  if (idx === S.ed.sel) { S.ed.sel = null; edRefreshTools(); edRefreshScore(); return; }
+  edSelect(idx);
 }
 function edAdd(midi) {
   const e = S.ed;
+  if (e.sel !== null && e.sel !== undefined && e.notes[e.sel]) { edSetSel({ midi }); return; }
   e.notes = [...e.notes, { midi, d: e.dur * (e.dot ? 1.5 : 1) }];
   if (e.dot) { e.dot = false; edRefreshTools(); }
+  edRefreshScore();
+}
+/** Mueve las rayas de compás un tiempo, poniendo o quitando silencio al principio. */
+function edShift(dir) {
+  const e = S.ed;
+  const first = e.notes[0];
+  if (dir > 0) e.notes = first && first.midi === null ? [{ ...first, d: first.d + 1 }, ...e.notes.slice(1)] : [{ midi: null, d: 1 }, ...e.notes];
+  else if (first && first.midi === null && first.d >= 1) e.notes = first.d > 1 ? [{ ...first, d: first.d - 1 }, ...e.notes.slice(1)] : e.notes.slice(1);
+  else if (first && first.midi === null && first.d === 0.5) e.notes = [{ midi: null, d: e.meter - 0.5 }, ...e.notes.slice(1)];
+  else e.notes = [{ midi: null, d: e.meter - 1 }, ...e.notes];
+  if (e.sel !== null && e.sel !== undefined) e.sel = null;
+  edRefreshTools();
   edRefreshScore();
 }
 function edHints() {
@@ -681,6 +786,7 @@ function mountEdKb() {
 }
 after.editor = () => {
   document.getElementById('ed-title')?.addEventListener('input', (ev) => { S.ed.title = ev.target.value; });
+  document.getElementById('score')?.addEventListener('click', edScoreTap);
   mountEdKb();
   edRefreshScore();
 };
@@ -691,7 +797,9 @@ async function edPlay() {
   await audio.bank.load(audio.ctx, ['piano']);
   const beat = 60 / e.bpm;
   let t = audio.ctx.currentTime + 0.1;
-  for (const n of e.notes) {
+  // con una nota elegida, desde esa nota
+  const from = e.sel !== null && e.sel !== undefined ? e.sel : 0;
+  for (const n of e.notes.slice(from)) {
     if (n.midi !== null) audio.bank.play(audio.ctx, audio.liveOut, 'piano', n.midi, t, n.d * beat * 0.95, 0.6, { release: 0.3 });
     t += n.d * beat;
   }
@@ -708,7 +816,7 @@ async function edSave() {
   const h = harmonize(hn, { bpm: e.bpm, meter: e.meter, bars });
   const chords = Array.from({ length: bars }, (_, k) => h.chords[k] || h.chords[h.chords.length - 1]);
   const piece = {
-    id: e.id || 'mine-' + db.uid('m'), title: (e.title || '').trim() || 'Mi melodía', origin: 'Escrita por ti · solo en este móvil', cat: 'mias', level: 1,
+    id: e.id || 'mine-' + db.uid('m'), title: (e.title || '').trim() || 'Mi melodía', origin: e.from ? 'Sacada de una canción · solo en este móvil' : 'Escrita por ti · solo en este móvil', cat: 'mias', level: 1, from: e.from || null,
     meter: `${e.meter}/4`, unit: '1/8', key: e.key, bpm: e.bpm, bases: e.meter === 3 ? B3 : B4, lic: 'Tuya', mine: true,
     abc: notesToAbc(e.notes, { meter: e.meter, key: e.key, chords }), notes: e.notes.map((n) => ({ ...n })),
   };
@@ -730,6 +838,214 @@ async function edDelete() {
   S.myPieces = list;
   S.piece = null;
   go('repertorio');
+}
+
+// ---------------------------------------------------------------- sacar la partitura de una canción
+// El audio no se guarda ni sale del móvil: se escucha, se sacan las notas y se olvida.
+let trBuf = null; // AudioBuffer de la canción o de la grabación
+let trPrev = null; // trozo sonando
+let trTimer = null;
+let trJob = 0;
+const TR_KIND = {
+  canto: { ico: '🎤', name: 'Cántala o tararéala', mode: 'solo' },
+  altavoz: { ico: '🔊', name: 'Que escuche la canción', mode: 'mix' },
+  archivo: { ico: '📁', name: 'Desde un archivo', mode: 'mix' },
+  encima: { ico: '🎤', name: 'Mi voz cantándola encima', mode: 'solo' },
+};
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+function sacar() {
+  const t = S.tr || (S.tr = { step: 'pick' });
+  const head = top('🎧 Sacar la partitura');
+  if (t.step === 'pick') {
+    return `${head}
+    <p class="sub center">La app escucha una canción y escribe su melodía en una partitura que puedes corregir y tocar.</p>
+    <div class="tr-options">
+      <button class="btn primary tr-opt" data-act="tr-start" data-id="canto"><span class="ico">🎤</span>Cántala o tararéala<small>Lo que mejor sale. Escucha la canción con auriculares en otro aparato y cántala aquí.</small></button>
+      <button class="btn tr-opt" data-act="tr-start" data-id="altavoz"><span class="ico">🔊</span>Que escuche la canción<small>Ponla en otro móvil, altavoz u ordenador, cerca de este. Sale un borrador con bastantes notas que corregir.</small></button>
+      <button class="btn tr-opt" data-act="tr-file"><span class="ico">📁</span>Desde un archivo<small>Una canción que tengas en el móvil (mp3, m4a, wav…). Luego podrás cantarla encima para que salga mejor.</small></button>
+      <input type="file" id="tr-input" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" hidden>
+    </div>
+    ${t.err ? `<p class="piece-note">⚠️ ${esc(t.err)}</p>` : ''}
+    <div class="card tr-info">
+      <p><b>¿Y Spotify o YouTube?</b> No dejan que otras apps cojan su música, así que no sirve pegar un enlace. Ponla en otro aparato y elige «Que escuche la canción», o cántala tú.</p>
+      <p>La app saca la <b>melodía</b> (lo que se canta), no los acordes ni la letra. Con la canción entera sale un borrador que habrá que corregir; cantada sale mucho mejor.</p>
+      <p>🔒 Todo pasa en este móvil: la canción no se sube a ningún sitio ni se guarda. Solo se guardan las notas, si tú quieres.</p>
+    </div>`;
+  }
+  if (t.step === 'mic') {
+    const k = TR_KIND[t.kind];
+    return `${head}
+    <div class="card center tr-rec">
+      <div class="tr-big">${k.ico}</div>
+      <p><b>${t.kind === 'canto' ? 'Canta o tararea la melodía, clara y sin prisa.' : t.kind === 'encima' ? '¡Canta la melodía mientras suena!' : 'Pon la canción y acerca este móvil al altavoz.'}</b></p>
+      <p class="sub">${t.kind === 'canto' ? 'Con «na-na-na» o «la-la-la» basta. Mejor sin música de fondo. Con 20 o 30 segundos es suficiente.' : t.kind === 'encima' ? 'Con auriculares sale mucho mejor: así el micro solo oye tu voz. Para sola al acabar el trozo.' : 'Mejor el estribillo, con el volumen alto y sin hablar. Con 20 o 30 segundos es suficiente.'}</p>
+      <div class="tr-timer" id="tr-timer">0:00</div>
+      <div class="meter"><i id="tr-level"></i></div>
+      <button class="btn rec" data-act="tr-stop" style="margin-top:14px"><span class="ico">■</span> Ya está</button>
+    </div>`;
+  }
+  if (t.step === 'trim') {
+    const k = TR_KIND[t.kind];
+    const dur = trBuf ? trBuf.duration : 0;
+    const lens = [15, 30, 45].filter((l) => l < dur - 1);
+    const lenBtns = [...lens.map((l) => [l, `${l} s`]), ...(dur <= 46 ? [[Math.ceil(dur), `Todo (${Math.round(dur)} s)`]] : [])];
+    return `${head}
+    <div class="card">
+      <p style="margin:0 0 8px"><b>${k.ico} ${esc(t.name || k.name)}</b> · ${mmss(dur)}</p>
+      ${dur > t.len + 1 ? `<label class="field">Empieza en <b id="tr-start-lbl">${mmss(t.start)}</b>
+        <input type="range" id="tr-start" min="0" max="${Math.max(0, Math.floor(dur - 5))}" step="1" value="${t.start}"></label>
+        <p class="sub" style="margin:2px 0 8px">Elige el trozo que quieres tocar, por ejemplo el estribillo.</p>` : ''}
+      ${lenBtns.length > 1 ? `<div class="label">Cuánto escuchar</div><div class="seg">${lenBtns.map(([l, lab]) => `<button class="${t.len === l ? 'sel' : ''}" data-act="tr-len" data-id="${l}">${lab}</button>`).join('')}</div>` : ''}
+      <div class="chips" style="margin-top:10px"><button class="chip ${trPrev ? 'on' : ''}" data-act="tr-preview">${trPrev ? '■ Parar' : '▶ Escuchar este trozo'}</button></div>
+      <div class="label">¿Qué se oye?</div>
+      <div class="seg"><button class="${t.mode === 'solo' ? 'sel' : ''}" data-act="tr-mode" data-id="solo"><span class="ico">🎤</span>Solo una voz o instrumento</button>
+        <button class="${t.mode === 'mix' ? 'sel' : ''}" data-act="tr-mode" data-id="mix"><span class="ico">🎸</span>Canción con instrumentos</button></div>
+    </div>
+    ${t.mode === 'mix' && t.kind !== 'altavoz' ? `<div class="card tr-over"><p style="margin:0 0 8px">💡 <b>Sale mucho mejor si la cantas tú.</b> Ponte auriculares, toca el botón y canta la melodía mientras suena este trozo.</p>
+      <button class="btn" data-act="tr-over"><span class="ico">🎤</span> Cantarla encima</button></div>` : ''}
+    ${t.err ? `<p class="piece-note">⚠️ ${esc(t.err)}</p>` : ''}
+    <div class="sticky-actions">
+      <button class="btn quiet" data-act="tr-reset"><span class="ico">↺</span> Otra</button>
+      <button class="btn primary" data-act="tr-go"><span class="ico">✨</span> Sacar la partitura</button>
+    </div>`;
+  }
+  // trabajando
+  return `${head}
+  <div class="card center tr-rec">
+    <div class="tr-big">🎧</div>
+    <p><b id="tr-phase">${t.phase || 'Preparando…'}</b></p>
+    <div class="meter"><i id="tr-prog" style="width:${Math.round((t.progress || 0) * 100)}%"></i></div>
+    <p class="sub">Puede tardar más o menos lo que dura el trozo. No cierres la app.</p>
+  </div>`;
+}
+
+after.sacar = () => {
+  const inp = document.getElementById('tr-input');
+  inp?.addEventListener('change', () => { const f = inp.files?.[0]; if (f) trLoadFile(f); });
+  const r = document.getElementById('tr-start');
+  r?.addEventListener('input', () => { S.tr.start = Number(r.value); document.getElementById('tr-start-lbl').textContent = mmss(S.tr.start); trStopPreview(); });
+  r?.addEventListener('change', () => render());
+};
+
+function trStopPreview() {
+  if (trPrev) { try { trPrev.stop(); } catch { /* ya parado */ } trPrev = null; }
+}
+
+function trReady(kind, buf, name) {
+  trBuf = buf;
+  const dur = buf.duration;
+  S.tr = { step: 'trim', kind, name, mode: TR_KIND[kind].mode, start: 0, len: dur <= 46 ? Math.ceil(dur) : 30, err: null };
+  render();
+}
+
+async function trLoadFile(file) {
+  if (file.size > 40 * 1024 * 1024) { S.tr = { step: 'pick', err: 'Ese archivo es muy grande. Prueba con una canción de menos de 40 MB.' }; render(); return; }
+  try {
+    await ensureAudio();
+    // se decodifica ya a 22 050 Hz: es lo que usa el oído de la app y ocupa la mitad de memoria
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const dec = new OAC(1, 1, 22050);
+    const bytes = await file.arrayBuffer();
+    const buf = await new Promise((res, rej) => { const p = dec.decodeAudioData(bytes, res, rej); if (p && p.then) p.then(res, rej); });
+    trReady('archivo', buf, file.name.replace(/\.[^.]+$/, ''));
+  } catch {
+    S.tr = { step: 'pick', err: 'No he podido abrir ese archivo. Prueba con un mp3 o m4a.' };
+    render();
+  }
+}
+
+async function trStartMic(kind, over = null) {
+  try { await ensureAudio(); } catch (e) { S.tr = { step: 'pick', err: e.message }; render(); return; }
+  audio.transport?.stop();
+  trStopPreview();
+  if (!(await ensureMic())) { S.tr = over ? { ...S.tr } : { step: 'pick' }; render(); return; }
+  const limit = over ? over.len + 0.5 : 60;
+  S.tr = { step: 'mic', kind };
+  render();
+  if (over) {
+    // la canción suena (mejor por auriculares) mientras se graba la voz
+    const src = audio.ctx.createBufferSource();
+    src.buffer = trBuf;
+    src.connect(audio.liveOut);
+    src.start(audio.ctx.currentTime + 0.15, over.start, over.len);
+    trPrev = src;
+  }
+  audio.recorder.start();
+  const t0 = performance.now();
+  trTimer = setInterval(() => {
+    const s = (performance.now() - t0) / 1000;
+    const tm = document.getElementById('tr-timer');
+    if (tm) tm.textContent = mmss(s);
+    const lv = document.getElementById('tr-level');
+    if (lv) lv.style.width = `${Math.min(100, Math.round(audio.recorder.level().rms * 400))}%`;
+    if (s >= limit || S.screen !== 'sacar') trStopMic();
+  }, 100);
+}
+
+async function trStopMic() {
+  clearInterval(trTimer); trTimer = null;
+  if (!audio.recorder) return;
+  const { data, sampleRate } = await audio.recorder.stop();
+  trStopPreview();
+  if (S.screen !== 'sacar') return;
+  if (data.length < sampleRate * 3) { S.tr = { step: 'pick', err: 'Ha sido muy corto. Graba al menos 5 segundos.' }; render(); return; }
+  const buf = audio.ctx.createBuffer(1, data.length, sampleRate);
+  buf.copyToChannel(data, 0);
+  const kind = S.tr.kind;
+  trReady(kind, buf, kind === 'altavoz' ? 'Canción escuchada' : 'Mi voz');
+}
+
+async function trGo() {
+  trStopPreview();
+  const t = S.tr;
+  const job = ++trJob;
+  const { data, sr } = monoSlice(trBuf, t.start, t.len);
+  S.tr = { ...t, step: 'work', progress: 0, phase: 'Preparando el oído de la app…' };
+  render();
+  const setP = (p, ph) => {
+    S.tr.progress = p;
+    S.tr.phase = ph === 'model' ? 'Preparando el oído de la app… (la primera vez descarga 2 MB)' : ph === 'listen' ? `Escuchando la canción… ${Math.round(p * 100)} %` : 'Escribiendo las notas…';
+    const b = document.getElementById('tr-prog'); if (b) b.style.width = `${Math.round(p * 100)}%`;
+    const ph2 = document.getElementById('tr-phase'); if (ph2) ph2.textContent = S.tr.phase;
+  };
+  try {
+    const raw = await detectNotes(data, sr, { onProgress: setP });
+    setP(1, 'write');
+    const res = transcribe(raw, { mode: t.mode });
+    if (S.screen !== 'sacar' || job !== trJob) return;
+    if (res.notes.filter((n) => n.midi !== null).length < 4) {
+      S.tr = { ...t, step: 'trim', err: 'No he encontrado una melodía clara en este trozo. Prueba con otro trozo, súbele el volumen o cántala.' };
+      render();
+      return;
+    }
+    const bpm = Math.max(50, Math.min(140, res.bpm));
+    S.ed = {
+      id: null, title: t.kind === 'archivo' ? t.name : '', meter: res.meter, key: res.key, bpm, notes: res.notes, dur: 1, dot: false, sel: null,
+      from: { kind: t.kind, mode: t.mode, origBpm: bpm, fromKey: res.from, toKey: res.to, shift: res.shift },
+    };
+    trBuf = null;
+    S.tr = { step: 'pick' };
+    history.replaceState({ screen: 'repertorio' }, '');
+    go('editor');
+  } catch (e) {
+    if (job !== trJob) return;
+    S.tr = { ...t, step: 'trim', err: `No he podido escuchar la canción en este móvil (${e.message}).` };
+    render();
+  }
+}
+
+async function trPreview() {
+  if (trPrev) { trStopPreview(); render(); return; }
+  await ensureAudio();
+  const t = S.tr;
+  const s = audio.ctx.createBufferSource();
+  s.buffer = trBuf;
+  s.connect(audio.liveOut);
+  s.start(audio.ctx.currentTime + 0.05, t.start, t.len);
+  s.onended = () => { if (trPrev === s) { trPrev = null; if (S.screen === 'sacar') render(); } };
+  trPrev = s;
+  render();
 }
 
 // ============================================================ afinador
@@ -1186,12 +1502,36 @@ const A = {
   'pz-guide': () => { S.p.guide = !S.p.guide; liveArr(); rerenderPractice(); },
   'pz-all': () => { S.p.sel = null; restartPractice(); },
   'sc-opt': (el) => { const k = el.dataset.id; S.scoreOpts[k] = !S.scoreOpts[k]; if (k === 'big') S.p.sel = null; rerenderPractice(); },
-  'pz-edit': () => { const pc = S.piece; S.ed = { id: pc.id, title: pc.title, meter: Number(pc.meter[0]), key: pc.key, bpm: pc.bpm, notes: pc.notes.map((n) => ({ ...n })), dur: 1, dot: false }; go('editor'); },
-  'ed-new': () => { S.ed = { id: null, title: '', meter: 4, key: 'D', bpm: 90, notes: [], dur: 1, dot: false }; go('editor'); },
-  'ed-dur': (el) => { S.ed.dur = Number(el.dataset.id); edRefreshTools(); },
-  'ed-dot': () => { S.ed.dot = !S.ed.dot; edRefreshTools(); },
+  'pz-edit': () => { const pc = S.piece; S.ed = { id: pc.id, title: pc.title, meter: Number(pc.meter[0]), key: pc.key, bpm: pc.bpm, notes: pc.notes.map((n) => ({ ...n })), dur: 1, dot: false, sel: null, from: pc.from || null }; go('editor'); },
+  'ed-new': () => { S.ed = { id: null, title: '', meter: 4, key: 'D', bpm: 90, notes: [], dur: 1, dot: false, sel: null, from: null }; go('editor'); },
+  'ed-dur': (el) => {
+    const d = Number(el.dataset.id), e = S.ed;
+    if (e.sel !== null && e.sel !== undefined && e.notes[e.sel]) { edSetSel({ d: DOTTED(e.notes[e.sel].d) ? d * 1.5 : d }); return; }
+    e.dur = d; edRefreshTools();
+  },
+  'ed-dot': () => {
+    const e = S.ed;
+    if (e.sel !== null && e.sel !== undefined && e.notes[e.sel]) { const d = e.notes[e.sel].d; edSetSel({ d: DOTTED(d) ? d / 1.5 : d * 1.5 }); return; }
+    e.dot = !e.dot; edRefreshTools();
+  },
   'ed-rest': () => edAdd(null),
-  'ed-undo': () => { S.ed.notes.pop(); edRefreshScore(); },
+  'ed-undo': () => { S.ed.notes = S.ed.notes.slice(0, -1); edRefreshScore(); },
+  'ed-prev': () => edSelect(S.ed.sel - 1),
+  'ed-next': () => edSelect(S.ed.sel + 1),
+  'ed-done': () => { S.ed.sel = null; edRefreshTools(); edRefreshScore(); },
+  'ed-remove': () => { const e = S.ed; e.notes = e.notes.filter((_, i) => i !== e.sel); e.sel = e.notes.length ? Math.min(e.sel, e.notes.length - 1) : null; edRefreshTools(); edRefreshScore(); },
+  'ed-insert': () => { const e = S.ed; const n = e.notes[e.sel]; e.notes = [...e.notes.slice(0, e.sel + 1), { midi: n.midi, d: n.d }, ...e.notes.slice(e.sel + 1)]; edSelect(e.sel + 1); },
+  'ed-shift': (el) => edShift(Number(el.dataset.id)),
+  'go-sacar': () => { ensureAudio().catch(() => {}); S.tr = { step: 'pick' }; go('sacar'); },
+  'tr-start': (el) => trStartMic(el.dataset.id),
+  'tr-file': () => document.getElementById('tr-input')?.click(),
+  'tr-stop': () => trStopMic(),
+  'tr-len': (el) => { S.tr.len = Number(el.dataset.id); trStopPreview(); render(); },
+  'tr-mode': (el) => { S.tr.mode = el.dataset.id; render(); },
+  'tr-preview': () => trPreview(),
+  'tr-reset': () => { trStopPreview(); trBuf = null; S.tr = { step: 'pick' }; render(); },
+  'tr-go': () => trGo(),
+  'tr-over': () => trStartMic('encima', { start: S.tr.start, len: S.tr.len }),
   'ed-meter': (el) => { S.ed.meter = Number(el.dataset.id); edRefreshTools(); edRefreshScore(); },
   'ed-key': (el) => { S.ed.key = el.dataset.id; edRefreshTools(); edRefreshScore(); edHints(); },
   'ed-bpm': (el) => { S.ed.bpm = Number(el.dataset.id); edRefreshTools(); },

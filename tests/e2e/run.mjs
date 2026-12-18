@@ -465,8 +465,127 @@ async function flowPartituras() {
   } finally { await b.close(); }
 }
 
+/** WAV mono de 16 bits con una melodía de tonos con armónicos (como un instrumento sencillo). */
+function melodyWav(file, midis, beats, bpm = 100, sr = 22050) {
+  const beat = 60 / bpm;
+  const total = beats.reduce((a, b) => a + b, 0) * beat + 1.5;
+  const x = new Float32Array(Math.ceil(total * sr));
+  let t = 0.5;
+  midis.forEach((m, i) => {
+    const f = 440 * 2 ** ((m - 69) / 12), s0 = Math.round(t * sr), n = Math.round(beats[i] * beat * 0.9 * sr);
+    for (let k = 0; k < n; k++) {
+      const env = Math.min(1, k / 150) * Math.exp(-k / sr * 1.2) * Math.min(1, (n - k) / 300);
+      let v = 0;
+      for (let h = 1; h <= 6; h++) v += Math.sin(2 * Math.PI * f * h * k / sr) / h;
+      x[s0 + k] += 0.3 * env * v;
+    }
+    t += beats[i] * beat;
+  });
+  const buf = Buffer.alloc(44 + x.length * 2);
+  buf.write('RIFF', 0); buf.writeUInt32LE(36 + x.length * 2, 4); buf.write('WAVEfmt ', 8); buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(sr, 24); buf.writeUInt32LE(sr * 2, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34);
+  buf.write('data', 36); buf.writeUInt32LE(x.length * 2, 40);
+  for (let i = 0; i < x.length; i++) buf.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(x[i] * 32767))), 44 + i * 2);
+  writeFileSync(file, buf);
+}
+
+async function flowSacar() {
+  const F = 'Chromium · Sacar la partitura';
+  const fake = join(ROOT, 'tests', 'fixtures', 'violin_take.wav');
+  const { b, p, errors } = await newPage(chromium, devices['Pixel 7'], ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fake}`, '--autoplay-policy=no-user-gesture-required']);
+  // «Estrellita» en Do a 100 pulsos por minuto
+  const truth = [60, 60, 67, 67, 69, 69, 67, 65, 65, 64, 64, 62, 62, 60];
+  const beats = [1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2];
+  mkdirSync(join(ROOT, 'test-results'), { recursive: true });
+  const wav = join(ROOT, 'test-results', 'estrellita_prueba.wav');
+  melodyWav(wav, truth, beats);
+  try {
+    await p.goto(URL0);
+    await act(p, 'go-repertorio');
+    await p.waitForSelector('.tr-banner');
+    await act(p, 'go-sacar');
+    await p.waitForSelector('[data-act=tr-file]');
+    const info = await S(p, () => document.querySelector('.tr-info')?.textContent || '');
+    rec(F, 'Explica por qué no sirve un enlace de Spotify o YouTube y que nada sale del móvil', /Spotify/.test(info) && /no se sube/.test(info));
+
+    await p.setInputFiles('#tr-input', wav);
+    await waitFor(p, () => window.__mpc.S.tr?.step === 'trim', 15000);
+    const trim = await S(p, () => ({ step: window.__mpc.S.tr.step, len: window.__mpc.S.tr.len, mode: window.__mpc.S.tr.mode }));
+    rec(F, 'Abre un archivo de audio y deja elegir el trozo', trim.step === 'trim' && trim.len > 0, JSON.stringify(trim));
+    await act(p, 'tr-mode', 'solo');
+    const t0 = Date.now();
+    await act(p, 'tr-go');
+    const sawProgress = await waitFor(p, () => window.__mpc.S.tr?.step === 'work' && !!document.getElementById('tr-prog'), 5000);
+    const done = await waitFor(p, () => window.__mpc.S.screen === 'editor' && !!document.querySelector('#score svg'), 180000);
+    const ed = await S(p, () => { const e = window.__mpc.S.ed; return { notes: e.notes.filter((n) => n.midi !== null).map((n) => n.midi), key: e.key, bpm: e.bpm, from: e.from, banner: !!document.querySelector('.piece-note') }; });
+    const shift = ed.notes.length ? ed.notes[0] - truth[0] : 0;
+    const same = ed.notes.filter((m, i) => truth[i] !== undefined && m - truth[i] === shift).length;
+    rec(F, 'Saca la melodía, la pasa a una tonalidad fácil y la abre en el editor con aviso de borrador',
+      sawProgress && done && same >= 12 && ed.notes.length <= 16 && ed.banner && ed.from && Math.abs(ed.bpm - 100) <= 2,
+      `${((Date.now() - t0) / 1000).toFixed(0)} s · ${same}/${truth.length} notas iguales · ${ed.notes.length} notas · ${ed.key} · ${ed.bpm} bpm · de ${ed.from?.fromKey} a ${ed.from?.toKey}`);
+
+    // corregir: tocar la tercera nota de la partitura, cambiarla con el teclado, cambiar su duración
+    const pos = await S(p, () => { const d = window.__mpc.S.ed.notes; const el = [...document.querySelectorAll('#score .abcjs-note')][2]; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, n: d.length }; });
+    await p.mouse.click(pos.x, pos.y);
+    await p.waitForTimeout(300);
+    const sel = await S(p, () => window.__mpc.S.ed.sel);
+    const before = await S(p, () => window.__mpc.S.ed.notes.map((n) => ({ ...n })));
+    await p.locator('#kb .w').nth(0).click(); // Do: distinta de la nota elegida (La)
+    await act(p, 'ed-dur', '2');
+    await p.waitForTimeout(300);
+    const after = await S(p, () => ({ notes: window.__mpc.S.ed.notes.map((n) => ({ ...n })), picked: document.querySelectorAll('#score .picked').length, bar: document.querySelector('.sel-bar')?.textContent || '' }));
+    const changed = after.notes[sel] && after.notes[sel].midi !== before[sel].midi && after.notes[sel].d === 2 && after.notes.length === before.length;
+    rec(F, 'Tocar una nota de la partitura la elige; el teclado y la duración la cambian', sel !== null && changed && after.picked >= 1 && /Nota/.test(after.bar), `elegida ${sel} · ${JSON.stringify(before[sel])} → ${JSON.stringify(after.notes[sel])}`);
+    await act(p, 'ed-remove');
+    const removed = await S(p, () => window.__mpc.S.ed.notes.length);
+    await act(p, 'ed-done');
+    await p.click('details.more summary');
+    await act(p, 'ed-shift', '1');
+    const shifted = await S(p, () => window.__mpc.S.ed.notes[0]);
+    rec(F, 'Borrar una nota y mover las rayas de compás', removed === before.length - 1 && shifted.midi === null, `${before.length} → ${removed} notas · primera: ${JSON.stringify(shifted)}`);
+    await p.fill('#ed-title', 'Estrellita sacada');
+    await act(p, 'ed-save');
+    await waitFor(p, () => window.__mpc.S.screen === 'pieza' && !!document.querySelector('#score svg'), 15000);
+    const saved = await S(p, async () => { const l = await window.__mpc.db.getMeta('myPieces'); return { n: l.length, title: l[0].title, origin: l[0].origin, from: !!l[0].from, chords: window.__mpc.S.pieceParsed.chords.filter(Boolean).length }; });
+    rec(F, 'Se guarda en Mis melodías con acordes y se puede tocar', saved.n === 1 && saved.from && /Sacada/.test(saved.origin) && saved.chords >= 2, JSON.stringify(saved));
+
+    // cantarla con el micrófono (aquí, el micro falso es un violín)
+    await p.goto(URL0);
+    await act(p, 'go-repertorio');
+    await act(p, 'go-sacar');
+    await act(p, 'tr-start', 'canto');
+    const ok = await p.waitForSelector('[data-ok]', { timeout: 5000 }).then(() => true, () => false);
+    if (ok) await p.click('[data-ok]');
+    await waitFor(p, () => window.__mpc.S.tr?.step === 'mic', 10000);
+    await p.waitForTimeout(8000);
+    await act(p, 'tr-stop');
+    await waitFor(p, () => window.__mpc.S.tr?.step === 'trim', 10000);
+    const micTrim = await S(p, () => ({ ...window.__mpc.S.tr }));
+    await act(p, 'tr-go');
+    const micDone = await waitFor(p, () => window.__mpc.S.screen === 'editor' || (window.__mpc.S.tr?.step === 'trim' && !!window.__mpc.S.tr.err), 120000);
+    const micRes = await S(p, () => ({ screen: window.__mpc.S.screen, notes: window.__mpc.S.ed?.notes?.filter((n) => n.midi !== null).length, err: window.__mpc.S.tr?.err }));
+    rec(F, 'Cantarla con el micro: graba, deja elegir el trozo y saca notas', micTrim.mode === 'solo' && micDone && micRes.screen === 'editor' && micRes.notes >= 4, JSON.stringify({ mode: micTrim.mode, len: micTrim.len, ...micRes }));
+
+    // cantarla encima de un archivo: suena el trozo y se graba la voz
+    await p.goto(URL0);
+    await act(p, 'go-repertorio');
+    await act(p, 'go-sacar');
+    await p.setInputFiles('#tr-input', wav);
+    await waitFor(p, () => window.__mpc.S.tr?.step === 'trim', 15000);
+    const offer = await S(p, () => !!document.querySelector('[data-act=tr-over]'));
+    await act(p, 'tr-over');
+    const sounding = await waitFor(p, () => window.__mpc.S.tr?.step === 'mic', 10000);
+    const overDone = await waitFor(p, () => window.__mpc.S.tr?.step === 'trim', 30000);
+    const over = await S(p, () => ({ kind: window.__mpc.S.tr.kind, mode: window.__mpc.S.tr.mode, len: window.__mpc.S.tr.len }));
+    rec(F, 'Cantarla encima: suena el trozo, se graba la voz y se saca como voz sola', offer && sounding && overDone && over.kind === 'encima' && over.mode === 'solo' && over.len >= 10, JSON.stringify(over));
+    rec(F, 'Sin errores de JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
+  } catch (e) {
+    rec(F, 'Excepción', false, e.message);
+  } finally { await b.close(); }
+}
+
 const srv = REMOTE ? { close() {} } : await serve(PORT);
-const flows = { pelicula: flowPelicula, partituras: flowPartituras, sync: flowSync, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
+const flows = { pelicula: flowPelicula, partituras: flowPartituras, sacar: flowSacar, sync: flowSync, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
 for (const [k, f] of Object.entries(flows)) if (!only || only === k) await f();
 srv.close();
 

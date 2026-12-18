@@ -218,3 +218,25 @@ details.more.small > summary { font-size: 14px; padding: 8px; border: none; back
 .field { display: flex; flex-direction: column; gap: 6px; font-weight: 700; margin-top: 10px; }
 .field input { font: inherit; font-weight: 500; font-size: 18px; padding: 12px 14px; border-radius: 14px; border: 2px solid var(--line); background: #fff; }
 [hidden] { display: none !important; }
+
+/* sacar la partitura */
+.tr-banner { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; margin: 0 0 12px; padding: 12px 14px; border-radius: var(--radius); text-align: left; color: var(--ink);
+  background: linear-gradient(120deg, #efe9ff, #ffe9f0); border: 2px solid #d9ccff; }
+.tr-banner .ico { font-size: 30px; flex: none; }
+.tr-banner > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tr-banner small { color: var(--soft); font-size: 14px; }
+.tr-banner > span:last-child { font-size: 28px; color: var(--main); flex: none; }
+.tr-options { display: grid; gap: 10px; margin: 12px 0; }
+.tr-opt { flex-direction: column; align-items: flex-start; text-align: left; min-height: 84px; }
+.tr-opt small { font-weight: 500; font-size: 14px; opacity: .85; line-height: 1.3; }
+.tr-info p { margin: 0 0 8px; font-size: 15px; line-height: 1.4; }
+.tr-info p:last-child { margin: 0; }
+.tr-rec .tr-big { font-size: 56px; line-height: 1.1; }
+.tr-timer { font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; margin: 8px 0 4px; }
+.sel-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #e8f0ff; border-radius: 16px; padding: 6px 8px; margin: 4px 0 6px; }
+.sel-bar b { flex: 1; text-align: center; }
+.score .abcjs-note.picked, .score .abcjs-rest.picked { fill: #2f6bff; stroke: #2f6bff; }
+.score .abcjs-note.picked path, .score .abcjs-rest.picked path { fill: #2f6bff; }
+input[type=range] { width: 100%; accent-color: var(--main); }
+/* en el editor los botones no se quedan fijos: taparían las teclas del piano */
+.sticky-actions.ed-bar { position: static; background: none; padding: 0; margin: 16px 0 0; }

@@ -7,12 +7,15 @@
   "scripts": {
     "serve": "node tools/serve.mjs",
     "test": "node --test tests/unit/",
-    "test:e2e": "node tests/e2e/run.mjs"
+    "test:e2e": "node tests/e2e/run.mjs",
+    "build:basic-pitch": "node tools/basic-pitch/build.mjs"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "playwright": "^1.66.1"
   },
   "dependencies": {
+    "@spotify/basic-pitch": "^1.0.1",
     "abcjs": "^6.7.3"
   }
 }

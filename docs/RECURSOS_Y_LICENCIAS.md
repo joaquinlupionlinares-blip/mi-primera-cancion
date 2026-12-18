@@ -14,6 +14,9 @@ Muestras descartadas al verificar el tono: violín Sol3 *p*, contrabajo Mi1 y co
 
 | abcjs 6.7.3 (`app/vendor/abcjs-basic-min.js`) | Dibuja las partituras | Paul Rosen y colaboradores | MIT (texto en `app/vendor/abcjs-LICENSE.md`) | https://github.com/paulrosen/abcjs (paquete npm `abcjs`) | Ninguno |
 
+| Basic Pitch 1.0.1 (`app/vendor/basic-pitch/`: código y modelo) | «Sacar la partitura»: detecta las notas de un audio dentro del móvil | Spotify AB | Apache 2.0 (texto en `LICENSE-basic-pitch.txt`, aviso en `NOTICE.txt`) | https://github.com/spotify/basic-pitch-ts (paquete npm `@spotify/basic-pitch`) | Empaquetado con esbuild (`tools/basic-pitch/build.mjs`); la exportación a MIDI se sustituye por un módulo vacío |
+| TensorFlow.js 3.21 (núcleo, convertidor, motores WebGL y CPU; dentro de `basic-pitch.js`) | Ejecuta el modelo de Basic Pitch | Google LLC | Apache 2.0 (avisos originales al final de `basic-pitch.js`) | https://github.com/tensorflow/tfjs | Solo las partes que usa Basic Pitch |
+
 ## Repertorio de «Tocar canciones» (`app/js/music/repertoire.js`)
 
 - **27 melodías de dominio público:** canciones infantiles y populares, villancicos tradicionales y obras clásicas cuyos autores murieron hace más de 70 años (Beethoven, Dvořák, Grieg, Mozart, Pachelbel, Petzold…). Cada pieza indica su origen en la app.
@@ -22,7 +25,7 @@ Muestras descartadas al verificar el tono: violín Sol3 *p*, contrabajo Mi1 y co
   - Las letras no se incluyen: solo la melodía.
 - **13 melodías originales «Estilo actual»:** compuestas para este proyecto. Se ceden como CC0.
 - **No se incluyen canciones actuales con derechos de autor:** la app es pública y no se pueden redistribuir sus melodías sin licencia.
-- **«Escribir mi melodía»:** lo que escriba la familia (por ejemplo, desde una partitura que tenga) se guarda solo en ese móvil, en IndexedDB. No se sube ni se publica.
+- **«Escribir mi melodía»** y **«Sacar la partitura»:** lo que escriba la familia o saque de una canción que tenga (archivo, altavoz o cantándola) se guarda solo en ese móvil, en IndexedDB. El audio no se guarda ni sale del móvil. La app no descarga música de Spotify ni de YouTube: sus condiciones no lo permiten y una web sin servidor tampoco podría.
 
 ## Propios del proyecto (sin licencia externa)
 
@@ -38,8 +41,10 @@ Muestras descartadas al verificar el tono: violín Sol3 *p*, contrabajo Mi1 y co
 | Bach, Partita n.º 2, Allemanda (violín) | CC0 | https://commons.wikimedia.org/wiki/File:Bach_Partita_2_-_Allemanda_-_18-04-2013.ogg | Banco de pruebas de «Mejorar sonido»; extracto de 40 s como micrófono falso en `tests/fixtures/violin_take.wav` (CC0, sí va en el repositorio) |
 | Chopin, Nocturno n.º 19 op. 72 n.º 1 (Luke Faulkner, piano) | Dominio público | https://commons.wikimedia.org/wiki/File:Chopin_-_Nocturne_No._19_in_E_minor,_Op._72_No._1_(Luke_Faulkner).flac | Banco de pruebas (pedal, resonancia, final) |
 | Kyrie XI (Orbis factor), canto | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Kyrie_XI_(Orbis_Factor)_sample.ogg | Banco de pruebas de voz (no se redistribuye) |
+| Deck the Halls · Singing Sergeants, US Air Force Band | Dominio público (obra del Gobierno de EE. UU.) | https://commons.wikimedia.org/wiki/File:Deck_the_Halls_-_Singing_Sergeants_-_United_States_Air_Force_Band.mp3 | Banco de «Sacar la partitura» (coro con piano); notas detectadas en `tests/fixtures/transcribe_real/` |
+| Silent Night (2020) · Starlifter y Roots in Blue, US Air Force Band of Mid-America | Dominio público (obra del Gobierno de EE. UU.) | https://commons.wikimedia.org/wiki/File:Silent_Night_(2020)_-_Starlifter_and_Roots_in_Blue_-_United_States_Air_Force_Band_of_Mid-America.mp3 | Banco de «Sacar la partitura» (voz solista con banda pop) |
 | YK musaf gevurut (cantor) | Dominio público | https://commons.wikimedia.org/wiki/File:YK_musaf_gevurut_ashkenaz_s.ogg | Descartada: grabación antigua dominada por ruido, no sirve de referencia |
 
 ## Herramientas (gratuitas)
 
-Node.js 24, npm (abcjs), Playwright (Chromium y WebKit), Python 3.12 con NumPy y SciPy, FFmpeg 9.1 (codificación MP3 con LAME). Sin servicios de pago ni pruebas temporales.
+Node.js 24, npm (abcjs, Basic Pitch), esbuild, Playwright (Chromium y WebKit), Python 3.12 con NumPy y SciPy, FFmpeg 9.1 (codificación MP3 con LAME). Sin servicios de pago ni pruebas temporales.

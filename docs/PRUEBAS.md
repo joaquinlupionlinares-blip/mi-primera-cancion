@@ -18,12 +18,15 @@ Los navegadores de escritorio con perfil de móvil **no sustituyen** a los móvi
 
 | Prueba | Orden | Resultado |
 |---|---|---|
-| Unitarias (teoría musical, análisis, mejora, guardado, deshacer, acompañamiento, repertorio y partituras) | `node --test tests/unit/*.test.mjs` | 62/62 |
-| De punta a punta | `node tests/e2e/run.mjs` | 55/55 · detalle en [pruebas/e2e.md](pruebas/e2e.md) |
+| Unitarias (teoría musical, análisis, mejora, guardado, deshacer, acompañamiento, repertorio, partituras y «Sacar la partitura») | `node --test tests/unit/*.test.mjs` | 69/69 |
+| De punta a punta | `node tests/e2e/run.mjs` | 64/64 · detalle en [pruebas/e2e.md](pruebas/e2e.md) |
 | Calidad de «Mejorar sonido» con grabaciones reales | `node tests/quality/enhance_quality.mjs` | [pruebas/calidad_mejorar_sonido.md](pruebas/calidad_mejorar_sonido.md) |
 | «Acompaña mi melodía» con melodías reales | `node tests/quality/accompany_real.mjs` | [pruebas/acompanar_melodia.md](pruebas/acompanar_melodia.md) |
 | Capturas del recorrido | `node tests/e2e/screens.mjs` | 20 pantallas en `test-results/flow/` |
 | Capturas de canciones y partituras | `node tests/e2e/screens_partituras.mjs` | 15 pantallas en `test-results/partituras/` |
+| «Sacar la partitura» con canciones de melodía conocida | `node tests/quality/transcribe_render.mjs` y `node tests/quality/transcribe_quality.mjs` | [pruebas/sacar_partitura.md](pruebas/sacar_partitura.md) |
+| «Sacar la partitura» con grabaciones reales | `node tests/quality/transcribe_real.mjs` (necesita `raw/real`) | [pruebas/sacar_partitura_real.md](pruebas/sacar_partitura_real.md) |
+| Capturas de «Sacar la partitura» | `node tests/e2e/screens_sacar.mjs` | 9 pantallas en `test-results/sacar/` |
 
 ### Resultados clave
 - **Recorrido De película:** «Más lento» (57 pulsos/min, mismo tono) → ensayo de 4 compases en bucle con cuenta de entrada → prueba de micro → aviso de auriculares → grabación (la cuenta de entrada queda fuera) → escucha → «Usar en mi canción» (conserva toma, base, velocidad y punto de inicio) → coros y otro ritmo entran en el compás siguiente → voz en pista aparte → otra versión sin perder la anterior → deshacer y rehacer → mejora con A/B → WAV estéreo de 41,6 s sin saturar → la canción sigue ahí tras recargar.
@@ -33,6 +36,11 @@ Los navegadores de escritorio con perfil de móvil **no sustituyen** a los móvi
 - **Acompaña mi melodía:** 100 % de compases con acordes correctos en la toma de violín de ejemplo, con y sin ruido. Ojo: esa melodía se compuso sobre esos acordes, así que la prueba es en parte circular. Con Bach, prueba de estrés y fuera del uso previsto, acierta el 50 %.
 - **Repertorio y partituras (40 piezas):** en cada una, todos los compases están completos (con anacrusa donde la hay) y todas las notas caen entre Sol3 y Si5, es decir, en primera posición del violín. Hay acorde en cada compás. Los acordes coinciden con la melodía en al menos el 72 % de su duración (la mayoría, entre el 80 y el 100 %). abcjs dibuja exactamente las mismas notas que lee el motor, comprobado en 5 piezas con anacrusa, tresillos, puntillos y dos acordes por compás. **No comprobado:** que cada melodía sea fiel a la original (se transcribió de memoria).
 - **Tocar canciones en el navegador:** el Canon dibuja 49/49 notas con nombres y dedos. Suena con la melodía guía y el cursor rojo avanza nota a nota. «Más lento» funciona. Tocar una línea repite solo esa línea. Se puede grabar con la partitura a la vista y «Usar en mi canción» crea la canción con la base y la toma. «Escribir mi melodía» dibuja las notas, las guarda con acordes automáticos y siguen ahí tras recargar.
+- **Sacar la partitura:** el modelo (Basic Pitch) funciona dentro de Chromium y tarda unos 0,9–1 s por segundo de audio en este ordenador sin gráfica. En un móvil: **sin medir**.
+  - *Melodía sola* (cantada, tarareada o un instrumento solo; banco sintético con el violín de la app, 4 canciones): acierta el 84 % de las notas en su sitio. El tempo y las rayas de compás salen bien en las 4. Una «Estrellita» sintética sale con las 14 notas exactas, en Re mayor y a su tempo.
+  - *Canción entera con instrumentos* (banco sintético, 12 canciones): el tempo sale bien en 11 de 12, pero solo acierta el 52 % de las notas: es un borrador.
+  - *Grabaciones reales* (dominio público): con un coro y piano reconoce 16 notas seguidas de la melodía, frente a 7 por casualidad. Con voz solista y banda pop **no supera a la casualidad** (31 frente a 27). Por eso la app recomienda cantarla, y para un archivo ofrece «Cantarla encima» (suena por auriculares y solo se transcribe la voz).
+  - **No probado:** voz real cantando (solo se ha probado con instrumentos que hacen de voz) ni ningún móvil.
 - **Canción de ejemplo exportada:** `entrega/Cancion_de_ejemplo.wav`, 56,8 s, pico −2,4 dBFS.
 
 ## Facilidad de uso
@@ -55,6 +63,7 @@ Como sustituto, se pidió a un revisor automático que recorriera las 20 captura
 - Avisos: salen arriba, sin tapar botones, y se borran al cambiar de pantalla.
 - Piano en el móvil: el teclado es más alto y las teclas negras recomendadas muestran su nota.
 - Canciones y partituras (revisión de capturas): las tarjetas tapaban el nivel con estrellas; se quitó la marca «♩ = 104», que no le dice nada a una niña; la barra Empezar/Grabarme lleva fondo para que no asome texto entre los botones; en el editor, la nota resaltada es la última escrita y no el silencio de relleno.
+- Sacar la partitura (revisión de capturas): el compás salía desplazado con una melodía sola; ahora empieza en la primera nota y hay botones para mover las rayas de compás. La marca roja caía en el silencio de relleno. Los botones Escuchar y Guardar del editor tapaban las teclas del piano: en el editor ya no se quedan fijos abajo.
 - Afinador: aparecen las palabras «más grave / más agudo» a los lados, «sin poner los dedos» sustituye a «al aire» y hay un aviso para pedir ayuda a un mayor.
 
 Sin cambiar, a propósito:
@@ -75,4 +84,5 @@ Hay que hacer cada punto en un Android con Chrome y en un iPhone con Safari, abr
 8. **Recuperación:** cerrar el navegador del todo, volver a abrir y comprobar que las canciones siguen ahí.
 9. **Exportación:** descargar la canción y abrirla con el reproductor del móvil. En iPhone, usar «Guardar en Archivos o enviar».
 10. **Partituras:** abrir varias canciones de «Tocar canciones» y comprobar que la partitura se lee bien en la pantalla del móvil, con y sin «Grande», y que el cursor sigue a la música. Escuchar las melodías tradicionales y clásicas y avisar de cualquier nota que no suene como la original.
-11. **Instalar en la pantalla de inicio** (opcional) y repetir los puntos 3 y 8.
+11. **Sacar la partitura:** cantar 20 segundos de una canción que ella conozca y ver cuántas notas salen bien; probar «Que escuche la canción» con otro móvil haciendo de altavoz y «Cantarla encima» con un archivo y auriculares. Anotar cuánto tarda en cada móvil (la primera vez descarga 2 MB).
+12. **Instalar en la pantalla de inicio** (opcional) y repetir los puntos 3 y 8.
