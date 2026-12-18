@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Mi Primera Canción</title>
+  <meta name="description" content="Ensaya con tu violín, prueba el piano, graba tu voz y crea canciones.">
+  <meta name="theme-color" content="#6b4eff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Mi Canción">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <main id="app" aria-live="polite">
+    <div class="loading-first">
+      <div class="logo-big">🎵</div>
+      <p>Cargando…</p>
+      <noscript><p>Para usar Mi Primera Canción hay que activar JavaScript.</p></noscript>
+    </div>
+  </main>
+  <div id="modal-root"></div>
+  <div id="toast" role="status"></div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
