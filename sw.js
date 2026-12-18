@@ -1,9 +1,9 @@
 // Funciona sin conexión después de la primera visita. Nada de lo que se graba pasa por aquí.
-const VERSION = 'mpc-v1';
+const VERSION = 'mpc-v2';
 const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'samples/manifest.json',
   'js/main.js', 'js/app/engine.js', 'js/app/ui.js', 'js/app/micflow.js', 'js/app/keyboard.js', 'js/audio/sampler.js', 'js/audio/transport.js',
   'js/audio/mix.js', 'js/audio/render.js', 'js/audio/recorder.js', 'js/audio/capture-worklet.js', 'js/dsp/fft.js', 'js/dsp/analysis.js',
-  'js/dsp/enhance.js', 'js/dsp/enhance-worker.js', 'js/dsp/wav.js', 'js/music/theory.js', 'js/music/styles.js', 'js/music/accompany.js',
+  'js/dsp/enhance.js', 'js/dsp/enhance-worker.js', 'js/dsp/wav.js', 'js/music/theory.js', 'js/music/styles.js', 'js/music/accompany.js', 'js/music/repertoire.js', 'js/music/abc.js', 'js/app/score.js', 'vendor/abcjs-basic-min.js',
   'js/song/song.js', 'js/store/db.js', 'example/ejemplo.json', 'example/violin.mp3', 'creditos.html'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });

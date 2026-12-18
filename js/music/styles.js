@@ -345,12 +345,31 @@ export const STYLES = [
   },
 ];
 
-/** Base vacía para "Empezar sin base" y para los arreglos propuestos a partir de una melodía. */
-export function customStyle({ from, chords, bpm, meter, key, name }) {
+/**
+ * Base con acordes propios: "Empezar sin base", los arreglos de "Acompaña mi melodía"
+ * y las canciones del repertorio (que traen su melodía guía, su compás y su tempo).
+ * chords: un acorde por compás; puede ser texto, null (anacrusa, sin armonía) o
+ *         una lista [{ c, at }] si el acorde cambia dentro del compás.
+ */
+export function customStyle({ from, chords, bpm, meter, key, name, melody, pieceId }) {
   const src = STYLES.find((s) => s.id === from);
   const parts = { ...src.parts };
   delete parts.guia;
-  return { ...src, id: 'custom:' + from, name: name || src.name, chords, bpm, meter: meter || src.meter, key: key || src.key, parts, custom: true, from };
+  const m = meter || src.meter;
+  if (melody) parts.guia = { label: 'Melodía', emoji: '🎼', gen: guidePart(melody), gain: 0.8, pan: -0.05 };
+  // en 3/4 la percusión de las bases de 4/4 se cambia por la del vals
+  if (m === 3 && parts.ritmo && src.meter !== 3) parts.ritmo = { ...parts.ritmo, gen: rhythmPart('vals'), rhythms: 2 };
+  const tonic = [...chords].reverse().map((c) => chordOf(c, Infinity)).find(Boolean) || src.chords[0];
+  return { ...src, id: 'custom:' + from, name: name || src.name, chords, bpm, meter: m, key: key || src.key, parts, custom: true, from, pieceId, tonicChord: tonic };
+}
+
+/** Acorde que suena en un compás (texto, null o lista [{ c, at }]) en el pulso `beat`. */
+export function chordOf(entry, beat = 0) {
+  if (!entry) return null;
+  if (typeof entry === 'string') return entry;
+  let c = entry[0].c;
+  for (const s of entry) if (s.at <= beat + 1e-6) c = s.c;
+  return c;
 }
 
 export const getStyle = (id, custom) => (id?.startsWith('custom:') && custom ? customStyle(custom) : STYLES.find((s) => s.id === id));
@@ -361,14 +380,36 @@ export function barEvents(style, partId, absBar, { energy = 0, rhythm = 0, chord
   if (!part) return [];
   const prog = chords || style.chords;
   const barInLoop = absBar % prog.length;
-  const ctx = { chord: prog[barInLoop], next: prog[(barInLoop + 1) % prog.length], energy, rhythm, bar: absBar, barInLoop, meter: style.meter };
-  return part.gen(ctx).filter((e) => e.t >= -0.05 && e.t < style.meter);
+  const meter = style.meter;
+  const entry = prog[barInLoop];
+  const nextEntry = prog[(barInLoop + 1) % prog.length];
+  const next = chordOf(nextEntry, 0) || style.tonicChord || chordOf(entry, Infinity);
+  const ctx = { energy, rhythm, bar: absBar, barInLoop, meter, next };
+  const inBar = (e) => e.t >= -0.05 && e.t < meter;
+  // compás sin armonía (anacrusa): solo la percusión y la melodía guía
+  if (!entry) {
+    const evs = part.gen({ ...ctx, chord: style.tonicChord || 'C' }).filter(inBar);
+    return partId === 'guia' ? evs : evs.filter((e) => e.i === 'perc');
+  }
+  if (typeof entry === 'string' || partId === 'guia') return part.gen({ ...ctx, chord: chordOf(entry, 0) }).filter(inBar);
+  // varios acordes en el compás: cada tramo toma lo que la parte tocaría con su acorde;
+  // lo que venía sonando se vuelve a atacar al cambiar de acorde. La percusión no depende del acorde.
+  const segs = entry.map((s, k) => ({ c: s.c, a: s.at, b: k + 1 < entry.length ? entry[k + 1].at : meter }));
+  const out = [];
+  segs.forEach((sg, k) => {
+    for (const e of part.gen({ ...ctx, chord: sg.c }).filter(inBar)) {
+      if (e.i === 'perc') { if (k === 0) out.push(e); continue; }
+      if (e.t >= sg.a - 0.05 && e.t < sg.b) out.push({ ...e, d: Math.min(e.d, sg.b - e.t + 0.08) });
+      else if (e.t < sg.a && e.t + e.d > sg.a + 0.1) out.push({ ...e, t: sg.a, d: Math.min(e.t + e.d, sg.b) - sg.a + 0.08, v: e.v * 0.9 });
+    }
+  });
+  return out;
 }
 
 /** Compás final: acorde de tónica sostenido para cerrar la canción. */
 export function endingEvents(style, partId, chords) {
   const prog = chords || style.chords;
-  const tonic = prog[0];
+  const tonic = style.tonicChord || chordOf(prog[0], 0) || 'C';
   const m = style.meter;
   const inst = { piano: 'piano', cuerdas: 'violas', chelo: 'cello', coros: 'choir', guitarra: style.id === 'tranquilo' ? 'guitar_nylon' : 'guitar_steel', bajo: style.id === 'pop' ? 'bass_el' : 'bass_up' }[partId];
   if (partId === 'ritmo') return [{ t: 0, d: 1, n: style.id === 'pop' ? 'kick' : style.id === 'acustica' ? 'cajon_bass' : 'orch_kick_soft', v: 0.6, i: 'perc' }, { t: 0, d: 4, n: 'crash_soft', v: 0.35, i: 'perc' }];

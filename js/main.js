@@ -1,5 +1,8 @@
 // Mi Primera Canción · controlador de pantallas.
-import { STYLES, getStyle, customStyle } from './music/styles.js';
+import { STYLES, getStyle, customStyle, chordOf } from './music/styles.js';
+import { PIECES, CATEGORIES, LEVELS, getPiece } from './music/repertoire.js';
+import { parseAbc, notesToAbc, keySignature } from './music/abc.js';
+import { mountScore } from './app/score.js';
 import { parseChord, chordNameEs, NOTE_NAMES } from './music/theory.js';
 import { MixGraph, TEMPOS, barSeconds, stateAt } from './audio/mix.js';
 import { toBuffer, prepareTracks, renderSong, bufferToWav } from './audio/render.js';
@@ -17,7 +20,10 @@ const S = {
   screen: 'home', mode: 'ensayar', instrument: 'violin', styleId: null, previewId: null, loading: null,
   p: { tempo: 'normal', loopBars: 4, part: 0, baseMode: 'base', metronome: true, energy: 0, rhythm: 0, parts: null, take: null, listened: false },
   song: null, history: null, kbLo: 60, hints: true, micChecked: false,
+  piece: null, pieceParsed: null, custom: null, repCat: 'todas', myPieces: null, ed: null, tunerFrom: 'ensayo',
+  scoreOpts: { names: true, fingers: true, chords: false, big: true },
 };
+let pzScore = null; // partitura montada
 let kb = null; // teclado montado
 let kbNotes = null; // notas en grabación
 let liveRec = null; // grabación en curso
@@ -33,7 +39,7 @@ function go(screen) {
   history.pushState({ screen }, '');
 }
 window.addEventListener('popstate', () => { stopAll(); closeAllModals(); S.screen = backOf(S.screen); render(); });
-const backOf = (s) => ({ instrumento: 'home', bases: S.mode === 'ensayar' ? 'instrumento' : 'home', ensayo: 'bases', cancion: 'home', canciones: 'home', afinador: 'ensayo' }[s] || 'home');
+const backOf = (s) => ({ instrumento: 'home', bases: S.mode === 'ensayar' ? 'instrumento' : 'home', ensayo: 'bases', cancion: 'home', canciones: 'home', afinador: S.tunerFrom, repertorio: 'home', pieza: 'repertorio', editor: 'repertorio' }[s] || 'home');
 
 function stopAll() {
   audio.transport?.stop();
@@ -43,7 +49,8 @@ function stopAll() {
 }
 
 function render() {
-  const f = { home, instrumento, bases, ensayo, cancion, canciones, afinador }[S.screen] || home;
+  pzScore = null;
+  const f = { home, instrumento, bases, ensayo, cancion, canciones, afinador, repertorio, pieza, editor }[S.screen] || home;
   app.innerHTML = f();
   after[S.screen]?.();
 }
@@ -54,6 +61,7 @@ function home() {
   return `<div class="home-hero"><div class="notes">🎻🎹🎤</div><h1>Mi Primera Canción</h1><p class="sub">¿Qué te apetece hoy?</p></div>
   <div class="home-big">
     <button class="btn primary" data-act="go-ensayar"><span class="ico">🎻</span>Ensayar<small>Toca con una base y escúchate</small></button>
+    <button class="btn" data-act="go-repertorio"><span class="ico">🎼</span>Tocar canciones<small>Con partitura y acompañamiento</small></button>
     <button class="btn" data-act="go-crear"><span class="ico">✨</span>Crear una canción<small>Graba, añade instrumentos y guárdala</small></button>
   </div>
   <div class="home-links"><button class="btn quiet" data-act="go-canciones"><span class="ico">📁</span> Mis canciones</button></div>
@@ -113,17 +121,22 @@ async function previewStyle(id) {
 }
 
 // ============================================================ ensayo
-function practiceStyle() { return getStyle(S.styleId); }
+function practiceStyle() { return S.piece ? getStyle(S.styleId, S.custom) : getStyle(S.styleId); }
 function practiceBpm() { return Math.round(practiceStyle().bpm * TEMPOS[S.p.tempo]); }
 function practiceArr() {
   const st = practiceStyle();
   if (!S.p.parts) {
     S.p.parts = [...st.on];
   }
-  const parts = S.p.baseMode === 'base' ? S.p.parts : S.p.baseMode === 'ritmo' ? ['ritmo', ...(st.parts.palmas ? ['palmas'] : [])] : [];
+  const parts = S.p.baseMode === 'base' ? [...S.p.parts] : S.p.baseMode === 'ritmo' ? ['ritmo', ...(st.parts.palmas ? ['palmas'] : [])] : [];
+  if (S.piece && S.p.guide && !parts.includes('guia')) parts.push('guia');
   return { parts, energy: S.p.energy, rhythm: S.p.rhythm, automation: [] };
 }
 function loopRange() {
+  if (S.piece) {
+    const n = S.pieceParsed.bars.length;
+    return S.p.sel ? { start: S.p.sel.start, end: Math.min(n, S.p.sel.end) } : { start: 0, end: n };
+  }
   const start = S.p.loopBars === 8 ? 0 : S.p.part * 4;
   return { start, end: start + S.p.loopBars };
 }
@@ -216,14 +229,16 @@ function updateHints(style, bar, chords) {
   if (!kb) return;
   if (!S.hints) { kb.setHints(null); return; }
   const prog = chords || style.chords;
-  const sym = prog[((bar ?? loopRange().start) % prog.length + prog.length) % prog.length];
-  kb.setHints(new Set(parseChord(sym).pcs));
+  if (S.screen === 'pieza') return; // en las piezas se ilumina la nota de la melodía (onPos)
+  const sym = chordOf(prog[((bar ?? loopRange().start) % prog.length + prog.length) % prog.length], 0);
+  kb.setHints(sym ? new Set(parseChord(sym).pcs) : null);
 }
 
 /** Pantalla visual sincronizada con lo que suena. */
 let lastBeatKey = '';
 function onPos(ev, style, chords) {
   if (ev.type !== 'pos' || ev.waiting) return;
+  if (S.screen === 'pieza' && !ev.countIn && !ev.ending) pieceCursor(ev.bar, ev.beat + ev.frac);
   // con la ventana de grabación abierta, se actualiza la de la ventana (la pantalla de detrás tiene los mismos id)
   const $ = (id) => recOverlay?.el.querySelector('#' + id) || document.getElementById(id);
   const count = $('count');
@@ -240,11 +255,11 @@ function onPos(ev, style, chords) {
     return;
   }
   const prog = chords || style.chords;
-  const sym = prog[ev.bar % prog.length];
+  const sym = chordOf(prog[ev.bar % prog.length], ev.beat);
   if (count) count.textContent = liveRec ? '🔴' : '🎵';
   const rt = document.getElementById('rectitle');
   if (rt && liveRec && !rt.dataset.live) { rt.dataset.live = '1'; rt.innerHTML = `<span class="recdot"></span> ${esc(recTitle)}`; }
-  if (chord && !ev.ending) chord.innerHTML = chordHtml(sym);
+  if (chord && !ev.ending && sym) chord.innerHTML = chordHtml(sym);
   if (info) info.textContent = ev.ending ? 'Final' : `Compás ${ev.bar + 1}`;
   updateHints(style, ev.bar, chords);
   const head = document.getElementById('tl-head');
@@ -274,7 +289,8 @@ function bindPos(style, chords) {
     if (ev.type === 'stop' || ev.type === 'ended') {
       lastBeatKey = '';
       const btn = document.getElementById('playbtn');
-      if (btn && S.screen === 'ensayo') btn.innerHTML = '<span class="ico">▶</span> Empezar';
+      if (btn && (S.screen === 'ensayo' || S.screen === 'pieza')) btn.innerHTML = '<span class="ico">▶</span> Empezar';
+      pzScore?.clear();
       const pb = document.getElementById('songplay');
       if (pb) pb.textContent = '▶';
       const lb = document.getElementById('listenbtn');
@@ -326,12 +342,14 @@ let recTitle = '';
 function showRecOverlay(title, onStop) {
   recOverlay?.close();
   recTitle = title;
+  const compact = S.screen === 'pieza' && liveRec?.kind !== 'teclado';
   recOverlay = modal(`<h2 class="center" id="rectitle">⏳ Prepárate…</h2>
-    <div class="stage"><div class="count" id="count">…</div><div class="chord" id="chord"></div><div class="beats" id="beats">${'<span></span>'.repeat(liveRec?.style?.meter || 4)}</div><div class="barinfo" id="barinfo">Prepárate…</div></div>
+    <div class="stage" ${compact ? 'hidden' : ''}><div class="count" id="count">…</div><div class="chord" id="chord"></div><div class="beats" id="beats">${'<span></span>'.repeat(liveRec?.style?.meter || 4)}</div><div class="barinfo" id="barinfo">Prepárate…</div></div>
     <div class="meter"><i id="reclvl"></i></div>
     ${liveRec?.kind === 'teclado' ? keyboardHtml(S.kbLo) : ''}
     <button class="btn rec" data-stop><span class="ico">■</span> Parar</button>`, { dismissable: false });
   recOverlay.el.querySelector('[data-stop]').onclick = onStop;
+  if (compact) recOverlay.el.parentElement.classList.add('see-through');
   if (liveRec?.kind === 'teclado') { kb?.destroy(); mountKb(liveRec.style); }
   const tick = () => {
     if (!liveRec || !recOverlay) return;
@@ -390,7 +408,7 @@ async function finishPractice(manual) {
   const take = await collectTake(rec);
   if (!take) { toast('No se ha grabado nada. ¡Prueba otra vez!'); render(); return; }
   const lr = loopRange();
-  S.p.take = { ...take, kind: rec.kind, styleId: S.styleId, bpm: practiceBpm(), tempo: S.p.tempo, loop: lr, arr: practiceArr() };
+  S.p.take = { ...take, kind: rec.kind, styleId: S.styleId, custom: S.piece ? S.custom : null, bpm: practiceBpm(), tempo: S.p.tempo, loop: lr, arr: practiceArr() };
   S.p.listened = false;
   render();
   toast(manual ? 'Grabación guardada. ¡Escúchate!' : '¡Vuelta grabada! Escúchate.');
@@ -400,7 +418,7 @@ async function practiceListen() {
   const t = audio.transport;
   if (t.playing) { t.stop(); return; }
   const tk = S.p.take;
-  const style = getStyle(tk.styleId);
+  const style = getStyle(tk.styleId, tk.custom);
   await loadStyleSounds(style);
   const graph = new MixGraph(audio.ctx, style);
   graph.output.connect(audio.ctx.destination);
@@ -423,9 +441,11 @@ function matchGain(tk) {
 async function useTake() {
   audio.transport.stop();
   const tk = S.p.take;
-  const style = getStyle(tk.styleId);
-  const song = createSong({ styleId: tk.styleId, bpm: tk.bpm, energy: tk.arr.energy, rhythm: tk.arr.rhythm, parts: tk.arr.parts.length ? [...tk.arr.parts] : [...style.on] });
-  song.bars = Math.max(8, tk.loop.end);
+  const style = getStyle(tk.styleId, tk.custom);
+  const parts = (tk.arr.parts.length ? [...tk.arr.parts] : [...style.on]).filter((x) => x !== 'guia');
+  const song = createSong({ styleId: tk.styleId, custom: tk.custom || null, bpm: tk.bpm, energy: tk.arr.energy, rhythm: tk.arr.rhythm, parts });
+  song.bars = Math.max(tk.custom ? tk.custom.chords.length : 8, tk.loop.end);
+  if (tk.custom?.pieceId) song.title = tk.custom.name;
   await addRecordedTake(song, tk.kind, tk);
   fitLength(song);
   await db.putSong(song);
@@ -449,6 +469,269 @@ async function addRecordedTake(song, kind, tk, track = null) {
   return t;
 }
 
+// ============================================================ canciones con partitura
+const B3 = ['vals', 'tranquilo', 'pelicula'];
+const B4 = ['tranquilo', 'pelicula', 'pop', 'acustica', 'latina'];
+const findPiece = (id) => getPiece(id) || (S.myPieces || []).find((p) => p.id === id);
+const catOf = (p) => CATEGORIES.find((c) => c.id === p.cat) || { emoji: '✏️' };
+
+function repertorio() {
+  const cats = [{ id: 'todas', name: 'Todas', emoji: '🎵' }, ...CATEGORIES, { id: 'mias', name: 'Mis melodías', emoji: '✏️' }];
+  const mine = S.repCat === 'mias';
+  const list = mine ? (S.myPieces || []) : PIECES.filter((p) => S.repCat === 'todas' || p.cat === S.repCat).sort((a, b) => a.level - b.level);
+  return `${top('🎼 Tocar canciones')}
+  <div class="chips cat-chips">${cats.map((c) => `<button class="chip ${S.repCat === c.id ? 'on' : ''}" data-act="rep-cat" data-id="${c.id}">${c.emoji} ${c.name}</button>`).join('')}</div>
+  ${mine ? `<div class="card"><p style="margin:0 0 10px">Escribe nota a nota cualquier canción que tengas en papel, también las de ahora. Se guarda solo en este móvil.</p><button class="btn primary" data-act="ed-new"><span class="ico">✏️</span> Escribir una melodía</button></div>` : ''}
+  <div class="piece-list">${list.map((p) => `<button class="piece-card" data-act="open-piece" data-id="${esc(p.id)}">
+      <span class="pc-emoji">${p.mine ? '✏️' : catOf(p).emoji}</span>
+      <span class="pc-main"><b>${esc(p.title)}</b><small>${esc(p.origin)}</small></span>
+      <span class="pc-level" aria-label="${LEVELS[p.level]}">${'⭐'.repeat(p.level)}</span></button>`).join('') || (mine && S.myPieces ? '<p class="sub center">Todavía no has escrito ninguna.</p>' : '')}</div>`;
+}
+after.repertorio = async () => {
+  if (!S.myPieces) { S.myPieces = (await db.getMeta('myPieces')) || []; if (S.screen === 'repertorio' && S.repCat === 'mias') render(); }
+};
+
+function setPieceStyle() {
+  const pc = S.piece, r = S.pieceParsed;
+  S.custom = { from: S.p.base, chords: r.chords, bpm: pc.bpm, meter: r.meter, key: { tonic: r.key.tonicPc, minor: r.key.minor }, name: pc.title, melody: r.melody, pieceId: pc.id, bases: pc.bases };
+  S.styleId = 'custom:' + S.p.base;
+  const st = practiceStyle();
+  const mine = { piano: 'piano', teclado: 'piano' }[S.instrument];
+  S.p.parts = st.on.filter((x) => x !== mine);
+}
+
+function openPiece(pc) {
+  if (!pc) return;
+  audio.transport?.stop();
+  S.piece = pc;
+  S.pieceParsed = parseAbc(pc);
+  S.p = { ...S.p, tempo: 'normal', base: pc.bases[0], guide: true, sel: null, take: null, parts: null, energy: 0, rhythm: 0, baseMode: 'base', listened: false, metronome: false };
+  if (!['violin', 'piano', 'teclado', 'voz'].includes(S.instrument)) S.instrument = 'violin';
+  setPieceStyle();
+  go('pieza');
+}
+
+function pieza() {
+  const pc = S.piece;
+  const st = practiceStyle();
+  const p = S.p;
+  const o = S.scoreOpts;
+  const playing = audio.transport?.playing && !liveRec;
+  const lr = loopRange();
+  const tempoBtns = [['lento', '🐢', 'Más lento'], ['normal', '🙂', 'Normal'], ['rapido', '🐇', 'Más rápido']];
+  const partsChips = Object.entries(st.parts).filter(([id]) => id !== 'guia' && (p.baseMode === 'base' || id === 'ritmo')).map(([id, pt]) => {
+    const on = practiceArr().parts.includes(id);
+    return `<button class="chip ${on ? 'on' : 'off'}" data-act="p-part" data-id="${id}" aria-pressed="${on}">${pt.emoji} ${pt.label}</button>`;
+  }).join('');
+  return `${top(pc.title, S.instrument === 'violin' ? '<button class="iconbtn" data-act="go-afinador">🎯 Afinar</button>' : '')}
+  <p class="sub piece-sub">${esc(pc.origin)} · ${LEVELS[pc.level]}${pc.mine ? ' · <button class="linkbtn" data-act="pz-edit">✏️ Editar</button>' : ''}</p>
+  ${pc.note ? `<p class="piece-note">💡 ${esc(pc.note)}</p>` : ''}
+  <div class="seg inst-seg">${INSTRUMENTS.map((i) => `<button class="${S.instrument === i.id ? 'sel' : ''}" data-act="pz-inst" data-id="${i.id}"><span class="ico">${i.emoji}</span>${i.id === 'teclado' ? 'En el móvil' : i.name}</button>`).join('')}</div>
+  <div class="chips score-tools">
+    <button class="chip ${o.names ? 'on' : 'off'}" data-act="sc-opt" data-id="names">🔤 Nombres</button>
+    ${S.instrument === 'violin' ? `<button class="chip ${o.fingers ? 'on' : 'off'}" data-act="sc-opt" data-id="fingers">✋ Dedos</button>` : ''}
+    <button class="chip ${o.chords ? 'on' : 'off'}" data-act="sc-opt" data-id="chords">🎸 Acordes</button>
+    <button class="chip ${o.big ? 'on' : 'off'}" data-act="sc-opt" data-id="big">🔍 Grande</button>
+  </div>
+  <div class="card score-card"><div class="score" id="score"><p class="sub center">Cargando la partitura…</p></div>
+    <p class="sub center score-hint">${p.sel ? `Repitiendo los compases ${lr.start + 1}–${lr.end}. <button class="linkbtn" data-act="pz-all">Tocar toda la canción</button>` : 'Toca una línea de la partitura para repetir solo ese trozo.'}</p>
+    ${S.instrument === 'violin' && o.fingers ? '<p class="sub center finger-key">Dedos: 0 = cuerda al aire · 1 índice · 2 corazón · 3 anular · 4 meñique</p>' : ''}</div>
+  ${p.take ? takeCardHtml() : ''}
+  ${S.instrument === 'teclado' ? keyboardHtml(S.kbLo) : ''}
+  <div class="label">Velocidad</div>
+  <div class="seg">${tempoBtns.map(([k, e, l]) => `<button class="${p.tempo === k ? 'sel' : ''}" data-act="p-tempo" data-id="${k}"><span class="ico">${e}</span>${l}</button>`).join('')}</div>
+  <div class="chips" style="margin-top:12px"><button class="chip ${p.guide ? 'on' : 'off'}" data-act="pz-guide" aria-pressed="${p.guide}">🎼 Oír la melodía</button>
+    <button class="chip ${p.metronome ? 'on' : 'off'}" data-act="p-metro">⏱️ Metrónomo</button></div>
+  <details class="more" id="p-more" ${p.moreOpen ? 'open' : ''}><summary>⚙️ Más opciones</summary>
+    <div class="label">Acompañamiento</div>
+    <div class="chips">${pc.bases.map((b) => { const s = STYLES.find((x) => x.id === b); return `<button class="chip ${p.base === b ? 'on' : ''}" data-act="pz-base" data-id="${b}">${s.emoji} ${s.name}</button>`; }).join('')}</div>
+    <div class="label">¿Qué suena contigo?</div>
+    <div class="seg">${[['base', '🎶', 'Base'], ['ritmo', '🥁', 'Solo ritmo'], ['metro', '⏱️', 'Nada']].map(([k, e, l]) => `<button class="${p.baseMode === k ? 'sel' : ''}" data-act="p-mode" data-id="${k}"><span class="ico">${e}</span>${l}</button>`).join('')}</div>
+    ${p.baseMode !== 'metro' ? `<div class="label">Instrumentos de la base</div><div class="chips">${partsChips}</div>` : ''}
+    ${p.baseMode === 'base' ? `<div class="chips" style="margin-top:8px"><button class="chip ${p.energy ? 'on' : ''}" data-act="p-energy">${p.energy ? '⚡ Con más energía' : '🌙 Suave'}</button>${st.parts.ritmo ? '<button class="chip" data-act="p-rhythm">🥁 Otro ritmo</button>' : ''}</div>` : ''}
+  </details>
+  <div class="sticky-actions">
+    <button class="btn primary" data-act="p-play" id="playbtn">${playing ? '<span class="ico">■</span> Parar' : '<span class="ico">▶</span> Empezar'}</button>
+    ${p.take ? '' : '<button class="btn rec" data-act="p-rec"><span class="ico">🔴</span> Grabarme</button>'}
+  </div>`;
+}
+
+after.pieza = async () => {
+  document.getElementById('p-more')?.addEventListener('toggle', (e) => { S.p.moreOpen = e.target.open; });
+  if (S.instrument === 'teclado') mountKb(practiceStyle());
+  const el = document.getElementById('score');
+  if (!el) return;
+  const pc = S.piece;
+  el.innerHTML = '';
+  try {
+    const handle = await mountScore(el, pc, S.pieceParsed, {
+      ...S.scoreOpts,
+      fingers: S.scoreOpts.fingers && S.instrument === 'violin',
+      selected: S.p.sel,
+      onLine: (k, bpl) => {
+        if (liveRec) return;
+        const start = k * bpl;
+        S.p.sel = S.p.sel && S.p.sel.start === start ? null : { start, end: start + bpl };
+        restartPractice();
+      },
+    });
+    if (S.screen === 'pieza' && S.piece === pc) pzScore = handle;
+  } catch (e) { el.innerHTML = `<p class="sub center">${esc(e.message)}</p>`; }
+};
+
+/** Marca la nota que suena y, en el piano del móvil, ilumina la tecla que toca. */
+function pieceCursor(bar, beat) {
+  const n = S.pieceParsed?.bars.length || 1;
+  const b = ((bar % n) + n) % n;
+  pzScore?.setPos(b, beat);
+  if (kb && S.hints) {
+    const ev = (S.pieceParsed.melody[b] || []).filter((e) => e[0] <= beat + 0.05 && beat < e[0] + e[1]).pop();
+    kb.setHints(ev ? new Set([ev[2] % 12]) : null);
+  }
+}
+
+// ---------------------------------------------------------------- escribir mi melodía
+const ED_DURS = [[4, 'Redonda', '4 tiempos'], [2, 'Blanca', '2 tiempos'], [1, 'Negra', '1 tiempo'], [0.5, 'Corchea', '½ tiempo']];
+const ED_KEYS = [['C', 'Do'], ['G', 'Sol'], ['D', 'Re'], ['A', 'La'], ['F', 'Fa'], ['Bb', 'Si♭'], ['Am', 'La menor'], ['Em', 'Mi menor'], ['Dm', 'Re menor']];
+const ED_BPM = [[70, '🐢', 'Lenta'], [90, '🙂', 'Normal'], [112, '🐇', 'Rápida']];
+
+function editor() {
+  const e = S.ed;
+  return `${top(e.id ? '✏️ Editar mi melodía' : '✏️ Escribir mi melodía')}
+  <div class="card score-card"><div class="score" id="score"></div><p class="sub center" id="ed-count"></p></div>
+  <div id="ed-tools">${edToolsHtml()}</div>
+  ${keyboardHtml(S.kbLo)}
+  <div class="chips" style="margin-top:10px"><button class="chip" data-act="ed-rest">🤫 Silencio</button><button class="chip" data-act="ed-undo">⌫ Borrar la última</button></div>
+  <details class="more" ${e.id ? '' : 'open'}><summary>⚙️ Título, compás y tonalidad</summary>
+    <label class="field">Título<input id="ed-title" value="${esc(e.title)}" maxlength="60" placeholder="Mi melodía"></label>
+    <div id="ed-settings">${edSettingsHtml()}</div>
+  </details>
+  <div class="sticky-actions">
+    <button class="btn quiet" data-act="ed-play"><span class="ico">▶</span> Escuchar</button>
+    <button class="btn ok" data-act="ed-save" id="ed-save"><span class="ico">💾</span> Guardar</button>
+  </div>
+  ${e.id ? '<button class="btn quiet small" style="margin-top:14px" data-act="ed-del">🗑️ Borrar esta melodía</button>' : ''}`;
+}
+function edToolsHtml() {
+  const e = S.ed;
+  return `<div class="label">Duración de la próxima nota</div>
+  <div class="seg dur-seg">${ED_DURS.map(([d, n, sub]) => `<button class="${e.dur === d ? 'sel' : ''}" data-act="ed-dur" data-id="${d}">${n}<small>${sub}</small></button>`).join('')}</div>
+  <div class="chips" style="margin-top:8px"><button class="chip ${e.dot ? 'on' : 'off'}" data-act="ed-dot" aria-pressed="${e.dot}">• Con puntillo (+ la mitad)</button></div>`;
+}
+function edSettingsHtml() {
+  const e = S.ed;
+  return `<div class="label">Compás</div><div class="seg">${[[4, '4 tiempos (4/4)'], [3, '3 tiempos (3/4)']].map(([m, l]) => `<button class="${e.meter === m ? 'sel' : ''}" data-act="ed-meter" data-id="${m}">${l}</button>`).join('')}</div>
+  <div class="label">Tonalidad (como en tu papel)</div><div class="chips">${ED_KEYS.map(([k, l]) => `<button class="chip ${e.key === k ? 'on' : ''}" data-act="ed-key" data-id="${k}">${l}</button>`).join('')}</div>
+  <div class="label">Velocidad</div><div class="seg">${ED_BPM.map(([b, ic, l]) => `<button class="${e.bpm === b ? 'sel' : ''}" data-act="ed-bpm" data-id="${b}"><span class="ico">${ic}</span>${l}</button>`).join('')}</div>`;
+}
+function edRefreshTools() {
+  const t = document.getElementById('ed-tools'); if (t) t.innerHTML = edToolsHtml();
+  const s = document.getElementById('ed-settings'); if (s) s.innerHTML = edSettingsHtml();
+}
+function edPiece() {
+  const e = S.ed;
+  return { id: 'tmp', title: e.title || 'Mi melodía', meter: `${e.meter}/4`, unit: '1/8', key: e.key, bpm: e.bpm, abc: notesToAbc(e.notes, { meter: e.meter, key: e.key }) };
+}
+async function edRefreshScore() {
+  const e = S.ed;
+  const el = document.getElementById('score');
+  const c = document.getElementById('ed-count');
+  const beats = e.notes.reduce((a, n) => a + n.d, 0);
+  if (c) c.textContent = e.notes.length ? `${e.notes.filter((n) => n.midi !== null).length} notas · ${Math.ceil(beats / e.meter - 1e-6)} compases` : 'Elige la duración y toca las teclas, una nota detrás de otra.';
+  const sv = document.getElementById('ed-save');
+  if (sv) sv.disabled = e.notes.filter((n) => n.midi !== null).length < 4;
+  if (!el) return;
+  if (!e.notes.length) { el.innerHTML = '<p class="sub center" style="padding:24px 0">🎼 Aquí aparecerá tu partitura</p>'; return; }
+  try {
+    const pc = edPiece();
+    const parsed = parseAbc(pc);
+    await mountScore(el, pc, parsed, { names: true, big: true });
+    // Resalta la última nota escrita, no los silencios que rellenan el compás.
+    const flat = parsed.bars.flatMap((b) => b.notes);
+    let fill = (e.meter - (beats % e.meter)) % e.meter;
+    let i = flat.length - 1;
+    while (fill > 1e-6 && i > 0 && flat[i].rest) { fill -= flat[i].d; i--; }
+    el.querySelectorAll('.abcjs-note, .abcjs-rest')[i]?.classList.add('now');
+  } catch (err) { el.innerHTML = `<p class="sub center">${esc(err.message)}</p>`; }
+}
+function edAdd(midi) {
+  const e = S.ed;
+  e.notes = [...e.notes, { midi, d: e.dur * (e.dot ? 1.5 : 1) }];
+  if (e.dot) { e.dot = false; edRefreshTools(); }
+  edRefreshScore();
+}
+function edHints() {
+  if (!kb) return;
+  if (!S.hints) { kb.setHints(null); return; }
+  const ks = keySignature(S.ed.key);
+  const major = (ks.tonicPc + (ks.minor ? 3 : 0)) % 12;
+  kb.setHints(new Set([0, 2, 4, 5, 7, 9, 11].map((i) => (major + i) % 12)));
+}
+function mountEdKb() {
+  const el = document.getElementById('kb');
+  if (!el) return;
+  kb = mountKeyboard(el, S.kbLo, {
+    onDown: (m, v) => {
+      ensureAudio().then(() => audio.bank.load(audio.ctx, ['piano'])).then(() => audio.bank.play(audio.ctx, audio.liveOut, 'piano', m, audio.ctx.currentTime, 0.7, v, { release: 0.4 })).catch(() => {});
+      edAdd(m);
+    },
+    onUp: () => {},
+  });
+  edHints();
+}
+after.editor = () => {
+  document.getElementById('ed-title')?.addEventListener('input', (ev) => { S.ed.title = ev.target.value; });
+  mountEdKb();
+  edRefreshScore();
+};
+async function edPlay() {
+  const e = S.ed;
+  if (!e.notes.length) return;
+  await ensureAudio();
+  await audio.bank.load(audio.ctx, ['piano']);
+  const beat = 60 / e.bpm;
+  let t = audio.ctx.currentTime + 0.1;
+  for (const n of e.notes) {
+    if (n.midi !== null) audio.bank.play(audio.ctx, audio.liveOut, 'piano', n.midi, t, n.d * beat * 0.95, 0.6, { release: 0.3 });
+    t += n.d * beat;
+  }
+}
+async function edSave() {
+  const e = S.ed;
+  const sung = e.notes.filter((n) => n.midi !== null);
+  if (sung.length < 4) { toast('Escribe al menos 4 notas.'); return; }
+  const beat = 60 / e.bpm;
+  let t = 0;
+  const hn = [];
+  for (const n of e.notes) { if (n.midi !== null) hn[hn.length] = { t: t * beat, d: n.d * beat, midi: n.midi }; t += n.d; }
+  const bars = Math.ceil(t / e.meter - 1e-6);
+  const h = harmonize(hn, { bpm: e.bpm, meter: e.meter, bars });
+  const chords = Array.from({ length: bars }, (_, k) => h.chords[k] || h.chords[h.chords.length - 1]);
+  const piece = {
+    id: e.id || 'mine-' + db.uid('m'), title: (e.title || '').trim() || 'Mi melodía', origin: 'Escrita por ti · solo en este móvil', cat: 'mias', level: 1,
+    meter: `${e.meter}/4`, unit: '1/8', key: e.key, bpm: e.bpm, bases: e.meter === 3 ? B3 : B4, lic: 'Tuya', mine: true,
+    abc: notesToAbc(e.notes, { meter: e.meter, key: e.key, chords }), notes: e.notes.map((n) => ({ ...n })),
+  };
+  parseAbc(piece);
+  const old = (await db.getMeta('myPieces')) || [];
+  const list = old.some((x) => x.id === piece.id) ? old.map((x) => (x.id === piece.id ? piece : x)) : [piece, ...old];
+  await db.setMeta('myPieces', list);
+  S.myPieces = list;
+  S.repCat = 'mias';
+  history.replaceState({ screen: 'repertorio' }, '');
+  toast(`«${piece.title}» guardada. ¡A tocarla! 🎻`);
+  openPiece(piece);
+}
+async function edDelete() {
+  const e = S.ed;
+  if (!(await confirmBox({ icon: '🗑️', title: `¿Borrar «${e.title || 'Mi melodía'}»?`, text: 'No se puede deshacer.', yes: 'Borrar', no: 'No', danger: true }))) return;
+  const list = ((await db.getMeta('myPieces')) || []).filter((x) => x.id !== e.id);
+  await db.setMeta('myPieces', list);
+  S.myPieces = list;
+  S.piece = null;
+  go('repertorio');
+}
+
 // ============================================================ afinador
 function afinador() {
   return `${top('🎯 Afinar el violín')}
@@ -466,7 +749,7 @@ function afinador() {
 let tunerString = 'A';
 let tunerRaf = null;
 after.afinador = async () => {
-  if (!(await ensureMic())) { S.screen = 'ensayo'; render(); return; }
+  if (!(await ensureMic())) { S.screen = S.tunerFrom; render(); return; }
   const tuner = new StableTuner();
   const buf = new Float32Array(4096);
   const an = audio.ctx.createAnalyser();
@@ -893,11 +1176,31 @@ const fmt = (v) => (v === undefined ? 'no informado' : v ? 'SÍ' : 'no');
 // ============================================================ acciones
 const A = {
   back: () => history.back(),
-  'go-ensayar': () => { S.mode = 'ensayar'; ensureAudio().catch(() => {}); go('instrumento'); },
-  'go-crear': () => { S.mode = 'crear'; S.styleId = null; ensureAudio().catch(() => {}); go('bases'); },
+  'go-ensayar': () => { S.mode = 'ensayar'; S.piece = null; S.custom = null; ensureAudio().catch(() => {}); go('instrumento'); },
+  'go-crear': () => { S.mode = 'crear'; S.piece = null; S.custom = null; S.styleId = null; ensureAudio().catch(() => {}); go('bases'); },
+  'go-repertorio': () => { ensureAudio().catch(() => {}); go('repertorio'); },
+  'rep-cat': (el) => { S.repCat = el.dataset.id; render(); },
+  'open-piece': (el) => openPiece(findPiece(el.dataset.id)),
+  'pz-inst': (el) => { S.instrument = el.dataset.id; S.p.take = null; setPieceStyle(); restartPractice(); },
+  'pz-base': (el) => { S.p.base = el.dataset.id; setPieceStyle(); restartPractice(); },
+  'pz-guide': () => { S.p.guide = !S.p.guide; liveArr(); rerenderPractice(); },
+  'pz-all': () => { S.p.sel = null; restartPractice(); },
+  'sc-opt': (el) => { const k = el.dataset.id; S.scoreOpts[k] = !S.scoreOpts[k]; if (k === 'big') S.p.sel = null; rerenderPractice(); },
+  'pz-edit': () => { const pc = S.piece; S.ed = { id: pc.id, title: pc.title, meter: Number(pc.meter[0]), key: pc.key, bpm: pc.bpm, notes: pc.notes.map((n) => ({ ...n })), dur: 1, dot: false }; go('editor'); },
+  'ed-new': () => { S.ed = { id: null, title: '', meter: 4, key: 'D', bpm: 90, notes: [], dur: 1, dot: false }; go('editor'); },
+  'ed-dur': (el) => { S.ed.dur = Number(el.dataset.id); edRefreshTools(); },
+  'ed-dot': () => { S.ed.dot = !S.ed.dot; edRefreshTools(); },
+  'ed-rest': () => edAdd(null),
+  'ed-undo': () => { S.ed.notes.pop(); edRefreshScore(); },
+  'ed-meter': (el) => { S.ed.meter = Number(el.dataset.id); edRefreshTools(); edRefreshScore(); },
+  'ed-key': (el) => { S.ed.key = el.dataset.id; edRefreshTools(); edRefreshScore(); edHints(); },
+  'ed-bpm': (el) => { S.ed.bpm = Number(el.dataset.id); edRefreshTools(); },
+  'ed-play': edPlay,
+  'ed-save': edSave,
+  'ed-del': edDelete,
   'go-canciones': () => go('canciones'),
   adults,
-  'pick-inst': (el) => { S.instrument = el.dataset.id; S.styleId = null; go('bases'); },
+  'pick-inst': (el) => { S.instrument = el.dataset.id; S.styleId = null; S.piece = null; S.custom = null; go('bases'); },
   preview: (el) => previewStyle(el.dataset.id),
   'pick-none': () => { audio.transport?.stop(); S.previewId = null; S.styleId = 'none'; render(); },
   'bases-go': async () => {
@@ -929,12 +1232,12 @@ const A = {
   'p-metro': () => { S.p.metronome = !S.p.metronome; audio.transport?.setMetronome(S.p.metronome || S.p.baseMode === 'metro'); rerenderPractice(); },
   'p-energy': () => { S.p.energy = S.p.energy ? 0 : 1; liveArr(); rerenderPractice(); },
   'p-rhythm': () => { S.p.rhythm++; liveArr(); rerenderPractice(); },
-  'go-afinador': () => { audio.transport.stop(); go('afinador'); },
+  'go-afinador': () => { audio.transport.stop(); S.tunerFrom = S.screen === 'pieza' ? 'pieza' : 'ensayo'; go('afinador'); },
   'tune-string': (el) => { tunerString = el.dataset.id; const n = document.getElementById('tn'); if (n) n.textContent = VIOLIN_STRINGS.find((s) => s.id === tunerString).name; document.querySelectorAll('[data-act=tune-string]').forEach((b) => b.classList.toggle('sel', b.dataset.id === tunerString)); },
   'ref-tone': async () => { await ensureAudio(); await audio.bank.load(audio.ctx, ['violin']); const s = VIOLIN_STRINGS.find((x) => x.id === tunerString); audio.bank.play(audio.ctx, audio.liveOut, 'violin', s.midi, audio.ctx.currentTime + 0.02, 1.8, 0.6); },
   'kb-up': () => { S.kbLo = Math.min(72, S.kbLo + 12); remountKb(); },
   'kb-down': () => { S.kbLo = Math.max(48, S.kbLo - 12); remountKb(); },
-  'kb-hints': () => { S.hints = !S.hints; const st = S.screen === 'cancion' ? songStyle(S.song) : practiceStyle(); updateHints(st, null, S.song?.arr?.chords); toast(S.hints ? 'Notas que encajan: encendidas 💡' : 'Notas que encajan: apagadas'); },
+  'kb-hints': () => { S.hints = !S.hints; if (S.screen === 'editor') { edHints(); return; } if (S.screen === 'pieza') { toast(S.hints ? 'Nota que toca: encendida 💡' : 'Nota que toca: apagada'); if (!S.hints) kb?.setHints(null); return; } const st = S.screen === 'cancion' ? songStyle(S.song) : practiceStyle(); updateHints(st, null, S.song?.arr?.chords); toast(S.hints ? 'Notas que encajan: encendidas 💡' : 'Notas que encajan: apagadas'); },
   'song-play': toggleSongPlay,
   'song-rec': (el) => songRecord(el.dataset.id),
   layer: (el) => toggleLayer(el.dataset.id),
@@ -998,6 +1301,7 @@ function restartPractice() {
 }
 function remountKb() {
   kb?.destroy(); kb = null;
+  if (S.screen === 'editor') { mountEdKb(); return; }
   const el = document.getElementById('kb');
   if (!el) return;
   el.dataset.lo = S.kbLo;
@@ -1007,7 +1311,7 @@ function remountKb() {
 
 async function changeBase() {
   const d = modal(`<h2 class="center">Probar otra base</h2><p class="center sub">Tus grabaciones se quedan; cambia el acompañamiento.</p>
-    <div class="choices">${STYLES.filter((s) => s.meter === S.song.meter).map((s) => `<button class="choice base-card" style="--c:${s.color}" data-s="${s.id}"><span class="ico">${s.emoji}</span>${s.name}<small>${s.desc}</small></button>`).join('')}</div>
+    <div class="choices">${STYLES.filter((s) => (S.song.custom?.bases ? S.song.custom.bases.includes(s.id) : s.meter === S.song.meter)).map((s) => `<button class="choice base-card" style="--c:${s.color}" data-s="${s.id}"><span class="ico">${s.emoji}</span>${s.name}<small>${s.desc}</small></button>`).join('')}</div>
     <button class="btn quiet" style="margin-top:12px" data-no>Cancelar</button>`);
   d.el.querySelectorAll('[data-s]').forEach((b) => {
     b.onclick = () => {
