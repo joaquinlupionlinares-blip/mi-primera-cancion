@@ -1,0 +1,16 @@
+{
+ "title": "Canción de ejemplo 🎻",
+ "styleId": "pelicula",
+ "parts": [
+  "piano",
+  "chelo",
+  "cuerdas",
+  "ritmo"
+ ],
+ "bars": 16,
+ "audio": "violin.mp3",
+ "lead": 0.5,
+ "startSec": -0.5,
+ "bpm": 76,
+ "nota": "Melodía original; violín montado con muestras de VSCO 2 CE (CC0)."
+}

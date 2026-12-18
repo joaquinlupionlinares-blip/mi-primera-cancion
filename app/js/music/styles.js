@@ -114,7 +114,8 @@ function balladPiano({ chord, energy, bar, meter }) {
   const h = hum(bar + 22);
   const lh = bassNote(chord, 40);
   const v = closeVoicing(chord, 64, 3);
-  const ev = [{ t: 0, d: meter, n: lh, v: h.v(0.5), i: 'piano' }, { t: 0.02, d: 2, n: lh + 7 + (lh + 7 > 59 ? -12 : 0), v: h.v(0.32), i: 'piano' }];
+  const fifth = nearestWithPc((parseChord(chord).root + 7) % 12, lh + 6);
+  const ev = [{ t: 0, d: meter, n: lh, v: h.v(0.5), i: 'piano' }, { t: 0.02, d: 2, n: fifth > 59 ? fifth - 12 : fifth, v: h.v(0.32), i: 'piano' }];
   const hits = energy ? [0, 1, 1.5, 2, 3, 3.5] : [0, 1, 2, 3];
   hits.forEach((t, k) => ev.push({ t: t + h.t(0.012), d: 1.5, n: v[k % 3 === 0 ? 0 : k % 3], v: h.v(0.36 + (t === 0 ? 0.1 : 0)), i: 'piano' }));
   ev.push({ t: 0, d: meter, n: v[2] + 12 <= 84 ? v[2] + 12 : v[2], v: h.v(0.28), i: 'piano' });
@@ -125,7 +126,9 @@ function waltzPiano({ chord, energy, bar }) {
   const h = hum(bar + 23);
   const b = bassNote(chord, 38);
   const v = closeVoicing(chord, 62, 3);
-  const ev = [{ t: 0, d: 1, n: b + (bar % 2 ? 7 : 0) - (b + 7 > 55 && bar % 2 ? 12 : 0), v: h.v(0.6), i: 'piano' }];
+  let alt = nearestWithPc((parseChord(chord).root + 7) % 12, b + 5);
+  if (alt > 55) alt -= 12;
+  const ev = [{ t: 0, d: 1, n: bar % 2 ? alt : b, v: h.v(0.6), i: 'piano' }];
   for (const t of [1, 2]) for (const n of v) ev.push({ t: t + h.t(0.008), d: 0.8, n, v: h.v(energy ? 0.42 : 0.32), i: 'piano' });
   if (energy) ev.push({ t: 0, d: 3, n: v[2] + 12, v: h.v(0.4), i: 'piano' });
   return ev;
@@ -177,7 +180,8 @@ function nylonPick({ chord, energy, bar, meter }) {
   const h = hum(bar + 43);
   const b = bassNote(chord, 40);
   const v = closeVoicing(chord, 60, 3);
-  const seq = energy ? [b, v[0], v[1], v[2], v[1], v[0], v[2], v[1]] : [b, v[1], v[2], v[1], b + 7 <= 59 ? b + 7 : v[0], v[1], v[2], v[1]];
+  const f5 = nearestWithPc((parseChord(chord).root + 7) % 12, b + 6);
+  const seq = energy ? [b, v[0], v[1], v[2], v[1], v[0], v[2], v[1]] : [b, v[1], v[2], v[1], f5 <= 59 ? f5 : v[0], v[1], v[2], v[1]];
   return seq.slice(0, meter * 2).map((n, k) => ({ t: k * 0.5 + h.t(0.01), d: 1.6, n, v: h.v(k === 0 ? 0.55 : 0.4), i: 'guitar_nylon' }));
 }
 

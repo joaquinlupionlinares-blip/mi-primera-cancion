@@ -153,7 +153,7 @@ export function findIssues(x, sr, { startSec, barSec, kind = 'violin' }) {
   };
   let runStart = -1;
   frames.forEach((f, i) => {
-    const noisy = f.flat > 0.42 && f.rms > med * 0.6 && f.rms > 0.01;
+    const noisy = f.flat > 0.25 && f.rms > med * 0.6 && f.rms > 0.01;
     if (noisy && runStart < 0) runStart = i;
     if ((!noisy || i === frames.length - 1) && runStart >= 0) {
       if (frames[i].t - frames[runStart].t >= minRun) mark(frames[runStart].t, 'ruido');
