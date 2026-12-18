@@ -1,8 +1,8 @@
 # Pruebas de punta a punta (navegadores de escritorio con perfil de móvil)
 
-Generado: 2026-12-18T15:17:18.071Z · `E2E_URL=https://joaquinlupionlinares-blip.github.io/mi-primera-cancion/ node tests/e2e/run.mjs`
+Generado: 2026-12-18T19:55:47.982Z · `E2E_URL=https://joaquinlupionlinares-blip.github.io/mi-primera-cancion/ node tests/e2e/run.mjs`
 
-**55 de 55 comprobaciones superadas.** Chromium emula un Pixel 7 (motor de Chrome para Android); WebKit emula un iPhone 13 (motor de Safari). No sustituyen a los móviles reales.
+**64 de 64 comprobaciones superadas.** Chromium emula un Pixel 7 (motor de Chrome para Android); WebKit emula un iPhone 13 (motor de Safari). No sustituyen a los móviles reales.
 
 | Recorrido | Comprobación | Resultado | Detalle |
 |---|---|---|---|
@@ -14,7 +14,7 @@ Generado: 2026-12-18T15:17:18.071Z · `E2E_URL=https://joaquinlupionlinares-blip
 | Chromium · De película | Cambio de velocidad en marcha aplicado en el compás siguiente | ✅ |  |
 | Chromium · De película | Prueba de micro completada y procesado real consultado | ✅ | eco=false ruido=false ganancia=false sr=44100 |
 | Chromium · De película | Sugiere auriculares y permite escuchar una prueba | ✅ |  |
-| Chromium · De película | Escucharme graba una vuelta (cuenta de entrada fuera) | ✅ | {"startSec":-0.3,"dur":17.2058125,"bpm":57,"loop":{"start":0,"end":4},"sr":48000} |
+| Chromium · De película | Escucharme graba una vuelta (cuenta de entrada fuera) | ✅ | {"startSec":-0.3,"dur":17.183479166666668,"bpm":57,"loop":{"start":0,"end":4},"sr":48000} |
 | Chromium · De película | Se escucha la toma con la base | ✅ |  |
 | Chromium · De película | Usar en mi canción conserva toma, base, velocidad y punto de inicio | ✅ | {"bpm":57,"style":"pelicula","tracks":1,"start":-0.3,"bars":8} |
 | Chromium · De película | Añadir coros entra en el siguiente compás | ✅ | {"bar":2,"part":"coros","on":true} siguiente=2 |
@@ -23,10 +23,10 @@ Generado: 2026-12-18T15:17:18.071Z · `E2E_URL=https://joaquinlupionlinares-blip
 | Chromium · De película | Probar otra versión conserva la toma anterior | ✅ | Versión 1 / Versión 2 |
 | Chromium · De película | Deshacer vuelve a la versión anterior | ✅ |  |
 | Chromium · De película | Rehacer | ✅ |  |
-| Chromium · De película | Mejorar sonido: compara original/mejorado y conserva el original | ✅ | filtro de graves 110 Hz, reducción de ruido 100 % (contraste 38 dB) |
-| Chromium · De película | Descarga un único WAV estéreo reproducible y sin saturar | ✅ | Mi primera prueba.wav, 41.6 s, pico -4.4 dBFS (antes de ajustar: -4.4) |
+| Chromium · De película | Mejorar sonido: compara original/mejorado y conserva el original | ✅ | filtro de graves 110 Hz, reducción de ruido 100 % (contraste 31 dB) |
+| Chromium · De película | Descarga un único WAV estéreo reproducible y sin saturar | ✅ | Mi primera prueba.wav, 41.6 s, pico -2.8 dBFS (antes de ajustar: -2.8) |
 | Chromium · De película | Tras recargar, la canción sigue en Mis canciones | ✅ | Mi primera prueba / Canción de ejemplo 🎻 |
-| Chromium · De película | Continúa el proyecto: pistas, versiones, tomas originales y capas | ✅ | {"tracks":2,"takes":2,"audio":825879,"coros":true} |
+| Chromium · De película | Continúa el proyecto: pistas, versiones, tomas originales y capas | ✅ | {"tracks":2,"takes":2,"audio":824807,"coros":true} |
 | Chromium · De película | Sin errores de JavaScript | ✅ |  |
 | Chromium · Partituras | Repertorio grande con canciones de estilo actual | ✅ | 40 canciones, 13 de estilo actual |
 | Chromium · Partituras | Partitura dibujada con todas las notas, nombres y dedos | ✅ | {"drawn":49,"parsed":49,"fingers":49,"names":49} |
@@ -38,7 +38,16 @@ Generado: 2026-12-18T15:17:18.071Z · `E2E_URL=https://joaquinlupionlinares-blip
 | Chromium · Partituras | Escribir mi melodía: partitura al momento, acordes automáticos y se puede tocar | ✅ | {"edDrawn":7,"n":1,"title":"Mi canción del cole","notes":7,"screen":"pieza","chords":2} |
 | Chromium · Partituras | Mis melodías siguen ahí tras cerrar y abrir | ✅ |  |
 | Chromium · Partituras | Sin errores de JavaScript | ✅ |  |
-| Chromium · Sincronía | Cada golpe del intérprete perfecto cae en su pulso (desvío constante = latencia interna del bucle de prueba) | ✅ | 16 golpes, desvío medio 10.3 ms, dispersión 0.9 ms |
+| Chromium · Sacar la partitura | Explica por qué no sirve un enlace de Spotify o YouTube y que nada sale del móvil | ✅ |  |
+| Chromium · Sacar la partitura | Abre un archivo de audio y deja elegir el trozo | ✅ | {"step":"trim","len":12,"mode":"mix"} |
+| Chromium · Sacar la partitura | Saca la melodía, la pasa a una tonalidad fácil y la abre en el editor con aviso de borrador | ✅ | 14 s · 14/14 notas iguales · 14 notas · D · 100 bpm · de Do mayor a Re mayor |
+| Chromium · Sacar la partitura | Tocar una nota de la partitura la elige; el teclado y la duración la cambian | ✅ | elegida 2 · {"midi":69,"d":1} → {"midi":60,"d":2} |
+| Chromium · Sacar la partitura | Borrar una nota y mover las rayas de compás | ✅ | 14 → 13 notas · primera: {"midi":null,"d":1} |
+| Chromium · Sacar la partitura | Se guarda en Mis melodías con acordes y se puede tocar | ✅ | {"n":1,"title":"Estrellita sacada","origin":"Sacada de una canción · solo en este móvil","from":true,"chords":4} |
+| Chromium · Sacar la partitura | Cantarla con el micro: graba, deja elegir el trozo y saca notas | ✅ | {"mode":"solo","len":9,"screen":"editor","notes":20} |
+| Chromium · Sacar la partitura | Cantarla encima: suena el trozo, se graba la voz y se saca como voz sola | ✅ | {"kind":"encima","mode":"solo","len":13} |
+| Chromium · Sacar la partitura | Sin errores de JavaScript | ✅ |  |
+| Chromium · Sincronía | Cada golpe del intérprete perfecto cae en su pulso (desvío constante = latencia interna del bucle de prueba) | ✅ | 16 golpes, desvío medio 9.5 ms, dispersión 0.9 ms |
 | Chromium · Sincronía | Sin errores de JavaScript | ✅ |  |
 | WebKit · iPhone (sin Web Audio en Windows) | El código de la app carga y pinta la portada en el motor de Safari | ✅ | Web Audio disponible en este WebKit: no |
 | WebKit · iPhone (sin Web Audio en Windows) | Sin audio muestra un aviso claro en vez de fallar | ✅ | Aquí no puede sonar |
