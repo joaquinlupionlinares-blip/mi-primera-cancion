@@ -6,7 +6,7 @@ import { toBuffer, prepareTracks, renderSong, bufferToWav } from './audio/render
 import { audio, ensureAudio, loadStyleSounds, latencySec, runEnhance, setSession } from './app/engine.js';
 import { ensureMic, micTest, headphonesHint, measureSync, deniedHelpHtml } from './app/micflow.js';
 import { keyboardHtml, mountKeyboard } from './app/keyboard.js';
-import { esc, toast, modal, confirmBox, askText, closeAllModals, sleep } from './app/ui.js';
+import { esc, toast, clearToast, modal, confirmBox, askText, closeAllModals, sleep } from './app/ui.js';
 import * as db from './store/db.js';
 import { createSong, songStyle, barSec, fitLength, addTrack, addTake, activeTake, setPart, setRhythm, setEnergy, History, KIND } from './song/song.js';
 import { activeLoudness, findIssues, melodyNotes, yin, VIOLIN_STRINGS, StableTuner, tunerHint } from './dsp/analysis.js';
@@ -26,6 +26,7 @@ const TARGET_LOUD = 0.2; // sonoridad (antes del bus maestro) a la que se iguala
 // ============================================================ navegación
 function go(screen) {
   stopAll();
+  clearToast();
   S.screen = screen;
   render();
   window.scrollTo(0, 0);
@@ -63,7 +64,7 @@ function home() {
 const INSTRUMENTS = [
   { id: 'violin', emoji: '🎻', name: 'Violín' },
   { id: 'piano', emoji: '🎹', name: 'Piano', sub: 'el de verdad' },
-  { id: 'teclado', emoji: '📱', name: 'Piano en pantalla' },
+  { id: 'teclado', emoji: '📱', name: 'Piano en el móvil' },
   { id: 'voz', emoji: '🎤', name: 'Voz', sub: 'cantar' },
 ];
 function instrumento() {
@@ -142,27 +143,28 @@ function ensayo() {
     <div class="count" id="count">${inst.emoji}</div>
     <div class="chord" id="chord">${chordHtml(st.chords[lr.start])}</div>
     <div class="beats" id="beats">${'<span></span>'.repeat(st.meter)}</div>
-    <div class="barinfo" id="barinfo">Compases ${lr.start + 1}–${lr.end} · ${practiceBpm()} pulsos por minuto</div>
+    <div class="barinfo" id="barinfo">Compases ${lr.start + 1}–${lr.end} · ${{ lento: '🐢 Más lento', normal: '🙂 Normal', rapido: '🐇 Más rápido' }[p.tempo] || ''}</div>
   </div>
   ${S.instrument === 'teclado' ? keyboardHtml(S.kbLo) : ''}
   <div class="stack" style="margin-top:14px">
     <button class="btn primary" data-act="p-play" id="playbtn">${playing ? '<span class="ico">■</span> Parar' : '<span class="ico">▶</span> Empezar'}</button>
-    ${p.take ? takeCardHtml() : `<button class="btn rec" data-act="p-rec"><span class="ico">🔴</span> Escucharme <small style="font-weight:500">(graba una vuelta)</small></button>`}
+    ${p.take ? takeCardHtml() : `<button class="btn rec" data-act="p-rec"><span class="ico">🔴</span> Grabarme <small style="font-weight:500">(${lr.end - lr.start} compases)</small></button>`}
   </div>
   <div class="label">Velocidad</div>
   <div class="seg">${[['lento', '🐢', 'Más lento'], ['normal', '🙂', 'Normal'], ['rapido', '🐇', 'Más rápido']].map(([k, e, l]) => `<button class="${p.tempo === k ? 'sel' : ''}" data-act="p-tempo" data-id="${k}"><span class="ico">${e}</span>${l}</button>`).join('')}</div>
+  <details class="more" id="p-more" ${p.moreOpen ? 'open' : ''}><summary>⚙️ Más opciones</summary>
   <div class="label">Repetir</div>
   <div class="seg">${[4, 8].map((n) => `<button class="${p.loopBars === n ? 'sel' : ''}" data-act="p-loop" data-id="${n}">${n} compases</button>`).join('')}</div>
   ${p.loopBars === 4 ? `<div class="seg" style="margin-top:8px">${[0, 1].map((k) => `<button class="${p.part === k ? 'sel' : ''}" data-act="p-section" data-id="${k}">Compases ${k * 4 + 1}–${k * 4 + 4}</button>`).join('')}</div>` : ''}
-  <div class="label">Acompañamiento</div>
+  <div class="label">¿Qué suena contigo?</div>
   <div class="seg">${[['base', '🎶', 'Base'], ['ritmo', '🥁', 'Solo ritmo'], ['metro', '⏱️', 'Solo metrónomo']].map(([k, e, l]) => `<button class="${p.baseMode === k ? 'sel' : ''}" data-act="p-mode" data-id="${k}"><span class="ico">${e}</span>${l}</button>`).join('')}</div>
-  ${p.baseMode !== 'metro' ? `<div class="label">Instrumentos de la base · toca para quitar o poner</div><div class="chips">${partsChips}</div>` : ''}
-  <div class="label">Más opciones</div>
+  ${p.baseMode !== 'metro' ? `<div class="label">Instrumentos de la base</div><div class="chips">${partsChips}</div>` : ''}
+  <div class="label">Otros</div>
   <div class="chips">
     <button class="chip ${p.metronome ? 'on' : 'off'}" data-act="p-metro">⏱️ Metrónomo</button>
     ${p.baseMode === 'base' ? `<button class="chip ${p.energy ? 'on' : ''}" data-act="p-energy">${p.energy ? '⚡ Con más energía' : '🌙 Suave'}</button>` : ''}
-    ${p.baseMode !== 'metro' && st.parts.ritmo ? `<button class="chip" data-act="p-rhythm">🥁 Otro ritmo (${(p.rhythm % st.parts.ritmo.rhythms) + 1})</button>` : ''}
-  </div>`;
+    ${p.baseMode !== 'metro' && st.parts.ritmo ? `<button class="chip" data-act="p-rhythm">🥁 Otro ritmo</button>` : ''}
+  </div></details>`;
 }
 
 function chordHtml(sym) {
@@ -182,6 +184,7 @@ function takeCardHtml() {
 
 after.ensayo = () => {
   const st = practiceStyle();
+  document.getElementById('p-more')?.addEventListener('toggle', (e) => { S.p.moreOpen = e.target.open; });
   if (S.instrument === 'teclado') mountKb(st);
 };
 
@@ -221,10 +224,12 @@ function updateHints(style, bar, chords) {
 let lastBeatKey = '';
 function onPos(ev, style, chords) {
   if (ev.type !== 'pos' || ev.waiting) return;
-  const count = document.getElementById('count');
-  const beats = document.getElementById('beats');
-  const chord = document.getElementById('chord');
-  const info = document.getElementById('barinfo');
+  // con la ventana de grabación abierta, se actualiza la de la ventana (la pantalla de detrás tiene los mismos id)
+  const $ = (id) => recOverlay?.el.querySelector('#' + id) || document.getElementById(id);
+  const count = $('count');
+  const beats = $('beats');
+  const chord = $('chord');
+  const info = $('barinfo');
   const key = `${ev.bar}:${ev.beat}`;
   if (key === lastBeatKey) return;
   lastBeatKey = key;
@@ -237,6 +242,8 @@ function onPos(ev, style, chords) {
   const prog = chords || style.chords;
   const sym = prog[ev.bar % prog.length];
   if (count) count.textContent = liveRec ? '🔴' : '🎵';
+  const rt = document.getElementById('rectitle');
+  if (rt && liveRec && !rt.dataset.live) { rt.dataset.live = '1'; rt.innerHTML = `<span class="recdot"></span> ${esc(recTitle)}`; }
   if (chord && !ev.ending) chord.innerHTML = chordHtml(sym);
   if (info) info.textContent = ev.ending ? 'Final' : `Compás ${ev.bar + 1}`;
   updateHints(style, ev.bar, chords);
@@ -315,9 +322,11 @@ function quickSample(style, arr, bpm) {
 }
 
 let recOverlay = null;
+let recTitle = '';
 function showRecOverlay(title, onStop) {
   recOverlay?.close();
-  recOverlay = modal(`<h2 class="center"><span class="recdot"></span> ${esc(title)}</h2>
+  recTitle = title;
+  recOverlay = modal(`<h2 class="center" id="rectitle">⏳ Prepárate…</h2>
     <div class="stage"><div class="count" id="count">…</div><div class="chord" id="chord"></div><div class="beats" id="beats">${'<span></span>'.repeat(liveRec?.style?.meter || 4)}</div><div class="barinfo" id="barinfo">Prepárate…</div></div>
     <div class="meter"><i id="reclvl"></i></div>
     ${liveRec?.kind === 'teclado' ? keyboardHtml(S.kbLo) : ''}
@@ -443,14 +452,16 @@ async function addRecordedTake(song, kind, tk, track = null) {
 // ============================================================ afinador
 function afinador() {
   return `${top('🎯 Afinar el violín')}
-  <p class="sub center">Elige la cuerda y tócala al aire, sin pisar, despacito.</p>
+  <p class="sub center">Elige la cuerda y tócala sin poner los dedos, despacito.</p>
   <div class="seg" style="margin:12px 0">${VIOLIN_STRINGS.map((s) => `<button class="${tunerString === s.id ? 'sel' : ''}" data-act="tune-string" data-id="${s.id}"><span class="ico">${s.name}</span></button>`).join('')}</div>
   <div class="card">
     <div class="tuner-note" id="tn">${VIOLIN_STRINGS.find((s) => s.id === tunerString).name}</div>
     <div class="tuner-needle"><div class="scale"></div><div class="mid"></div><div class="mark" id="tm"></div></div>
+    <div class="tuner-labels"><span>⬅ más grave</span><span>más agudo ➡</span></div>
     <div class="status warn" id="th">Toca la cuerda para empezar 🎻</div>
   </div>
-  <button class="btn primary" style="margin-top:14px" data-act="ref-tone"><span class="ico">🔔</span> Escuchar la nota</button>`;
+  <button class="btn primary" style="margin-top:14px" data-act="ref-tone"><span class="ico">🔔</span> Escuchar la nota</button>
+  <p class="sub center" style="margin-top:12px">Si la raya queda muy lejos del centro, pide a un mayor que te ayude a girar la clavija.</p>`;
 }
 let tunerString = 'A';
 let tunerRaf = null;
@@ -474,7 +485,7 @@ after.afinador = async () => {
         mark.style.left = 50 + Math.max(-48, Math.min(48, cents / 1)) + '%';
         const stable = tuner.push(cents, audio.ctx.currentTime);
         if (stable !== null) { const h = tunerHint(stable); hint.className = 'status ' + (h.ok ? 'ok' : 'warn'); hint.textContent = h.text; }
-        else { hint.className = 'status warn'; hint.textContent = 'Sigue tocando la cuerda… 🎻'; }
+        else { hint.className = 'status warn'; hint.textContent = 'Sigue tocando, te estoy escuchando… 🎻'; }
       }
     }
     tunerRaf = requestAnimationFrame(loop);
@@ -498,30 +509,30 @@ function cancion() {
       <button class="btn ${st.energy ? 'on' : ''}" data-act="energy"><span class="ico">${st.energy ? '🌙' : '⚡'}</span>${st.energy ? 'Más suave' : 'Con más energía'}</button>
     </div>`;
   return `<div class="topbar"><button class="back" data-act="back" aria-label="Volver">←</button>
-      <button class="titlebtn" data-act="rename" aria-label="Cambiar el título">${esc(song.title)} ✏️</button><span class="saved" id="saved">Guardada ✓</span></div>
+      <button class="titlebtn" data-act="rename" aria-label="Cambiar el título">${esc(song.title)} ✏️</button><span class="saved" id="saved">Se guarda sola ✓</span></div>
   <div class="card">
     <div class="transport">
       <button class="playbig" data-act="song-play" id="songplay" aria-label="Escuchar mi canción">${playing ? '■' : '▶'}</button>
       <div class="timeline"><div class="tl">${'<span></span>'.repeat(song.bars)}<i class="head" id="tl-head"></i></div>
-        <div class="barinfo" id="barinfo" style="margin-top:6px">${song.bars} compases · ${song.noBase ? 'sin base' : style.emoji + ' ' + esc(style.name)} · ${song.bpm} pulsos/min</div>
+        <div class="barinfo" id="barinfo" style="margin-top:6px">${song.bars} compases · ${song.noBase ? 'sin base' : style.emoji + ' ' + esc(style.name) + ' · ' + ({ lento: '🐢 más lento', normal: '🙂 normal', rapido: '🐇 más rápido' }[Object.keys(TEMPOS).find((k) => Math.round(style.bpm * TEMPOS[k]) === song.bpm)] || song.bpm + ' pulsos/min')}</div>
         <div class="hidden"><div id="count"></div><div id="chord"></div><div id="beats"></div></div></div>
     </div>
   </div>
-  <div class="label">Grabar</div>
+  <div class="label">${hasAudio ? 'Grabar otra pista' : 'Grabar'}</div>
   <div class="grid2">
-    <button class="btn rec" data-act="song-rec" data-id="violin"><span class="ico">🎻</span>Violín</button>
-    <button class="btn rec" data-act="song-rec" data-id="voz"><span class="ico">🎤</span>Cantar</button>
-    <button class="btn rec" data-act="song-rec" data-id="piano"><span class="ico">🎹</span>Piano</button>
-    <button class="btn rec" data-act="song-rec" data-id="teclado"><span class="ico">📱</span>Piano en pantalla</button>
+    <button class="btn ${hasAudio ? 'quiet' : 'rec'}" data-act="song-rec" data-id="violin"><span class="ico">🎻</span>Violín</button>
+    <button class="btn ${hasAudio ? 'quiet' : 'rec'}" data-act="song-rec" data-id="voz"><span class="ico">🎤</span>Cantar</button>
+    <button class="btn ${hasAudio ? 'quiet' : 'rec'}" data-act="song-rec" data-id="piano"><span class="ico">🎹</span>Piano</button>
+    <button class="btn ${hasAudio ? 'quiet' : 'rec'}" data-act="song-rec" data-id="teclado"><span class="ico">📱</span>Piano en el móvil</button>
   </div>
   ${layers}
   ${song.tracks.length ? `<div class="label">Tus pistas</div>${song.tracks.map(trackHtml).join('')}` : `<p class="sub center" style="margin-top:14px">Aún no hay grabaciones. ¡Toca un botón rojo para grabar!</p>`}
   ${song.noBase && song.tracks.some((t) => (t.kind === 'violin' || t.kind === 'voz') && t.takes.length) ? `<button class="btn ok" style="margin-top:14px" data-act="accompany"><span class="ico">🪄</span> Acompaña mi melodía</button>` : ''}
   <div class="label">La base</div>
   <div class="card">
-    ${song.noBase ? '<p>Sin base: solo tus grabaciones.</p>' : `<div class="chips">${Object.entries(style.parts).map(([id, pt]) => `<button class="chip ${on(id) ? 'on' : 'off'}" data-act="song-part" data-id="${id}">${pt.emoji} ${pt.label}</button>`).join('')}</div>`}
+    ${song.noBase ? '<p>Sin base: solo tus grabaciones.</p>' : `<div class="chips">${Object.entries(style.parts).filter(([id]) => id !== 'chelo' && id !== 'coros').map(([id, pt]) => `<button class="chip ${on(id) ? 'on' : 'off'}" data-act="song-part" data-id="${id}">${pt.emoji} ${pt.label}</button>`).join('')}</div>`}
     ${!hasAudio ? `<div class="seg" style="margin-top:12px">${[['lento', '🐢', 'Más lento'], ['normal', '🙂', 'Normal'], ['rapido', '🐇', 'Más rápido']].map(([k, e, l]) => `<button class="${Math.round(style.bpm * TEMPOS[k]) === song.bpm ? 'sel' : ''}" data-act="song-tempo" data-id="${k}"><span class="ico">${e}</span>${l}</button>`).join('')}</div>` : ''}
-    <button class="btn quiet small" style="margin-top:10px" data-act="change-base">🔄 Probar otra base</button>
+    <button class="btn quiet small" style="margin-top:10px" data-act="change-base">🔄 Cambiar a otra base</button>
   </div>
   <div class="footer-actions">
     <button class="btn quiet" data-act="undo" ${S.history?.canUndo ? '' : 'disabled'}>↶ Deshacer</button>
@@ -546,7 +557,7 @@ function trackHtml(t) {
       ${t.takes.length > 1 ? `<button class="chip" data-act="t-version" data-id="${t.id}">🔀 ${esc(k.label)} (${t.takes.length})</button>` : ''}
       <button class="chip" data-act="t-again" data-id="${t.id}">🔁 Otra versión</button>
       ${kind.dsp && k && !k.notes ? `<button class="chip" data-act="t-enhance" data-id="${t.id}">✨ Mejorar sonido</button>` : ''}
-      <button class="chip" data-act="t-del" data-id="${t.id}">🗑️</button>
+      <button class="chip" style="margin-left:auto" data-act="t-del" data-id="${t.id}" aria-label="Quitar ${esc(t.name)}">🗑️ Quitar</button>
     </div>
     ${issues.slice(0, 2).map((i) => `<div class="issue"><span>${i.type === 'saturada' ? '⚠️ En el compás ' + (i.bar + 1) + ' sonó demasiado fuerte' : '⚠️ En el compás ' + (i.bar + 1) + ' se oye un ruido'}</span><button class="btn small primary" style="width:auto" data-act="t-fix" data-id="${t.id}" data-bar="${i.bar}">🔁 Repetir ese trozo</button></div>`).join('')}
   </div>`;
@@ -562,7 +573,7 @@ function changed({ rerender = true } = {}) {
   saveTimer = setTimeout(async () => {
     await db.putSong(S.song);
     const e2 = document.getElementById('saved');
-    if (e2) e2.textContent = 'Guardada ✓';
+    if (e2) e2.textContent = 'Se guarda sola ✓';
   }, 300);
   if (rerender) render();
 }
@@ -742,10 +753,10 @@ async function enhanceDialog(track) {
     d.el.querySelectorAll('[data-ab]').forEach((b) => b.classList.toggle('sel', b.dataset.ab === w));
   };
   const d = modal(`<div class="big-ico">✨</div><h2 class="center">Escucha la diferencia</h2>
-    <p class="center sub">Las dos suenan al mismo volumen. Cambia entre ellas mientras suena.</p>
+    <p class="center sub">Toca una y otra para comparar 👂 Suenan al mismo volumen.</p>
     <div class="ab" style="margin:14px 0"><button class="btn ${which === 'a' ? 'sel' : ''}" data-ab="a"><span class="ico">🎙️</span>Original</button><button class="btn ${which === 'b' ? 'sel' : ''}" data-ab="b"><span class="ico">✨</span>Mejorado</button></div>
     ${track.kind === 'voz' ? `<button class="chip ${track.reverb ? 'on' : ''}" data-amb style="margin:0 auto 12px">🏛️ Ambiente suave ${track.reverb ? 'sí' : 'no'}</button>` : ''}
-    <p class="sub center" style="font-size:14px">${esc((report?.steps || []).join(' · '))}</p>
+    ${report?.steps?.length ? `<details class="more small"><summary>Para mayores: qué se ha hecho</summary><p class="sub" style="font-size:14px">${esc(report.steps.join(' · '))}</p></details>` : ''}
     <div class="stack" style="margin-top:12px"><button class="btn primary" data-use>✨ Usar el sonido mejorado</button><button class="btn quiet" data-keep>Dejar el original</button></div>`, { onClose: () => { srcs.forEach((s) => { try { s.stop(); } catch { /* nada */ } }); room.master.disconnect(); } });
   d.el.querySelectorAll('[data-ab]').forEach((b) => { b.onclick = () => set(b.dataset.ab); });
   const amb = d.el.querySelector('[data-amb]');
@@ -772,7 +783,7 @@ async function exportSong() {
     const url = URL.createObjectURL(blob);
     const canShare = file && navigator.canShare && navigator.canShare({ files: [file] });
     const d = modal(`<div class="big-ico">🎉</div><h2 class="center">¡Tu canción está lista!</h2>
-      <p class="center sub">${esc(name)} · ${Math.round(buf.duration)} s</p>
+      <p class="center sub">Escúchala aquí. Descárgala para tener una copia fuera de la app.</p>
       <audio controls src="${url}" style="width:100%;margin:10px 0"></audio>
       <div class="stack"><a class="btn primary" href="${url}" download="${esc(name)}" data-dl><span class="ico">⬇️</span> Descargar</a>
       ${canShare ? '<button class="btn quiet" data-share><span class="ico">📤</span> Guardar en Archivos o enviar</button>' : ''}
@@ -826,7 +837,7 @@ let songsCache = [];
 function canciones() {
   return `${top('📁 Mis canciones')}
   <div id="songlist"><p class="sub center">Cargando…</p></div>
-  <p class="sub" style="margin-top:20px;font-size:14px">Tus canciones se guardan solo en este móvil, sin cuentas. Si se borran los datos del navegador o de este sitio, también se borran las canciones. Para conservar una, descárgala.</p>`;
+  <p class="sub" style="margin-top:20px;font-size:14px">⚠️ Tus canciones se guardan solo en este móvil. Si alguien borra los datos del navegador o de esta página, se borran también. Para guardar una copia, ábrela y toca «Descargar mi canción».</p>`;
 }
 after.canciones = async () => {
   songsCache = await db.listSongs();
@@ -835,9 +846,9 @@ after.canciones = async () => {
   el.innerHTML = songsCache.length ? songsCache.map((s) => {
     const st = songStyle(s);
     return `<div class="card"><div class="track"><div class="em">${s.noBase ? '🎙️' : st?.emoji || '🎵'}</div>
-      <div><div class="name">${esc(s.title)}</div><div class="meta">${s.noBase ? 'Sin base' : esc(st?.name || '')} · ${s.tracks.length} pista${s.tracks.length === 1 ? '' : 's'} · ${new Date(s.updatedAt).toLocaleDateString('es-ES')}</div></div>
+      <div><div class="name">${esc(s.title)}</div><div class="meta">${s.noBase ? 'Sin base' : esc(st?.name || '')} · ${s.tracks.length} pista${s.tracks.length === 1 ? '' : 's'} · ${s.updatedAt ? new Date(s.updatedAt).toLocaleDateString('es-ES') : 'ejemplo'}</div></div>
       <button class="btn small primary" style="width:auto" data-act="open-song" data-id="${s.id}">Abrir</button></div>
-      <div class="track-actions"><button class="chip" data-act="dup-song" data-id="${s.id}">📄 Hacer otra versión</button><button class="chip" data-act="del-song" data-id="${s.id}">🗑️ Borrar</button></div></div>`;
+      <div class="track-actions"><button class="chip" data-act="dup-song" data-id="${s.id}">📄 Hacer otra versión</button><button class="chip" style="margin-left:auto" data-act="del-song" data-id="${s.id}">🗑️ Borrar</button></div></div>`;
   }).join('') : '<p class="center sub">Todavía no hay canciones. ¡Crea la primera!</p>';
 };
 

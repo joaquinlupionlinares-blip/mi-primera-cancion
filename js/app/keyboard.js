@@ -32,6 +32,7 @@ export function mountKeyboard(el, lo, { onDown, onUp }) {
       const b = document.createElement('div');
       b.className = 'b';
       b.dataset.m = m + 1;
+      b.textContent = NOTE_NAMES[(m + 1) % 12];
       b.style.left = `calc(${(i + 1) * wpct}% - ${wpct * 0.3}%)`;
       b.style.width = `${wpct * 0.6}%`;
       el.appendChild(b);

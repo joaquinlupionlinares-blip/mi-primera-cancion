@@ -2,6 +2,8 @@
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let toastTimer = null;
+/** Quita el aviso visible (al cambiar de pantalla, para que no aparezca fuera de contexto). */
+export function clearToast() { const t = document.getElementById('toast'); if (!t) return; clearTimeout(toastTimer); t.classList.remove('show'); t.textContent = ''; }
 export function toast(msg, ms = 2600) {
   const t = document.getElementById('toast');
   t.textContent = msg;

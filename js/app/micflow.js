@@ -100,7 +100,9 @@ export function micTest({ kind = 'violin' } = {}) {
         r.latency = lat;
         msg.textContent = lat ? 'Listo: tus grabaciones caerán a tiempo.' : 'Prueba terminada';
       }
-      btns.innerHTML = `<button class="btn ${r.status === 'ok' ? 'primary' : 'quiet'}" data-done>${r.status === 'ok' ? '¡Listo!' : 'Grabar igualmente'}</button><button class="btn ${r.status === 'ok' ? 'quiet' : 'primary'}" data-again>🔁 Probar otra vez</button>`;
+      // con ruido de fondo grabar suele ser lo práctico; con nivel bajo o saturado, conviene repetir la prueba
+      const goFirst = r.status === 'ok' || r.status === 'ruido';
+      btns.innerHTML = `<button class="btn ${goFirst ? 'primary' : 'quiet'}" data-done>${r.status === 'ok' ? '¡Listo!' : '🔴 Grabar así'}</button><button class="btn ${goFirst ? 'quiet' : 'primary'}" data-again>🔁 Probar otra vez</button>`;
       btns.querySelector('[data-done]').onclick = () => m.close();
       btns.querySelector('[data-again]').onclick = run;
     };
@@ -134,10 +136,12 @@ export function headphonesHint(playSample) {
     const m = modal(`<div class="big-ico">🎧</div><h2 class="center">¿Tienes auriculares?</h2>
       <p class="center">Con auriculares la base no se cuela en tu grabación y se te oye mejor. Mejor con cable.</p>
       <div class="stack" style="margin-top:14px">
+        <button class="btn primary" data-go><span class="ico">🎧</span> Sí, ya los llevo puestos</button>
+        <button class="btn quiet" data-nohp><span class="ico">🔴</span> Grabar sin auriculares</button>
         <button class="btn quiet" data-test><span class="ico">👂</span> Escuchar una prueba</button>
-        <button class="btn primary" data-go><span class="ico">🔴</span> Empezar a grabar</button>
-        <button class="btn quiet" data-no>Ahora no</button>
+        <button class="btn quiet small" data-no>← Volver</button>
       </div>`, { onClose: () => resolve(false) });
+    m.el.querySelector('[data-nohp]').onclick = () => { headphonesAsked = true; resolve(true); m.close(); };
     m.el.querySelector('[data-test]').onclick = () => playSample?.();
     m.el.querySelector('[data-go]').onclick = () => { headphonesAsked = true; resolve(true); m.close(); };
     m.el.querySelector('[data-no]').onclick = () => { resolve(false); m.close(); };
