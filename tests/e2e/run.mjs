@@ -10,7 +10,9 @@ import { decodeWav } from '../../app/js/dsp/wav.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PORT = 41867;
-const URL0 = `http://127.0.0.1:${PORT}/`;
+// E2E_URL=https://… prueba la versión publicada en vez del servidor local
+const REMOTE = process.env.E2E_URL || '';
+const URL0 = REMOTE || `http://127.0.0.1:${PORT}/`;
 const results = [];
 const only = process.argv[2];
 
@@ -386,15 +388,16 @@ async function flowMix() {
   } finally { await b.close(); }
 }
 
-const srv = await serve(PORT);
+const srv = REMOTE ? { close() {} } : await serve(PORT);
 const flows = { pelicula: flowPelicula, sync: flowSync, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
 for (const [k, f] of Object.entries(flows)) if (!only || only === k) await f();
 srv.close();
 
 const ok = results.filter((r) => r.ok).length;
-let md = `# Pruebas de punta a punta (navegadores de escritorio con perfil de móvil)\n\nGenerado: ${new Date().toISOString()} · \`node tests/e2e/run.mjs\`\n\n`;
+let md = `# Pruebas de punta a punta (navegadores de escritorio con perfil de móvil)\n\nGenerado: ${new Date().toISOString()} · \`${REMOTE ? 'E2E_URL=' + REMOTE + ' ' : ''}node tests/e2e/run.mjs${only ? ' ' + only : ''}\`\n\n`;
 md += `**${ok} de ${results.length} comprobaciones superadas.** Chromium emula un Pixel 7 (motor de Chrome para Android); WebKit emula un iPhone 13 (motor de Safari). No sustituyen a los móviles reales.\n\n| Recorrido | Comprobación | Resultado | Detalle |\n|---|---|---|---|\n`;
 for (const r of results) md += `| ${r.flow} | ${r.name} | ${r.ok ? '✅' : '❌'} | ${String(r.detail).replace(/\|/g, '/')} |\n`;
-if (!only) writeFileSync(join(ROOT, 'docs', 'pruebas', 'e2e.md'), md);
+if (REMOTE) writeFileSync(join(ROOT, 'docs', 'pruebas', 'e2e_publicado.md'), md);
+else if (!only) writeFileSync(join(ROOT, 'docs', 'pruebas', 'e2e.md'), md);
 console.log(`\n${ok}/${results.length}`);
 process.exit(ok === results.length ? 0 : 1);

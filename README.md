@@ -3,6 +3,10 @@
 App web en español para ensayar con el violín, probar el piano, grabar la voz y crear canciones desde el móvil.
 Es un sitio estático: sin servidor de audio, cuentas, anuncios ni suscripciones. Todo se procesa y se guarda en el propio teléfono (IndexedDB).
 
+**Abrir la app:** https://joaquinlupionlinares-blip.github.io/mi-primera-cancion/
+
+Resultados de las pruebas y lo que falta probar en móviles reales: [docs/PRUEBAS.md](docs/PRUEBAS.md).
+
 ## Qué hace
 
 - **Portada:** Ensayar, Crear una canción y Mis canciones.

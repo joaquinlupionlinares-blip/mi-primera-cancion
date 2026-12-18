@@ -8,6 +8,7 @@ Estado a 18-12-2026. Marcas: **VERIFICADO** = se ejecutó y pasó · **PENDIENTE
 |---|---|---|
 | Chromium de escritorio con perfil Pixel 7 (motor de Chrome para Android) | **VERIFICADO** | Recorrido De película completo, sincronía, 6 bases, mezcla, exportación, recuperación tras recargar |
 | WebKit de escritorio con perfil iPhone 13 (motor de Safari) | **VERIFICADO en parte** | Carga, aviso cuando no hay audio, guardado y recuperación. Este WebKit para Windows no trae Web Audio, así que aquí no se puede oír nada |
+| Chromium con perfil Pixel 7 contra **el enlace publicado** (HTTPS) | **VERIFICADO** | Las mismas 45 comprobaciones, 45/45 ([pruebas/e2e_publicado.md](pruebas/e2e_publicado.md)). Además, el service worker se activa y la portada abre sin conexión tras la primera visita |
 | Android real (Chrome) | **PENDIENTE** | No había ningún móvil conectado |
 | iPhone real (Safari) | **PENDIENTE** | No había ningún móvil conectado |
 

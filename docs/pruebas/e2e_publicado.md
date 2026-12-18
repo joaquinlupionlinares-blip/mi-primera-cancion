@@ -1,0 +1,53 @@
+# Pruebas de punta a punta (navegadores de escritorio con perfil de móvil)
+
+Generado: 2026-12-18T12:40:43.824Z · `E2E_URL=https://joaquinlupionlinares-blip.github.io/mi-primera-cancion/ node tests/e2e/run.mjs`
+
+**45 de 45 comprobaciones superadas.** Chromium emula un Pixel 7 (motor de Chrome para Android); WebKit emula un iPhone 13 (motor de Safari). No sustituyen a los móviles reales.
+
+| Recorrido | Comprobación | Resultado | Detalle |
+|---|---|---|---|
+| Chromium · De película | Portada con Ensayar, Crear una canción y Mis canciones | ✅ |  |
+| Chromium · De película | Canción de ejemplo editable creada al primer uso | ✅ | Canción de ejemplo 🎻, 53.5 s de violín |
+| Chromium · De película | Preescucha de la base con un toque | ✅ |  |
+| Chromium · De película | Más lento baja el tempo sin cambiar el tono (secuenciado) | ✅ | Compases 1–4 · 🐢 Más lento |
+| Chromium · De película | Ensaya 4 compases en bucle con cuenta de entrada | ✅ | {"playing":true,"bpm":57,"loop":{"start":0,"end":4},"countIn":true} |
+| Chromium · De película | Cambio de velocidad en marcha aplicado en el compás siguiente | ✅ |  |
+| Chromium · De película | Prueba de micro completada y procesado real consultado | ✅ | eco=false ruido=false ganancia=false sr=44100 |
+| Chromium · De película | Sugiere auriculares y permite escuchar una prueba | ✅ |  |
+| Chromium · De película | Escucharme graba una vuelta (cuenta de entrada fuera) | ✅ | {"startSec":-0.3,"dur":17.2088125,"bpm":57,"loop":{"start":0,"end":4},"sr":48000} |
+| Chromium · De película | Se escucha la toma con la base | ✅ |  |
+| Chromium · De película | Usar en mi canción conserva toma, base, velocidad y punto de inicio | ✅ | {"bpm":57,"style":"pelicula","tracks":1,"start":-0.3,"bars":8} |
+| Chromium · De película | Añadir coros entra en el siguiente compás | ✅ | {"bar":2,"part":"coros","on":true} siguiente=2 |
+| Chromium · De película | Otro ritmo entra en el siguiente compás | ✅ | {"bar":2,"rhythm":1} |
+| Chromium · De película | Canta encima: pista de voz separada | ✅ |  |
+| Chromium · De película | Probar otra versión conserva la toma anterior | ✅ | Versión 1 / Versión 2 |
+| Chromium · De película | Deshacer vuelve a la versión anterior | ✅ |  |
+| Chromium · De película | Rehacer | ✅ |  |
+| Chromium · De película | Mejorar sonido: compara original/mejorado y conserva el original | ✅ | filtro de graves 110 Hz, reducción de ruido 100 % (contraste 38 dB) |
+| Chromium · De película | Descarga un único WAV estéreo reproducible y sin saturar | ✅ | Mi primera prueba.wav, 41.6 s, pico -3.5 dBFS (antes de ajustar: -3.5) |
+| Chromium · De película | Tras recargar, la canción sigue en Mis canciones | ✅ | Mi primera prueba / Canción de ejemplo 🎻 |
+| Chromium · De película | Continúa el proyecto: pistas, versiones, tomas originales y capas | ✅ | {"tracks":2,"takes":2,"audio":826023,"coros":true} |
+| Chromium · De película | Sin errores de JavaScript | ✅ |  |
+| Chromium · Sincronía | Cada golpe del intérprete perfecto cae en su pulso (desvío constante = latencia interna del bucle de prueba) | ✅ | 16 golpes, desvío medio 10.3 ms, dispersión 0.9 ms |
+| Chromium · Sincronía | Sin errores de JavaScript | ✅ |  |
+| WebKit · iPhone (sin Web Audio en Windows) | El código de la app carga y pinta la portada en el motor de Safari | ✅ | Web Audio disponible en este WebKit: no |
+| WebKit · iPhone (sin Web Audio en Windows) | Sin audio muestra un aviso claro en vez de fallar | ✅ | Aquí no puede sonar |
+| WebKit · iPhone (sin Web Audio en Windows) | Guardado en IndexedDB y recuperación tras recargar | ✅ |  |
+| WebKit · iPhone (sin Web Audio en Windows) | Sin errores de JavaScript (aparte de la falta de Web Audio) | ✅ |  |
+| Chromium · Seis bases | pelicula suave: se mezcla sin saturar | ✅ | pico -1.5 dBFS, RMS -20.7 dBFS, 31.5 s |
+| Chromium · Seis bases | pelicula con más energía: se mezcla sin saturar | ✅ | pico -1.7 dBFS, RMS -18.8 dBFS, 31.5 s |
+| Chromium · Seis bases | tranquilo suave: se mezcla sin saturar | ✅ | pico -2.2 dBFS, RMS -21.1 dBFS, 33.2 s |
+| Chromium · Seis bases | tranquilo con más energía: se mezcla sin saturar | ✅ | pico -2.0 dBFS, RMS -20.1 dBFS, 33.2 s |
+| Chromium · Seis bases | pop suave: se mezcla sin saturar | ✅ | pico -2.2 dBFS, RMS -17.8 dBFS, 22.5 s |
+| Chromium · Seis bases | pop con más energía: se mezcla sin saturar | ✅ | pico -1.7 dBFS, RMS -16.4 dBFS, 22.5 s |
+| Chromium · Seis bases | vals suave: se mezcla sin saturar | ✅ | pico -3.6 dBFS, RMS -21.5 dBFS, 14.3 s |
+| Chromium · Seis bases | vals con más energía: se mezcla sin saturar | ✅ | pico -3.3 dBFS, RMS -19.5 dBFS, 14.3 s |
+| Chromium · Seis bases | acustica suave: se mezcla sin saturar | ✅ | pico -2.6 dBFS, RMS -19.2 dBFS, 26.2 s |
+| Chromium · Seis bases | acustica con más energía: se mezcla sin saturar | ✅ | pico -1.8 dBFS, RMS -17.2 dBFS, 26.2 s |
+| Chromium · Seis bases | latina suave: se mezcla sin saturar | ✅ | pico -2.6 dBFS, RMS -19.9 dBFS, 24.2 s |
+| Chromium · Seis bases | latina con más energía: se mezcla sin saturar | ✅ | pico -1.6 dBFS, RMS -18.1 dBFS, 24.2 s |
+| Chromium · Seis bases | Sin errores de JavaScript | ✅ |  |
+| Chromium · Mezcla y ejemplo | El violín destaca sobre la base (auriculares) | ✅ | 4.4 dB por encima de la base |
+| Chromium · Mezcla y ejemplo | El violín destaca sobre la base (altavoz de móvil simulado) | ✅ | 6.5 dB |
+| Chromium · Mezcla y ejemplo | Canción de ejemplo exportada sin saturar | ✅ | entrega/Cancion_de_ejemplo.wav · 56.8 s · pico -2.4 dBFS (render -2.4) · RMS -18.0 dBFS |
+| Chromium · Mezcla y ejemplo | Sin errores de JavaScript | ✅ |  |
