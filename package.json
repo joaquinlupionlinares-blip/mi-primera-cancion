@@ -11,5 +11,8 @@
   },
   "devDependencies": {
     "playwright": "^1.66.1"
+  },
+  "dependencies": {
+    "abcjs": "^6.7.3"
   }
 }

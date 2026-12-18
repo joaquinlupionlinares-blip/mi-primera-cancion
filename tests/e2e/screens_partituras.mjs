@@ -1,0 +1,42 @@
+// Capturas de las pantallas de partituras (perfil Pixel 7) en test-results/partituras/.
+import { chromium, devices } from 'playwright';
+import { mkdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { serve } from '../../tools/serve.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const OUT = join(ROOT, 'test-results', 'partituras');
+mkdirSync(OUT, { recursive: true });
+const srv = await serve(41873);
+const fake = join(ROOT, 'tests', 'fixtures', 'violin_take.wav');
+const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fake}`, '--autoplay-policy=no-user-gesture-required'] });
+const ctx = await b.newContext({ ...devices['Pixel 7'], permissions: ['microphone'] });
+const p = await ctx.newPage();
+let n = 0;
+const shot = async (name, full = true) => { await p.waitForTimeout(400); await p.screenshot({ path: join(OUT, `${String(++n).padStart(2, '0')}_${name}.png`), fullPage: full }); };
+const act = (a, id) => p.click(id ? `[data-act="${a}"][data-id="${id}"]` : `[data-act="${a}"]`);
+
+await p.goto('http://127.0.0.1:41873/');
+await shot('portada', false);
+await act('go-repertorio'); await p.waitForSelector('.piece-card'); await shot('repertorio', false);
+await act('rep-cat', 'actual'); await shot('estilo_actual', false);
+await act('open-piece', 'luces'); await p.waitForSelector('#score svg'); await shot('pieza_luces');
+await act('p-play'); await p.waitForTimeout(7000); await shot('pieza_sonando', false); await act('p-play');
+await p.goBack(); await act('rep-cat', 'clasica'); await act('open-piece', 'minueto'); await p.waitForSelector('#score svg'); await shot('pieza_minueto');
+await act('sc-opt', 'big'); await p.waitForSelector('#score svg'); await shot('minueto_pequena');
+const box = await p.evaluate(() => { const st = document.querySelector('#score .abcjs-staff.abcjs-l1'); const r = st.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+await p.mouse.click(box.x, box.y); await p.waitForSelector('#score svg'); await shot('linea_elegida');
+await act('p-rec'); await p.click('[data-ok]'); await p.waitForSelector('[data-done]', { timeout: 20000 }); await p.click('[data-done]'); await p.waitForSelector('[data-go]'); await p.click('[data-go]');
+await p.waitForTimeout(5000); await shot('grabando_con_partitura', false);
+await p.waitForFunction(() => !!window.__mpc.S.p.take, null, { timeout: 40000 }); await shot('tu_grabacion', false);
+await act('pz-inst', 'teclado'); await p.waitForSelector('#kb .w'); await shot('pieza_piano_movil');
+await p.goBack(); await act('rep-cat', 'mias'); await shot('mis_melodias', false);
+await act('ed-new'); await p.waitForSelector('#kb .w'); await shot('editor_vacio');
+await p.fill('#ed-title', 'Canción de mi serie');
+const keys = p.locator('#kb .w');
+for (const k of [2, 2, 3, 4, 4, 3, 2, 1]) await keys.nth(k).click();
+await act('ed-dur', '2'); await keys.nth(0).click(); await shot('editor_notas');
+await act('ed-save'); await p.waitForFunction(() => window.__mpc.S.screen === 'pieza'); await p.waitForSelector('#score svg'); await shot('mi_melodia_guardada');
+await b.close(); srv.close();
+console.log(`${n} capturas en ${OUT}`);

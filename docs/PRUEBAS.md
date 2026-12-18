@@ -18,11 +18,12 @@ Los navegadores de escritorio con perfil de móvil **no sustituyen** a los móvi
 
 | Prueba | Orden | Resultado |
 |---|---|---|
-| Unitarias (teoría musical, análisis, mejora, guardado, deshacer, acompañamiento) | `node --test tests/unit/*.test.mjs` | 19/19 |
-| De punta a punta | `node tests/e2e/run.mjs` | 45/45 · detalle en [pruebas/e2e.md](pruebas/e2e.md) |
+| Unitarias (teoría musical, análisis, mejora, guardado, deshacer, acompañamiento, repertorio y partituras) | `node --test tests/unit/*.test.mjs` | 62/62 |
+| De punta a punta | `node tests/e2e/run.mjs` | 55/55 · detalle en [pruebas/e2e.md](pruebas/e2e.md) |
 | Calidad de «Mejorar sonido» con grabaciones reales | `node tests/quality/enhance_quality.mjs` | [pruebas/calidad_mejorar_sonido.md](pruebas/calidad_mejorar_sonido.md) |
 | «Acompaña mi melodía» con melodías reales | `node tests/quality/accompany_real.mjs` | [pruebas/acompanar_melodia.md](pruebas/acompanar_melodia.md) |
 | Capturas del recorrido | `node tests/e2e/screens.mjs` | 20 pantallas en `test-results/flow/` |
+| Capturas de canciones y partituras | `node tests/e2e/screens_partituras.mjs` | 15 pantallas en `test-results/partituras/` |
 
 ### Resultados clave
 - **Recorrido De película:** «Más lento» (57 pulsos/min, mismo tono) → ensayo de 4 compases en bucle con cuenta de entrada → prueba de micro → aviso de auriculares → grabación (la cuenta de entrada queda fuera) → escucha → «Usar en mi canción» (conserva toma, base, velocidad y punto de inicio) → coros y otro ritmo entran en el compás siguiente → voz en pista aparte → otra versión sin perder la anterior → deshacer y rehacer → mejora con A/B → WAV estéreo de 41,6 s sin saturar → la canción sigue ahí tras recargar.
@@ -30,6 +31,8 @@ Los navegadores de escritorio con perfil de móvil **no sustituyen** a los móvi
 - **Micro:** la app pide el audio sin cancelación de eco, sin supresión de ruido y sin control de ganancia. En la sección «Para mayores» muestra lo que el navegador ha aplicado de verdad.
 - **Mejorar sonido:** en violín, voz y piano reales con ruido añadido, la relación señal/ruido sube entre 1,6 y 13,8 dB, las notas suaves no pierden volumen y la afinación no cambia.
 - **Acompaña mi melodía:** 100 % de compases con acordes correctos en la toma de violín de ejemplo, con y sin ruido. Ojo: esa melodía se compuso sobre esos acordes, así que la prueba es en parte circular. Con Bach, prueba de estrés y fuera del uso previsto, acierta el 50 %.
+- **Repertorio y partituras (40 piezas):** en cada una, todos los compases están completos (con anacrusa donde la hay) y todas las notas caen entre Sol3 y Si5, es decir, en primera posición del violín. Hay acorde en cada compás. Los acordes coinciden con la melodía en al menos el 72 % de su duración (la mayoría, entre el 80 y el 100 %). abcjs dibuja exactamente las mismas notas que lee el motor, comprobado en 5 piezas con anacrusa, tresillos, puntillos y dos acordes por compás. **No comprobado:** que cada melodía sea fiel a la original (se transcribió de memoria).
+- **Tocar canciones en el navegador:** el Canon dibuja 49/49 notas con nombres y dedos. Suena con la melodía guía y el cursor rojo avanza nota a nota. «Más lento» funciona. Tocar una línea repite solo esa línea. Se puede grabar con la partitura a la vista y «Usar en mi canción» crea la canción con la base y la toma. «Escribir mi melodía» dibuja las notas, las guarda con acordes automáticos y siguen ahí tras recargar.
 - **Canción de ejemplo exportada:** `entrega/Cancion_de_ejemplo.wav`, 56,8 s, pico −2,4 dBFS.
 
 ## Facilidad de uso
@@ -51,6 +54,7 @@ Como sustituto, se pidió a un revisor automático que recorriera las 20 captura
 - Mis canciones: la canción de ejemplo ya no sale con fecha de 1970, y «Borrar» está separado.
 - Avisos: salen arriba, sin tapar botones, y se borran al cambiar de pantalla.
 - Piano en el móvil: el teclado es más alto y las teclas negras recomendadas muestran su nota.
+- Canciones y partituras (revisión de capturas): las tarjetas tapaban el nivel con estrellas; se quitó la marca «♩ = 104», que no le dice nada a una niña; la barra Empezar/Grabarme lleva fondo para que no asome texto entre los botones; en el editor, la nota resaltada es la última escrita y no el silencio de relleno.
 - Afinador: aparecen las palabras «más grave / más agudo» a los lados, «sin poner los dedos» sustituye a «al aire» y hay un aviso para pedir ayuda a un mayor.
 
 Sin cambiar, a propósito:
@@ -70,4 +74,5 @@ Hay que hacer cada punto en un Android con Chrome y en un iPhone con Safari, abr
 7. **Calidad:** grabar el violín real y la voz. Probar «Mejorar sonido» y comparar.
 8. **Recuperación:** cerrar el navegador del todo, volver a abrir y comprobar que las canciones siguen ahí.
 9. **Exportación:** descargar la canción y abrirla con el reproductor del móvil. En iPhone, usar «Guardar en Archivos o enviar».
-10. **Instalar en la pantalla de inicio** (opcional) y repetir los puntos 3 y 8.
+10. **Partituras:** abrir varias canciones de «Tocar canciones» y comprobar que la partitura se lee bien en la pantalla del móvil, con y sin «Grande», y que el cursor sigue a la música. Escuchar las melodías tradicionales y clásicas y avisar de cualquier nota que no suene como la original.
+11. **Instalar en la pantalla de inicio** (opcional) y repetir los puntos 3 y 8.

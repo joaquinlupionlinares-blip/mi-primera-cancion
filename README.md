@@ -11,6 +11,7 @@ Resultados de las pruebas y lo que falta probar en móviles reales: [docs/PRUEBA
 
 - **Portada:** Ensayar, Crear una canción y Mis canciones.
 - **Ensayar:** violín, piano de verdad, piano en pantalla o voz; base completa, solo ritmo o solo metrónomo; Más lento / Normal / Más rápido (la base se genera nota a nota, así que el tono no cambia); repetir 4 u 8 compases; quitar el instrumento que ella toca; cuenta de entrada audible y visual; metrónomo que se apaga; afinador de Sol, Re, La y Mi que solo aconseja cuando la nota es estable; **Escucharme** graba una vuelta y **Usar en mi canción** conserva la toma, la base, la velocidad y el compás de inicio.
+- **Tocar canciones:** 40 canciones con partitura en pantalla: infantiles, populares del mundo, villancicos, clásicas y 13 originales de estilo actual. Tienen tres niveles. La partitura muestra el nombre de cada nota y el dedo del violín, y opcionalmente los acordes y un tamaño grande. Un cursor sigue a la música, tocar una línea la repite en bucle y se puede escuchar la melodía guía. Se toca encima de una de las bases, se puede grabar y llevar la toma a «Mi canción». **Escribir mi melodía** sirve para pasar a la app una partitura propia: se guarda solo en ese móvil.
 - **Crear:** seis bases originales (De película, Piano tranquilo, Pop alegre, Vals, Acústica, Latina suave) con preescucha de un toque, variantes Suave / Con más energía y pistas independientes. Añadir chelo, Poner ritmo / Otro ritmo y Añadir coros entran en el **siguiente compás** si la música suena. Pistas separadas de violín, voz, piano y piano en pantalla (con notas recomendadas iluminadas); versiones de cada pista sin perder las anteriores; deshacer y rehacer; Repetir ese trozo cuando un compás sale saturado o con un ruido encima; Empezar sin base y Acompaña mi melodía.
 - **Mejorar sonido:** tratamiento por pista (voz, violín y piano), comparación original/mejorado a volumen igualado, ambiente suave opcional para la voz. La toma original siempre se conserva.
 - **Guardar y exportar:** guardado automático; descarga de la mezcla en un único WAV estéreo de 16 bits (lo abren Android e iPhone); en iPhone también «Guardar en Archivos o enviar».
@@ -20,7 +21,7 @@ Resultados de las pruebas y lo que falta probar en móviles reales: [docs/PRUEBA
 
 ```
 app/            sitio estático que se publica (index.html, css, js, samples, example, icons, sw.js)
-  js/music      teoría, estilos (las 6 bases) y armonización de melodías
+  js/music      teoría, estilos (las 6 bases), armonización, repertorio y lector de ABC
   js/audio      sampler, transporte, mezcla, grabación (AudioWorklet), exportación
   js/dsp        FFT, análisis (micro, afinador, problemas por compás, sincronía), mejora de sonido, WAV
   js/app        motor, micrófono paso a paso, teclado, utilidades de interfaz

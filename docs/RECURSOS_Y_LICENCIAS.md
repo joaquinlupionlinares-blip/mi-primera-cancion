@@ -12,6 +12,18 @@ Coste total: **0 €**. Todos los recursos que viajan con la app permiten redist
 
 Muestras descartadas al verificar el tono: violín Sol3 *p*, contrabajo Mi1 y coro Mi♭4 (registro en `docs/informe_muestras.txt`).
 
+| abcjs 6.7.3 (`app/vendor/abcjs-basic-min.js`) | Dibuja las partituras | Paul Rosen y colaboradores | MIT (texto en `app/vendor/abcjs-LICENSE.md`) | https://github.com/paulrosen/abcjs (paquete npm `abcjs`) | Ninguno |
+
+## Repertorio de «Tocar canciones» (`app/js/music/repertoire.js`)
+
+- **27 melodías de dominio público:** canciones infantiles y populares, villancicos tradicionales y obras clásicas cuyos autores murieron hace más de 70 años (Beethoven, Dvořák, Grieg, Mozart, Pachelbel, Petzold…). Cada pieza indica su origen en la app.
+  - Se transcribieron de memoria en notación ABC y se adaptaron a la primera posición del violín (Sol3–Si5). Algunas se han simplificado o acortado.
+  - Las pruebas comprueban que los compases cuadran, que todas las notas se pueden tocar en primera posición y que los acordes encajan con la melodía. **No comprueban que la melodía sea fiel a la original:** conviene escuchar cada una (INFERIDO, sin revisar de oído).
+  - Las letras no se incluyen: solo la melodía.
+- **13 melodías originales «Estilo actual»:** compuestas para este proyecto. Se ceden como CC0.
+- **No se incluyen canciones actuales con derechos de autor:** la app es pública y no se pueden redistribuir sus melodías sin licencia.
+- **«Escribir mi melodía»:** lo que escriba la familia (por ejemplo, desde una partitura que tenga) se guarda solo en ese móvil, en IndexedDB. No se sube ni se publica.
+
 ## Propios del proyecto (sin licencia externa)
 
 - Bombo, charles (cerrado y abierto), palmas, cajón (grave y slap): sintetizados en `tools/prepare_samples.py`.
@@ -30,4 +42,4 @@ Muestras descartadas al verificar el tono: violín Sol3 *p*, contrabajo Mi1 y co
 
 ## Herramientas (gratuitas)
 
-Node.js 24, Playwright (Chromium y WebKit), Python 3.12 con NumPy y SciPy, FFmpeg 9.1 (codificación MP3 con LAME). Sin servicios de pago ni pruebas temporales.
+Node.js 24, npm (abcjs), Playwright (Chromium y WebKit), Python 3.12 con NumPy y SciPy, FFmpeg 9.1 (codificación MP3 con LAME). Sin servicios de pago ni pruebas temporales.

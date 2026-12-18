@@ -388,8 +388,85 @@ async function flowMix() {
   } finally { await b.close(); }
 }
 
+// ------------------------------------------------------------------ Partituras: repertorio, pieza, grabar, escribir mi melodía
+async function flowPartituras() {
+  const F = 'Chromium · Partituras';
+  const fake = join(ROOT, 'tests', 'fixtures', 'violin_take.wav');
+  const { b, p, errors } = await newPage(chromium, devices['Pixel 7'], ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fake}`, '--autoplay-policy=no-user-gesture-required']);
+  try {
+    await p.goto(URL0);
+    await act(p, 'go-repertorio');
+    await p.waitForSelector('.piece-card');
+    const total = await p.locator('.piece-card').count();
+    await act(p, 'rep-cat', 'actual');
+    const actual = await p.locator('.piece-card').count();
+    rec(F, 'Repertorio grande con canciones de estilo actual', total >= 40 && actual >= 12, `${total} canciones, ${actual} de estilo actual`);
+
+    await act(p, 'rep-cat', 'todas');
+    await act(p, 'open-piece', 'canon');
+    await p.waitForSelector('#score svg', { timeout: 20000 });
+    const sc = await S(p, () => ({ drawn: document.querySelectorAll('#score .abcjs-note, #score .abcjs-rest').length, parsed: window.__mpc.S.pieceParsed.order.length, fingers: [...document.querySelectorAll('#score .abcjs-annotation')].filter((t) => /^[0-4]$/.test(t.textContent)).length, names: [...document.querySelectorAll('#score .abcjs-annotation')].filter((t) => /^(Do|Re|Mi|Fa|Sol|La|Si)/.test(t.textContent)).length }));
+    rec(F, 'Partitura dibujada con todas las notas, nombres y dedos', sc.drawn === sc.parsed && sc.fingers > 0 && sc.names > 0, JSON.stringify(sc));
+
+    await act(p, 'p-play');
+    const moving = await waitFor(p, () => !!document.querySelector('#score .abcjs-note.now'), 15000);
+    const st = await S(p, () => ({ playing: window.__mpc.audio.transport.playing, parts: window.__mpc.audio.transport.o.arr.parts, bpm: window.__mpc.audio.transport.bpm, meter: window.__mpc.audio.transport.o.style.meter }));
+    rec(F, 'Suena con base y melodía guía, y la nota que suena se marca en la partitura', moving && st.playing && st.parts.includes('guia') && st.bpm === 66, JSON.stringify(st));
+    await act(p, 'p-tempo', 'lento');
+    await p.waitForTimeout(3500);
+    rec(F, 'Más lento también en las partituras', await S(p, () => window.__mpc.audio.transport.bpm) === Math.round(66 * 0.75));
+    await act(p, 'p-play');
+
+    // tocar la segunda línea de la partitura: se repite solo ese trozo
+    const box = await S(p, () => { const st = [...document.querySelectorAll('#score .abcjs-staff.abcjs-l1')][0]; const r = st.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await p.mouse.click(box.x, box.y);
+    await p.waitForTimeout(400);
+    const sel = await S(p, () => window.__mpc.S.p.sel);
+    rec(F, 'Tocar una línea la elige para repetirla', !!sel && sel.start > 0, JSON.stringify(sel));
+
+    // grabarse en ese trozo y usarlo en una canción
+    await act(p, 'p-rec');
+    await p.click('[data-ok]');
+    await p.waitForSelector('[data-done]', { timeout: 20000 });
+    await p.click('[data-done]');
+    await p.waitForSelector('[data-go]', { timeout: 5000 });
+    await p.click('[data-go]');
+    const seeThrough = await waitFor(p, () => !!document.querySelector('.modal-bg.see-through') && !!document.querySelector('#score svg'), 5000);
+    const okRec = await waitFor(p, () => !!window.__mpc.S.p.take, 40000);
+    rec(F, 'Grabarse con la partitura a la vista', seeThrough && okRec);
+    await act(p, 'p-use');
+    await p.waitForSelector('[data-act=song-play]');
+    const song = await S(p, () => { const s = window.__mpc.S.song; return { title: s.title, piece: s.custom?.pieceId, bars: s.bars, guia: s.arr.parts.includes('guia'), melody: !!s.custom?.melody, tracks: s.tracks.length }; });
+    rec(F, 'Usar en mi canción conserva la canción, sus acordes y su melodía (apagada)', song.piece === 'canon' && song.bars === 13 && !song.guia && song.melody && song.tracks === 1, JSON.stringify(song));
+
+    // escribir una melodía propia con el piano
+    await p.goto(URL0);
+    await act(p, 'go-repertorio');
+    await act(p, 'rep-cat', 'mias');
+    await act(p, 'ed-new');
+    await p.waitForSelector('#kb .w');
+    await p.fill('#ed-title', 'Mi canción del cole');
+    const keys = p.locator('#kb .w');
+    for (const k of [1, 2, 3, 4, 3, 2]) await keys.nth(k).click();
+    await act(p, 'ed-dur', '2');
+    await keys.nth(1).click();
+    await p.waitForTimeout(500);
+    const edDrawn = await S(p, () => document.querySelectorAll('#score .abcjs-note').length);
+    await act(p, 'ed-save');
+    await waitFor(p, () => window.__mpc.S.screen === 'pieza' && !!document.querySelector('#score svg'), 15000);
+    const mine = await S(p, async () => { const l = await window.__mpc.db.getMeta('myPieces'); return { n: l.length, title: l[0].title, notes: l[0].notes.length, screen: window.__mpc.S.screen, chords: window.__mpc.S.pieceParsed.chords.filter(Boolean).length }; });
+    rec(F, 'Escribir mi melodía: partitura al momento, acordes automáticos y se puede tocar', edDrawn === 7 && mine.n === 1 && mine.notes === 7 && mine.screen === 'pieza' && mine.chords >= 2, JSON.stringify({ edDrawn, ...mine }));
+    await p.reload();
+    const kept = await S(p, async () => ((await window.__mpc.db.getMeta('myPieces')) || []).length);
+    rec(F, 'Mis melodías siguen ahí tras cerrar y abrir', kept === 1);
+    rec(F, 'Sin errores de JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
+  } catch (e) {
+    rec(F, 'Excepción', false, e.message);
+  } finally { await b.close(); }
+}
+
 const srv = REMOTE ? { close() {} } : await serve(PORT);
-const flows = { pelicula: flowPelicula, sync: flowSync, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
+const flows = { pelicula: flowPelicula, partituras: flowPartituras, sync: flowSync, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
 for (const [k, f] of Object.entries(flows)) if (!only || only === k) await f();
 srv.close();
 
