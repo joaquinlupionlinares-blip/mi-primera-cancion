@@ -1,0 +1,15 @@
+{
+  "name": "mi-primera-cancion",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "App web para ensayar violín, piano y voz, y crear canciones desde el móvil.",
+  "scripts": {
+    "serve": "node tools/serve.mjs",
+    "test": "node --test tests/unit/",
+    "test:e2e": "node tests/e2e/run.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}
