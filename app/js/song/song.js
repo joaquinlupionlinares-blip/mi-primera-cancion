@@ -6,7 +6,7 @@ export const KIND = {
   violin: { label: 'Violín', emoji: '🎻', dsp: 'violin' },
   voz: { label: 'Voz', emoji: '🎤', dsp: 'voz' },
   piano: { label: 'Piano', emoji: '🎹', dsp: 'piano' },
-  teclado: { label: 'Piano en pantalla', emoji: '📱', dsp: null },
+  teclado: { label: 'Piano en el móvil', emoji: '📱', dsp: null },
 };
 
 export function createSong({ styleId = 'pelicula', bpm, energy = 0, rhythm = 0, parts, noBase = false, title, custom = null, meter } = {}) {

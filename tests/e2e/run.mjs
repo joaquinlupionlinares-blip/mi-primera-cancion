@@ -61,7 +61,9 @@ async function flowPelicula() {
     await act(p, 'bases-go');
     await act(p, 'p-tempo', 'lento');
     const info = await p.textContent('#barinfo');
-    rec(F, 'Más lento baja el tempo sin cambiar el tono (secuenciado)', info.includes('57'), info);
+    const tempo = await S(p, () => window.__mpc.S.p.tempo);
+    // el bpm real (57 = 76 × 0,75) se comprueba en la prueba siguiente, con la base sonando
+    rec(F, 'Más lento baja el tempo sin cambiar el tono (secuenciado)', tempo === 'lento' && info.includes('Más lento'), info);
     await act(p, 'p-play');
     await p.waitForTimeout(4500);
     const st = await S(p, () => ({ playing: window.__mpc.audio.transport.playing, bpm: window.__mpc.audio.transport.bpm, loop: window.__mpc.audio.transport.o.loop, countIn: window.__mpc.audio.transport.marks.some((m) => m.countIn) }));
