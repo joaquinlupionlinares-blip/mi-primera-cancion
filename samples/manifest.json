@@ -1,0 +1,736 @@
+{
+ "instruments": {
+  "piano": {
+   "layers": {
+    "f": [
+     {
+      "midi": 33,
+      "file": "piano/f_33.mp3"
+     },
+     {
+      "midi": 36,
+      "file": "piano/f_36.mp3"
+     },
+     {
+      "midi": 39,
+      "file": "piano/f_39.mp3"
+     },
+     {
+      "midi": 42,
+      "file": "piano/f_42.mp3"
+     },
+     {
+      "midi": 45,
+      "file": "piano/f_45.mp3"
+     },
+     {
+      "midi": 48,
+      "file": "piano/f_48.mp3"
+     },
+     {
+      "midi": 51,
+      "file": "piano/f_51.mp3"
+     },
+     {
+      "midi": 54,
+      "file": "piano/f_54.mp3"
+     },
+     {
+      "midi": 57,
+      "file": "piano/f_57.mp3"
+     },
+     {
+      "midi": 60,
+      "file": "piano/f_60.mp3"
+     },
+     {
+      "midi": 63,
+      "file": "piano/f_63.mp3"
+     },
+     {
+      "midi": 66,
+      "file": "piano/f_66.mp3"
+     },
+     {
+      "midi": 69,
+      "file": "piano/f_69.mp3"
+     },
+     {
+      "midi": 72,
+      "file": "piano/f_72.mp3"
+     },
+     {
+      "midi": 75,
+      "file": "piano/f_75.mp3"
+     },
+     {
+      "midi": 78,
+      "file": "piano/f_78.mp3"
+     },
+     {
+      "midi": 81,
+      "file": "piano/f_81.mp3"
+     },
+     {
+      "midi": 84,
+      "file": "piano/f_84.mp3"
+     },
+     {
+      "midi": 87,
+      "file": "piano/f_87.mp3"
+     },
+     {
+      "midi": 90,
+      "file": "piano/f_90.mp3"
+     },
+     {
+      "midi": 93,
+      "file": "piano/f_93.mp3"
+     },
+     {
+      "midi": 96,
+      "file": "piano/f_96.mp3"
+     }
+    ]
+   }
+  },
+  "violin": {
+   "layers": {
+    "f": [
+     {
+      "midi": 55,
+      "file": "violin/f_55.mp3"
+     },
+     {
+      "midi": 57,
+      "file": "violin/f_57.mp3"
+     },
+     {
+      "midi": 60,
+      "file": "violin/f_60.mp3"
+     },
+     {
+      "midi": 64,
+      "file": "violin/f_64.mp3"
+     },
+     {
+      "midi": 67,
+      "file": "violin/f_67.mp3"
+     },
+     {
+      "midi": 69,
+      "file": "violin/f_69.mp3"
+     },
+     {
+      "midi": 72,
+      "file": "violin/f_72.mp3"
+     },
+     {
+      "midi": 76,
+      "file": "violin/f_76.mp3"
+     },
+     {
+      "midi": 79,
+      "file": "violin/f_79.mp3"
+     },
+     {
+      "midi": 81,
+      "file": "violin/f_81.mp3"
+     },
+     {
+      "midi": 84,
+      "file": "violin/f_84.mp3"
+     }
+    ],
+    "p": [
+     {
+      "midi": 57,
+      "file": "violin/p_57.mp3"
+     },
+     {
+      "midi": 60,
+      "file": "violin/p_60.mp3"
+     },
+     {
+      "midi": 64,
+      "file": "violin/p_64.mp3"
+     },
+     {
+      "midi": 67,
+      "file": "violin/p_67.mp3"
+     },
+     {
+      "midi": 69,
+      "file": "violin/p_69.mp3"
+     },
+     {
+      "midi": 72,
+      "file": "violin/p_72.mp3"
+     },
+     {
+      "midi": 76,
+      "file": "violin/p_76.mp3"
+     },
+     {
+      "midi": 79,
+      "file": "violin/p_79.mp3"
+     },
+     {
+      "midi": 81,
+      "file": "violin/p_81.mp3"
+     },
+     {
+      "midi": 84,
+      "file": "violin/p_84.mp3"
+     }
+    ]
+   }
+  },
+  "cello": {
+   "layers": {
+    "p": [
+     {
+      "midi": 36,
+      "file": "cello/p_36.mp3"
+     },
+     {
+      "midi": 40,
+      "file": "cello/p_40.mp3"
+     },
+     {
+      "midi": 43,
+      "file": "cello/p_43.mp3"
+     },
+     {
+      "midi": 47,
+      "file": "cello/p_47.mp3"
+     },
+     {
+      "midi": 50,
+      "file": "cello/p_50.mp3"
+     },
+     {
+      "midi": 53,
+      "file": "cello/p_53.mp3"
+     },
+     {
+      "midi": 57,
+      "file": "cello/p_57.mp3"
+     },
+     {
+      "midi": 60,
+      "file": "cello/p_60.mp3"
+     },
+     {
+      "midi": 64,
+      "file": "cello/p_64.mp3"
+     },
+     {
+      "midi": 67,
+      "file": "cello/p_67.mp3"
+     },
+     {
+      "midi": 71,
+      "file": "cello/p_71.mp3"
+     },
+     {
+      "midi": 74,
+      "file": "cello/p_74.mp3"
+     },
+     {
+      "midi": 77,
+      "file": "cello/p_77.mp3"
+     }
+    ],
+    "f": [
+     {
+      "midi": 36,
+      "file": "cello/f_36.mp3"
+     },
+     {
+      "midi": 40,
+      "file": "cello/f_40.mp3"
+     },
+     {
+      "midi": 43,
+      "file": "cello/f_43.mp3"
+     },
+     {
+      "midi": 47,
+      "file": "cello/f_47.mp3"
+     },
+     {
+      "midi": 50,
+      "file": "cello/f_50.mp3"
+     },
+     {
+      "midi": 53,
+      "file": "cello/f_53.mp3"
+     },
+     {
+      "midi": 57,
+      "file": "cello/f_57.mp3"
+     },
+     {
+      "midi": 60,
+      "file": "cello/f_60.mp3"
+     },
+     {
+      "midi": 64,
+      "file": "cello/f_64.mp3"
+     },
+     {
+      "midi": 67,
+      "file": "cello/f_67.mp3"
+     },
+     {
+      "midi": 71,
+      "file": "cello/f_71.mp3"
+     },
+     {
+      "midi": 74,
+      "file": "cello/f_74.mp3"
+     },
+     {
+      "midi": 77,
+      "file": "cello/f_77.mp3"
+     }
+    ]
+   }
+  },
+  "violins": {
+   "layers": {
+    "f": [
+     {
+      "midi": 55,
+      "file": "violins/f_55.mp3"
+     },
+     {
+      "midi": 57,
+      "file": "violins/f_57.mp3"
+     },
+     {
+      "midi": 59,
+      "file": "violins/f_59.mp3"
+     },
+     {
+      "midi": 62,
+      "file": "violins/f_62.mp3"
+     },
+     {
+      "midi": 66,
+      "file": "violins/f_66.mp3"
+     },
+     {
+      "midi": 69,
+      "file": "violins/f_69.mp3"
+     },
+     {
+      "midi": 72,
+      "file": "violins/f_72.mp3"
+     },
+     {
+      "midi": 76,
+      "file": "violins/f_76.mp3"
+     },
+     {
+      "midi": 79,
+      "file": "violins/f_79.mp3"
+     },
+     {
+      "midi": 83,
+      "file": "violins/f_83.mp3"
+     },
+     {
+      "midi": 86,
+      "file": "violins/f_86.mp3"
+     }
+    ]
+   }
+  },
+  "violas": {
+   "layers": {
+    "f": [
+     {
+      "midi": 48,
+      "file": "violas/f_48.mp3"
+     },
+     {
+      "midi": 50,
+      "file": "violas/f_50.mp3"
+     },
+     {
+      "midi": 52,
+      "file": "violas/f_52.mp3"
+     },
+     {
+      "midi": 55,
+      "file": "violas/f_55.mp3"
+     },
+     {
+      "midi": 59,
+      "file": "violas/f_59.mp3"
+     },
+     {
+      "midi": 62,
+      "file": "violas/f_62.mp3"
+     },
+     {
+      "midi": 65,
+      "file": "violas/f_65.mp3"
+     },
+     {
+      "midi": 69,
+      "file": "violas/f_69.mp3"
+     },
+     {
+      "midi": 72,
+      "file": "violas/f_72.mp3"
+     },
+     {
+      "midi": 76,
+      "file": "violas/f_76.mp3"
+     },
+     {
+      "midi": 79,
+      "file": "violas/f_79.mp3"
+     },
+     {
+      "midi": 83,
+      "file": "violas/f_83.mp3"
+     },
+     {
+      "midi": 86,
+      "file": "violas/f_86.mp3"
+     }
+    ]
+   }
+  },
+  "bass_up": {
+   "layers": {
+    "f": [
+     {
+      "midi": 28,
+      "file": "bass_up/f_28.mp3"
+     },
+     {
+      "midi": 30,
+      "file": "bass_up/f_30.mp3"
+     },
+     {
+      "midi": 31,
+      "file": "bass_up/f_31.mp3"
+     },
+     {
+      "midi": 34,
+      "file": "bass_up/f_34.mp3"
+     },
+     {
+      "midi": 36,
+      "file": "bass_up/f_36.mp3"
+     },
+     {
+      "midi": 38,
+      "file": "bass_up/f_38.mp3"
+     },
+     {
+      "midi": 42,
+      "file": "bass_up/f_42.mp3"
+     },
+     {
+      "midi": 44,
+      "file": "bass_up/f_44.mp3"
+     },
+     {
+      "midi": 45,
+      "file": "bass_up/f_45.mp3"
+     },
+     {
+      "midi": 49,
+      "file": "bass_up/f_49.mp3"
+     },
+     {
+      "midi": 52,
+      "file": "bass_up/f_52.mp3"
+     },
+     {
+      "midi": 56,
+      "file": "bass_up/f_56.mp3"
+     },
+     {
+      "midi": 59,
+      "file": "bass_up/f_59.mp3"
+     }
+    ]
+   }
+  },
+  "guitar_nylon": {
+   "layers": {
+    "f": [
+     {
+      "midi": 36,
+      "file": "guitar_nylon/f_36.mp3"
+     },
+     {
+      "midi": 39,
+      "file": "guitar_nylon/f_39.mp3"
+     },
+     {
+      "midi": 42,
+      "file": "guitar_nylon/f_42.mp3"
+     },
+     {
+      "midi": 45,
+      "file": "guitar_nylon/f_45.mp3"
+     },
+     {
+      "midi": 48,
+      "file": "guitar_nylon/f_48.mp3"
+     },
+     {
+      "midi": 51,
+      "file": "guitar_nylon/f_51.mp3"
+     },
+     {
+      "midi": 54,
+      "file": "guitar_nylon/f_54.mp3"
+     },
+     {
+      "midi": 57,
+      "file": "guitar_nylon/f_57.mp3"
+     },
+     {
+      "midi": 60,
+      "file": "guitar_nylon/f_60.mp3"
+     },
+     {
+      "midi": 63,
+      "file": "guitar_nylon/f_63.mp3"
+     },
+     {
+      "midi": 66,
+      "file": "guitar_nylon/f_66.mp3"
+     },
+     {
+      "midi": 69,
+      "file": "guitar_nylon/f_69.mp3"
+     },
+     {
+      "midi": 72,
+      "file": "guitar_nylon/f_72.mp3"
+     },
+     {
+      "midi": 75,
+      "file": "guitar_nylon/f_75.mp3"
+     },
+     {
+      "midi": 78,
+      "file": "guitar_nylon/f_78.mp3"
+     },
+     {
+      "midi": 81,
+      "file": "guitar_nylon/f_81.mp3"
+     }
+    ]
+   }
+  },
+  "guitar_steel": {
+   "layers": {
+    "f": [
+     {
+      "midi": 36,
+      "file": "guitar_steel/f_36.mp3"
+     },
+     {
+      "midi": 39,
+      "file": "guitar_steel/f_39.mp3"
+     },
+     {
+      "midi": 42,
+      "file": "guitar_steel/f_42.mp3"
+     },
+     {
+      "midi": 45,
+      "file": "guitar_steel/f_45.mp3"
+     },
+     {
+      "midi": 48,
+      "file": "guitar_steel/f_48.mp3"
+     },
+     {
+      "midi": 51,
+      "file": "guitar_steel/f_51.mp3"
+     },
+     {
+      "midi": 54,
+      "file": "guitar_steel/f_54.mp3"
+     },
+     {
+      "midi": 57,
+      "file": "guitar_steel/f_57.mp3"
+     },
+     {
+      "midi": 60,
+      "file": "guitar_steel/f_60.mp3"
+     },
+     {
+      "midi": 63,
+      "file": "guitar_steel/f_63.mp3"
+     },
+     {
+      "midi": 66,
+      "file": "guitar_steel/f_66.mp3"
+     },
+     {
+      "midi": 69,
+      "file": "guitar_steel/f_69.mp3"
+     },
+     {
+      "midi": 72,
+      "file": "guitar_steel/f_72.mp3"
+     },
+     {
+      "midi": 75,
+      "file": "guitar_steel/f_75.mp3"
+     },
+     {
+      "midi": 78,
+      "file": "guitar_steel/f_78.mp3"
+     },
+     {
+      "midi": 81,
+      "file": "guitar_steel/f_81.mp3"
+     }
+    ]
+   }
+  },
+  "bass_el": {
+   "layers": {
+    "f": [
+     {
+      "midi": 24,
+      "file": "bass_el/f_24.mp3"
+     },
+     {
+      "midi": 27,
+      "file": "bass_el/f_27.mp3"
+     },
+     {
+      "midi": 30,
+      "file": "bass_el/f_30.mp3"
+     },
+     {
+      "midi": 33,
+      "file": "bass_el/f_33.mp3"
+     },
+     {
+      "midi": 36,
+      "file": "bass_el/f_36.mp3"
+     },
+     {
+      "midi": 39,
+      "file": "bass_el/f_39.mp3"
+     },
+     {
+      "midi": 42,
+      "file": "bass_el/f_42.mp3"
+     },
+     {
+      "midi": 45,
+      "file": "bass_el/f_45.mp3"
+     },
+     {
+      "midi": 48,
+      "file": "bass_el/f_48.mp3"
+     },
+     {
+      "midi": 51,
+      "file": "bass_el/f_51.mp3"
+     },
+     {
+      "midi": 54,
+      "file": "bass_el/f_54.mp3"
+     },
+     {
+      "midi": 57,
+      "file": "bass_el/f_57.mp3"
+     }
+    ]
+   }
+  },
+  "choir": {
+   "layers": {
+    "f": [
+     {
+      "midi": 48,
+      "file": "choir/f_48.mp3"
+     },
+     {
+      "midi": 51,
+      "file": "choir/f_51.mp3"
+     },
+     {
+      "midi": 54,
+      "file": "choir/f_54.mp3"
+     },
+     {
+      "midi": 57,
+      "file": "choir/f_57.mp3"
+     },
+     {
+      "midi": 60,
+      "file": "choir/f_60.mp3"
+     },
+     {
+      "midi": 66,
+      "file": "choir/f_66.mp3"
+     },
+     {
+      "midi": 69,
+      "file": "choir/f_69.mp3"
+     },
+     {
+      "midi": 72,
+      "file": "choir/f_72.mp3"
+     },
+     {
+      "midi": 75,
+      "file": "choir/f_75.mp3"
+     },
+     {
+      "midi": 78,
+      "file": "choir/f_78.mp3"
+     },
+     {
+      "midi": 81,
+      "file": "choir/f_81.mp3"
+     }
+    ]
+   }
+  }
+ },
+ "perc": {
+  "orch_kick": "perc/orch_kick.mp3",
+  "orch_kick_soft": "perc/orch_kick_soft.mp3",
+  "snare_soft": "perc/snare_soft.mp3",
+  "snare_tap2": "perc/snare_tap2.mp3",
+  "snare": "perc/snare.mp3",
+  "rim": "perc/rim.mp3",
+  "conga": "perc/conga.mp3",
+  "conga_tap": "perc/conga_tap.mp3",
+  "tumba": "perc/tumba.mp3",
+  "quinto": "perc/quinto.mp3",
+  "claves": "perc/claves.mp3",
+  "shaker": "perc/shaker.mp3",
+  "shaker2": "perc/shaker2.mp3",
+  "triangle": "perc/triangle.mp3",
+  "swell": "perc/swell.mp3",
+  "crash_soft": "perc/crash_soft.mp3",
+  "kick": "perc/kick.mp3",
+  "hat": "perc/hat.mp3",
+  "hat_open": "perc/hat_open.mp3",
+  "clap": "perc/clap.mp3",
+  "cajon_bass": "perc/cajon_bass.mp3",
+  "cajon_slap": "perc/cajon_slap.mp3"
+ }
+}
