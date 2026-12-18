@@ -21,7 +21,7 @@ const S = {
 let kb = null; // teclado montado
 let kbNotes = null; // notas en grabación
 let liveRec = null; // grabación en curso
-const TARGET_LOUD = 0.11; // sonoridad a la que se igualan las tomas en la mezcla
+const TARGET_LOUD = 0.2; // sonoridad (antes del bus maestro) a la que se igualan las tomas
 
 // ============================================================ navegación
 function go(screen) {
@@ -540,7 +540,7 @@ function trackHtml(t) {
   return `<div class="card" data-track="${t.id}">
     <div class="track"><div class="em">${kind.emoji}</div>
       <div><div class="name">${esc(t.name)}</div><div class="meta">${k ? esc(k.label) : 'sin grabar'}${t.useEnhanced ? ' · ✨ mejorado' : ''}${t.reverb && t.kind === 'voz' ? ' · ambiente' : ''}</div></div>
-      <button class="chip ${t.muted ? 'off' : 'on'}" data-act="t-mute" data-id="${t.id}" aria-label="${t.muted ? 'Activar' : 'Silenciar'} ${esc(t.name)}">${t.muted ? '🔇' : '🔊'}</button></div>
+      <button class="chip ${t.muted ? '' : 'on'}" data-act="t-mute" data-id="${t.id}" aria-label="${t.muted ? 'Activar' : 'Silenciar'} ${esc(t.name)}">${t.muted ? '🔇' : '🔊'}</button></div>
     <input type="range" min="0" max="1.6" step="0.05" value="${t.volume}" data-act-input="t-vol" data-id="${t.id}" aria-label="Volumen de ${esc(t.name)}">
     <div class="track-actions">
       ${t.takes.length > 1 ? `<button class="chip" data-act="t-version" data-id="${t.id}">🔀 ${esc(k.label)} (${t.takes.length})</button>` : ''}
@@ -882,8 +882,8 @@ const fmt = (v) => (v === undefined ? 'no informado' : v ? 'SÍ' : 'no');
 // ============================================================ acciones
 const A = {
   back: () => history.back(),
-  'go-ensayar': () => { S.mode = 'ensayar'; ensureAudio(); go('instrumento'); },
-  'go-crear': () => { S.mode = 'crear'; S.styleId = null; ensureAudio(); go('bases'); },
+  'go-ensayar': () => { S.mode = 'ensayar'; ensureAudio().catch(() => {}); go('instrumento'); },
+  'go-crear': () => { S.mode = 'crear'; S.styleId = null; ensureAudio().catch(() => {}); go('bases'); },
   'go-canciones': () => go('canciones'),
   adults,
   'pick-inst': (el) => { S.instrument = el.dataset.id; S.styleId = null; go('bases'); },
@@ -1018,7 +1018,13 @@ document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
   const f = A[el.dataset.act];
-  if (f) { e.preventDefault(); Promise.resolve(f(el, e)).catch((err) => { console.error(err); toast('Ups: ' + err.message, 4000); }); }
+  if (f) {
+    e.preventDefault();
+    Promise.resolve(f(el, e)).catch((err) => {
+      if (err.code === 'noaudio') { S.loading = null; modal(`<div class="big-ico">🔇</div><h2 class="center">Aquí no puede sonar</h2><p class="center">${esc(err.message)}</p>`); return; }
+      console.error(err); toast('Ups: ' + err.message, 4000);
+    });
+  }
 });
 document.addEventListener('input', (e) => {
   const el = e.target.closest('[data-act-input=t-vol]');
@@ -1049,6 +1055,7 @@ async function firstRun() {
     const ex = await res.json();
     const ar = await fetch('example/' + ex.audio).then((r) => r.arrayBuffer());
     const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!AC) return; // navegador sin audio: no hay canción de ejemplo que decodificar
     const tmp = new AC(1, 1, 44100);
     const buf = await new Promise((ok, ko) => { const p = tmp.decodeAudioData(ar, ok, ko); if (p?.then) p.then(ok, ko); });
     let data = new Float32Array(buf.getChannelData(0));
@@ -1077,4 +1084,4 @@ history.replaceState({ screen: 'home' }, '');
 render();
 firstRun();
 // Ganchos para las pruebas automáticas
-window.__mpc = { S, audio, db, A, render, go };
+window.__mpc = { S, audio, db, A, render, go, songRecord, finishSongRec, practiceRecord, openSong };
