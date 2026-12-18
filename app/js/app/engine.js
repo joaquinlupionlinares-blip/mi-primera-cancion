@@ -22,6 +22,11 @@ export async function ensureAudio() {
     return audio;
   }
   const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) {
+    const e = new Error('Este navegador no puede hacer sonar música. Abre la app en Safari (iPhone) o Chrome (Android) actualizados.');
+    e.code = 'noaudio';
+    throw e;
+  }
   audio.ctx = new AC({ latencyHint: 'interactive' });
   setSession('playback');
   try { await audio.ctx.resume(); } catch { /* iOS: se reanuda en el siguiente toque */ }

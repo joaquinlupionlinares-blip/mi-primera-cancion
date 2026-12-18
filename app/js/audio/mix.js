@@ -48,7 +48,7 @@ export class MixGraph {
     this.ctx = ctx;
     this.style = style;
     this.master = ctx.createGain();
-    this.master.gain.value = 0.9;
+    this.master.gain.value = 0.62; // margen: la mezcla no satura y el limitador apenas actúa
     // Limitador suave de seguridad: la mezcla final no satura.
     this.limiter = ctx.createDynamicsCompressor();
     this.limiter.threshold.value = -6;

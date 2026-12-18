@@ -1,0 +1,398 @@
+// Pruebas de punta a punta en Chromium (Android) y WebKit (motor de Safari) con Playwright.
+// Micrófono: Chromium usa un archivo real de violín como micrófono falso; la prueba de sincronía usa
+// un "intérprete perfecto" sintético dentro de la página. Escribe docs/pruebas/e2e.md.
+import { chromium, webkit, devices } from 'playwright';
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { serve } from '../../tools/serve.mjs';
+import { decodeWav } from '../../app/js/dsp/wav.js';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const PORT = 41867;
+const URL0 = `http://127.0.0.1:${PORT}/`;
+const results = [];
+const only = process.argv[2];
+
+function rec(flow, name, ok, detail = '') {
+  results.push({ flow, name, ok, detail });
+  console.log(`${ok ? '✔' : '✘'} [${flow}] ${name}${detail ? ' — ' + detail : ''}`);
+}
+
+async function newPage(browserType, device, args = []) {
+  const b = await browserType.launch({ args });
+  const ctx = await b.newContext({ ...device, ...(browserType === chromium ? { permissions: ['microphone'] } : {}) });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  return { b, ctx, p, errors };
+}
+
+const act = (p, a, id) => p.click(id ? `[data-act="${a}"][data-id="${id}"]` : `[data-act="${a}"]`);
+const S = (p, f) => p.evaluate(f);
+
+async function waitFor(p, fn, ms = 30000, arg) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (await p.evaluate(fn, arg)) return true;
+    await p.waitForTimeout(200);
+  }
+  return false;
+}
+
+// ------------------------------------------------------------------ A+B: De película en Chromium
+async function flowPelicula() {
+  const F = 'Chromium · De película';
+  const fake = join(ROOT, 'tests', 'fixtures', 'violin_take.wav');
+  const { b, p, errors } = await newPage(chromium, devices['Pixel 7'], ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fake}`, '--autoplay-policy=no-user-gesture-required']);
+  try {
+    await p.goto(URL0);
+    rec(F, 'Portada con Ensayar, Crear una canción y Mis canciones', await p.locator('[data-act=go-ensayar]').isVisible() && await p.locator('[data-act=go-crear]').isVisible() && await p.locator('[data-act=go-canciones]').isVisible());
+    await waitFor(p, async () => (await window.__mpc.db.listSongs()).length > 0, 15000);
+    const ex = await S(p, async () => { const s = (await window.__mpc.db.listSongs())[0]; const a = await window.__mpc.db.getAudio(s.tracks[0].takes[0].audioId); return { title: s.title, len: a?.data.length, sr: a?.sr }; });
+    rec(F, 'Canción de ejemplo editable creada al primer uso', ex.len > 40 * ex.sr, `${ex.title}, ${(ex.len / ex.sr).toFixed(1)} s de violín`);
+
+    await act(p, 'go-ensayar');
+    await act(p, 'pick-inst', 'violin');
+    await act(p, 'preview', 'pelicula');
+    const prev = await waitFor(p, () => window.__mpc.audio.transport?.playing, 20000);
+    rec(F, 'Preescucha de la base con un toque', prev);
+    await act(p, 'bases-go');
+    await act(p, 'p-tempo', 'lento');
+    const info = await p.textContent('#barinfo');
+    rec(F, 'Más lento baja el tempo sin cambiar el tono (secuenciado)', info.includes('57'), info);
+    await act(p, 'p-play');
+    await p.waitForTimeout(4500);
+    const st = await S(p, () => ({ playing: window.__mpc.audio.transport.playing, bpm: window.__mpc.audio.transport.bpm, loop: window.__mpc.audio.transport.o.loop, countIn: window.__mpc.audio.transport.marks.some((m) => m.countIn) }));
+    rec(F, 'Ensaya 4 compases en bucle con cuenta de entrada', st.playing && st.bpm === 57 && st.loop.end - st.loop.start === 4 && st.countIn, JSON.stringify(st));
+    // cambio de velocidad en marcha: entra en el compás siguiente
+    await act(p, 'p-tempo', 'normal');
+    await p.waitForTimeout(4000);
+    rec(F, 'Cambio de velocidad en marcha aplicado en el compás siguiente', await S(p, () => window.__mpc.audio.transport.bpm) === 76);
+    await act(p, 'p-tempo', 'lento');
+    await p.waitForTimeout(300);
+    await act(p, 'p-play');
+
+    // grabar una vuelta
+    await act(p, 'p-rec');
+    await p.click('[data-ok]'); // explicación del micro
+    await p.waitForSelector('[data-done]', { timeout: 20000 });
+    const mic = await S(p, () => window.__mpc.audio.recorder.report);
+    rec(F, 'Prueba de micro completada y procesado real consultado', !!mic, `eco=${mic.echoCancellation} ruido=${mic.noiseSuppression} ganancia=${mic.autoGainControl} sr=${mic.sampleRate}`);
+    await p.click('[data-done]');
+    await p.waitForSelector('[data-go]', { timeout: 5000 });
+    rec(F, 'Sugiere auriculares y permite escuchar una prueba', await p.locator('[data-test]').isVisible());
+    await p.click('[data-go]');
+    const okRec = await waitFor(p, () => !!window.__mpc.S.p.take, 40000);
+    const take = await S(p, () => { const t = window.__mpc.S.p.take; return t && { startSec: t.startSec, dur: t.durSec, bpm: t.bpm, loop: t.loop, sr: t.sr }; });
+    rec(F, 'Escucharme graba una vuelta (cuenta de entrada fuera)', okRec && take.startSec > -0.35 && take.startSec < 0, JSON.stringify(take));
+    await act(p, 'p-listen');
+    await p.waitForTimeout(2500);
+    rec(F, 'Se escucha la toma con la base', await S(p, () => window.__mpc.audio.transport.playing && window.__mpc.audio.transport.o.tracks.length === 1));
+    await act(p, 'p-listen');
+    await act(p, 'p-use');
+    await p.waitForSelector('[data-act=song-play]');
+    const song = await S(p, () => { const s = window.__mpc.S.song; return { bpm: s.bpm, style: s.styleId, tracks: s.tracks.length, start: s.tracks[0].takes[0].startSec, bars: s.bars }; });
+    rec(F, 'Usar en mi canción conserva toma, base, velocidad y punto de inicio', song.bpm === 57 && song.style === 'pelicula' && song.tracks === 1 && Math.abs(song.start - take.startSec) < 1e-6, JSON.stringify(song));
+
+    // capas que entran en el compás siguiente
+    await act(p, 'song-play');
+    await waitFor(p, () => (window.__mpc.audio.transport.marks.at(-1)?.bar ?? -1) >= 1, 15000);
+    const next = await S(p, () => window.__mpc.audio.transport.nextBar);
+    await act(p, 'layer', 'coros');
+    await act(p, 'rhythm');
+    const auto = await S(p, () => window.__mpc.S.song.arr.automation);
+    const co = auto.find((a) => a.part === 'coros');
+    const rh = auto.find((a) => a.rhythm !== undefined);
+    rec(F, 'Añadir coros entra en el siguiente compás', co && co.on && co.bar === next, `${JSON.stringify(co)} siguiente=${next}`);
+    rec(F, 'Otro ritmo entra en el siguiente compás', rh && rh.bar >= next, JSON.stringify(rh));
+    await p.waitForTimeout(1500);
+    await act(p, 'song-play');
+
+    // cantar encima
+    await act(p, 'song-rec', 'voz');
+    await p.waitForSelector('[data-stop]', { timeout: 10000 });
+    await p.waitForTimeout(9000);
+    await p.click('[data-stop]');
+    await waitFor(p, () => window.__mpc.S.song.tracks.length === 2, 10000);
+    rec(F, 'Canta encima: pista de voz separada', await S(p, () => window.__mpc.S.song.tracks.map((t) => t.kind).join(',')) === 'violin,voz');
+
+    // otra versión conservando la anterior
+    await p.click('[data-act=t-again]');
+    await p.waitForSelector('[data-stop]', { timeout: 10000 });
+    await p.waitForTimeout(6000);
+    await p.click('[data-stop]');
+    await waitFor(p, () => window.__mpc.S.song.tracks[0].takes.length === 2, 10000);
+    const versions = await S(p, () => window.__mpc.S.song.tracks[0].takes.map((k) => k.label));
+    rec(F, 'Probar otra versión conserva la toma anterior', versions.length === 2, versions.join(' / '));
+    await p.click('[data-act=undo]');
+    rec(F, 'Deshacer vuelve a la versión anterior', await S(p, () => window.__mpc.S.song.tracks[0].takes.length) === 1);
+    await p.click('[data-act=redo]');
+    rec(F, 'Rehacer', await S(p, () => window.__mpc.S.song.tracks[0].takes.length) === 2);
+
+    // mejorar sonido con comparación
+    await p.click('[data-act=t-enhance]');
+    await p.waitForSelector('[data-ab=b]', { timeout: 30000 });
+    await p.click('[data-ab=b]');
+    await p.waitForTimeout(800);
+    await p.click('[data-ab=a]');
+    await p.click('[data-use]');
+    const en = await S(p, () => { const t = window.__mpc.S.song.tracks[0]; const k = t.takes.find((x) => x.id === t.activeTake); return { use: t.useEnhanced, id: !!k.enhancedId, orig: !!k.audioId, steps: k.enhanceReport?.steps }; });
+    rec(F, 'Mejorar sonido: compara original/mejorado y conserva el original', en.use && en.id && en.orig, (en.steps || []).join(', '));
+
+    // guardar con título
+    await p.click('[data-act=save]');
+    await p.fill('.textin', 'Mi primera prueba');
+    await p.click('[data-ok]');
+    await p.waitForTimeout(800);
+
+    // exportar
+    await p.click('[data-act=export]');
+    await waitFor(p, () => !!window.__lastExport, 90000);
+    const exp = await S(p, async () => { const e = window.__lastExport; const buf = new Uint8Array(await e.blob.arrayBuffer()); let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000)); return { name: e.name, peak: e.peak, seconds: e.seconds, b64: btoa(bin) }; });
+    const bytes = Buffer.from(exp.b64, 'base64');
+    mkdirSync(join(ROOT, 'test-results'), { recursive: true });
+    writeFileSync(join(ROOT, 'test-results', 'export_chromium.wav'), bytes);
+    const wav = decodeWav(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+    let pk = 0;
+    for (const c of wav.channels) for (const v of c) pk = Math.max(pk, Math.abs(v));
+    rec(F, 'Descarga un único WAV estéreo reproducible y sin saturar', wav.channels.length === 2 && pk <= 0.9 && Math.abs(wav.channels[0].length / wav.sampleRate - exp.seconds) < 0.1, `${exp.name}, ${exp.seconds.toFixed(1)} s, pico ${(20 * Math.log10(pk)).toFixed(1)} dBFS (antes de ajustar: ${(20 * Math.log10(exp.peak)).toFixed(1)})`);
+
+    // recuperar tras cerrar
+    await p.reload();
+    await act(p, 'go-canciones');
+    await p.waitForSelector('[data-act=open-song]');
+    const titles = await p.locator('.name').allTextContents();
+    rec(F, 'Tras recargar, la canción sigue en Mis canciones', titles.includes('Mi primera prueba'), titles.join(' | '));
+    const id = await S(p, async () => (await window.__mpc.db.listSongs()).find((s) => s.title === 'Mi primera prueba').id);
+    await p.click(`[data-act=open-song][data-id="${id}"]`);
+    await p.waitForSelector('[data-act=song-play]');
+    const back = await S(p, async () => { const s = window.__mpc.S.song; const k = s.tracks[0].takes[0]; const a = await window.__mpc.db.getAudio(k.audioId); return { tracks: s.tracks.length, takes: s.tracks[0].takes.length, audio: a?.data.length, coros: s.arr.automation.some((x) => x.part === 'coros') }; });
+    rec(F, 'Continúa el proyecto: pistas, versiones, tomas originales y capas', back.tracks === 2 && back.takes === 2 && back.audio > 0 && back.coros, JSON.stringify(back));
+    rec(F, 'Sin errores de JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
+  } catch (e) {
+    rec(F, 'Excepción', false, e.message);
+    await p.screenshot({ path: join(ROOT, 'test-results', 'fallo_pelicula.png') });
+  } finally { await b.close(); }
+}
+
+// ------------------------------------------------------------------ C: sincronía con intérprete perfecto
+async function flowSync() {
+  const F = 'Chromium · Sincronía';
+  const { b, p, errors } = await newPage(chromium, { viewport: { width: 412, height: 915 } }, ['--autoplay-policy=no-user-gesture-required']);
+  try {
+    await p.goto(URL0);
+    await p.waitForTimeout(800);
+    const r = await S(p, async () => {
+      const M = window.__mpc;
+      const { ensureAudio } = await import('./js/app/engine.js');
+      await ensureAudio();
+      const ctx = M.audio.ctx;
+      // El "intérprete" vive en otro AudioContext (un bucle dentro del mismo contexto bloquea Chromium).
+      const ctx2 = new AudioContext({ latencyHint: 'interactive' });
+      await ctx2.resume();
+      const dest = ctx2.createMediaStreamDestination();
+      const gate = ctx2.createGain();
+      gate.gain.value = 0;
+      const osc = ctx2.createOscillator();
+      osc.frequency.value = 1000;
+      osc.connect(gate).connect(dest);
+      osc.start();
+      M.audio.testStream = dest.stream;
+      M.audio.latency = { value: 0, source: 'prueba' };
+      const map = (c1) => { const t1 = ctx.getOutputTimestamp(), t2 = ctx2.getOutputTimestamp(); return t2.contextTime + (t1.performanceTime - t2.performanceTime) / 1000 + c1 - t1.contextTime; };
+      await M.db.setMeta('micExplained', true);
+      M.S.micChecked = true;
+      const { createSong } = await import('./js/song/song.js');
+      const song = createSong({ styleId: 'pelicula' });
+      M.S.song = song;
+      const { History } = await import('./js/song/song.js');
+      M.S.history = new History(song);
+      M.go('cancion');
+      // intérprete perfecto: un golpe en cada pulso desde el primer compás
+      const orig = M.audio.transport.start.bind(M.audio.transport);
+      let expected = [];
+      M.audio.transport.start = (o) => {
+        const fb = orig(o);
+        if (o.countIn) {
+          const beat = 60 / o.bpm;
+          const f2 = map(fb);
+          for (let k = 0; k < 16; k++) { const t = f2 + k * beat; gate.gain.setValueAtTime(0.5, t); gate.gain.setValueAtTime(0, t + 0.03); expected.push(k * beat); }
+        }
+        return fb;
+      };
+      const hh = (await import('./js/app/micflow.js'));
+      return { ok: true };
+    });
+    // la sugerencia de auriculares aparece: aceptar
+    await S(p, () => { window.__mpc.songRecord('violin'); return true; });
+    await p.waitForSelector('[data-go]', { timeout: 10000 }).then(() => p.click('[data-go]')).catch(() => {});
+    await p.waitForSelector('[data-stop]', { timeout: 10000 });
+    await p.waitForTimeout(16000);
+    await p.click('[data-stop]');
+    await waitFor(p, () => window.__mpc.S.song.tracks.length === 1, 10000);
+    const res = await S(p, async () => {
+      const M = window.__mpc;
+      const k = M.S.song.tracks[0].takes[0];
+      const a = await M.db.getAudio(k.audioId);
+      const beat = 60 / M.S.song.bpm;
+      const env = [];
+      const step = Math.round(a.sr / 1000);
+      for (let i = 0; i + step < a.data.length; i += step) { let m = 0; for (let j = 0; j < step; j++) m = Math.max(m, Math.abs(a.data[i + j])); env.push(m); }
+      const onsets = [];
+      for (let i = 1; i < env.length; i++) if (env[i] > 0.2 && env[i - 1] <= 0.2) onsets.push(k.startSec + i / 1000);
+      const errs = onsets.map((t) => { const n = Math.round(t / beat); return (t - n * beat) * 1000; }).filter((e) => Math.abs(e) < 200);
+      return { n: onsets.length, errs };
+    });
+    const mean = res.errs.reduce((s, v) => s + v, 0) / (res.errs.length || 1);
+    const spread = Math.max(...res.errs) - Math.min(...res.errs);
+    rec(F, 'Cada golpe del intérprete perfecto cae en su pulso (desvío constante = latencia interna del bucle de prueba)', res.errs.length >= 12 && Math.abs(mean) < 40 && spread < 6, `${res.errs.length} golpes, desvío medio ${mean.toFixed(1)} ms, dispersión ${spread.toFixed(1)} ms`);
+    rec(F, 'Sin errores de JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
+  } catch (e) {
+    rec(F, 'Excepción', false, e.message);
+  } finally { await b.close(); }
+}
+
+// ------------------------------------------------------------------ D: WebKit (Safari) con piano en pantalla
+async function flowWebkit() {
+  // Nota: el WebKit de Playwright para Windows no incluye Web Audio. Aquí se verifica lo que sí
+  // ejecuta: que el código (módulos ES, sintaxis) carga en el motor de Safari, la interfaz a
+  // tamaño de iPhone, la navegación, el guardado en IndexedDB y el aviso cuando no hay audio.
+  const F = 'WebKit · iPhone (sin Web Audio en Windows)';
+  const { b, p, errors } = await newPage(webkit, devices['iPhone 13']);
+  try {
+    await p.goto(URL0);
+    await p.waitForSelector('[data-act=go-ensayar]', { timeout: 15000 });
+    const hasAudio = await S(p, () => !!(window.AudioContext || window.webkitAudioContext));
+    rec(F, 'El código de la app carga y pinta la portada en el motor de Safari', true, `Web Audio disponible en este WebKit: ${hasAudio ? 'sí' : 'no'}`);
+    await p.screenshot({ path: join(ROOT, 'test-results', 'webkit_home.png') });
+    await p.click('[data-act=go-crear]');
+    await p.click('[data-act=preview][data-id=pelicula]');
+    await p.waitForTimeout(800);
+    const msg = await p.locator('.modal h2').first().textContent().catch(() => '');
+    rec(F, 'Sin audio muestra un aviso claro en vez de fallar', hasAudio || /no puede sonar/i.test(msg), msg);
+    await p.click('.modal-bg', { position: { x: 5, y: 5 } }).catch(() => {});
+    await S(p, () => { window.__mpc.S.styleId = 'pelicula'; window.__mpc.render(); });
+    await p.click('[data-act=bases-go]');
+    await p.waitForSelector('[data-act=song-play]');
+    await p.screenshot({ path: join(ROOT, 'test-results', 'webkit_cancion.png'), fullPage: true });
+    await p.click('[data-act=rename]');
+    await p.fill('.textin', 'Prueba Safari');
+    await p.click('[data-ok]');
+    await p.waitForTimeout(800);
+    await p.reload();
+    await p.click('[data-act=go-canciones]');
+    await p.waitForSelector('[data-act=open-song]');
+    rec(F, 'Guardado en IndexedDB y recuperación tras recargar', (await p.locator('.name').allTextContents()).includes('Prueba Safari'));
+    await p.screenshot({ path: join(ROOT, 'test-results', 'webkit_canciones.png') });
+    const real = errors.filter((e) => !/AudioContext|undefined is not a constructor/.test(e));
+    rec(F, 'Sin errores de JavaScript (aparte de la falta de Web Audio)', real.length === 0, real.slice(0, 3).join(' | '));
+  } catch (e) {
+    rec(F, 'Excepción', false, e.message);
+    await p.screenshot({ path: join(ROOT, 'test-results', 'fallo_webkit.png') });
+  } finally { await b.close(); }
+}
+
+// ------------------------------------------------------------------ E: las seis bases (mezcla y nivel)
+async function flowBases() {
+  const F = 'Chromium · Seis bases';
+  const { b, p, errors } = await newPage(chromium, devices['Pixel 7'], ['--autoplay-policy=no-user-gesture-required']);
+  try {
+    await p.goto(URL0);
+    await p.waitForTimeout(500);
+    const rows = await S(p, async () => {
+      const { ensureAudio, audio } = await import('./js/app/engine.js');
+      const { STYLES } = await import('./js/music/styles.js');
+      const { createSong, addTrack, addTake } = await import('./js/song/song.js');
+      const { renderSong } = await import('./js/audio/render.js');
+      await ensureAudio();
+      const out = [];
+      for (const s of STYLES) for (const energy of [0, 1]) {
+        const song = createSong({ styleId: s.id, energy });
+        song.bars = 8;
+        song.arr.parts = [...song.arr.parts, 'coros', 'chelo'].filter((v, i, a) => a.indexOf(v) === i);
+        // una "voz/violín" de referencia a la sonoridad objetivo para medir si se entiende
+        const sr = 44100, len = Math.round((song.bars * s.meter * 60 / s.bpm) * sr);
+        const tone = new Float32Array(len);
+        for (let i = 0; i < len; i++) tone[i] = 0.16 * Math.sin(2 * Math.PI * 659.26 * i / sr) * (0.6 + 0.4 * Math.sin(2 * Math.PI * 5 * i / sr));
+        const buf = await renderSong(song, audio.bank, async () => null);
+        const L = buf.getChannelData(0), R = buf.getChannelData(1);
+        let pk = 0, ss = 0;
+        for (let i = 0; i < L.length; i++) { pk = Math.max(pk, Math.abs(L[i]), Math.abs(R[i])); ss += L[i] * L[i] + R[i] * R[i]; }
+        out.push({ id: s.id, energy, peakDb: 20 * Math.log10(pk), rmsDb: 10 * Math.log10(ss / (2 * L.length)), sec: buf.duration });
+      }
+      return out;
+    });
+    for (const r of rows) rec(F, `${r.id} ${r.energy ? 'con más energía' : 'suave'}: se mezcla sin saturar`, r.peakDb < -0.5 && r.rmsDb > -32, `pico ${r.peakDb.toFixed(1)} dBFS, RMS ${r.rmsDb.toFixed(1)} dBFS, ${r.sec.toFixed(1)} s`);
+    rec(F, 'Sin errores de JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
+  } catch (e) {
+    rec(F, 'Excepción', false, e.message);
+  } finally { await b.close(); }
+}
+
+// ------------------------------------------------------------------ F: claridad del solista y canción de ejemplo exportada
+async function flowMix() {
+  const F = 'Chromium · Mezcla y ejemplo';
+  const { b, p, errors } = await newPage(chromium, devices['Pixel 7'], ['--autoplay-policy=no-user-gesture-required']);
+  try {
+    await p.goto(URL0);
+    await waitFor(p, async () => (await window.__mpc.db.listSongs()).length > 0, 20000);
+    const r = await S(p, async () => {
+      const M = window.__mpc;
+      const { ensureAudio, audio } = await import('./js/app/engine.js');
+      const { renderSong, bufferToWav } = await import('./js/audio/render.js');
+      await ensureAudio();
+      const song = (await M.db.listSongs())[0];
+      song.arr.parts = [...new Set([...song.arr.parts, 'coros'])];
+      const load = (id) => M.db.getAudio(id);
+      const rms = (buf, hp) => {
+        // hp: simulación de altavoz de móvil (paso alto de 2.º orden a 350 Hz)
+        let s = 0, n = 0;
+        for (let c = 0; c < 2; c++) {
+          const d = buf.getChannelData(c);
+          let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+          const w = 2 * Math.PI * 350 / buf.sampleRate, cw = Math.cos(w), al = Math.sin(w) / (2 * Math.SQRT1_2), a0 = 1 + al;
+          const b0 = (1 + cw) / 2 / a0, b1 = -(1 + cw) / a0, a1 = -2 * cw / a0, a2 = (1 - al) / a0;
+          for (let i = 0; i < d.length; i++) { let v = d[i]; if (hp) { const y = b0 * v + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = v; y2 = y1; y1 = y; v = y; } s += v * v; n++; }
+        }
+        return 10 * Math.log10(s / n);
+      };
+      const full = await renderSong(song, audio.bank, load);
+      const baseOnly = await renderSong({ ...song, tracks: song.tracks.map((t) => ({ ...t, muted: true })) }, audio.bank, load);
+      const soloOnly = await renderSong({ ...song, noBase: true }, audio.bank, load);
+      // solista con la base presente (el bus de la base baja 3 dB cuando hay pistas): base = mezcla - solista aprox.
+      const res = { leadVsBase: rms(soloOnly) - (rms(baseOnly) - 3), leadVsBasePhone: rms(soloOnly, true) - (rms(baseOnly, true) - 3), fullRms: rms(full) };
+      const { wav, peak } = bufferToWav(full);
+      const u8 = new Uint8Array(wav);
+      let bin = '';
+      for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+      return { ...res, peak, sec: full.duration, b64: btoa(bin) };
+    });
+    const bytes = Buffer.from(r.b64, 'base64');
+    mkdirSync(join(ROOT, 'entrega'), { recursive: true });
+    writeFileSync(join(ROOT, 'entrega', 'Cancion_de_ejemplo.wav'), bytes);
+    const wav = decodeWav(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+    let pk = 0;
+    for (const c of wav.channels) for (const v of c) pk = Math.max(pk, Math.abs(v));
+    rec(F, 'El violín destaca sobre la base (auriculares)', r.leadVsBase >= 3, `${r.leadVsBase.toFixed(1)} dB por encima de la base`);
+    rec(F, 'El violín destaca sobre la base (altavoz de móvil simulado)', r.leadVsBasePhone >= 3, `${r.leadVsBasePhone.toFixed(1)} dB`);
+    rec(F, 'Canción de ejemplo exportada sin saturar', pk <= 0.9, `entrega/Cancion_de_ejemplo.wav · ${r.sec.toFixed(1)} s · pico ${(20 * Math.log10(pk)).toFixed(1)} dBFS (render ${(20 * Math.log10(r.peak)).toFixed(1)}) · RMS ${r.fullRms.toFixed(1)} dBFS`);
+    rec(F, 'Sin errores de JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
+  } catch (e) {
+    rec(F, 'Excepción', false, e.message);
+  } finally { await b.close(); }
+}
+
+const srv = await serve(PORT);
+const flows = { pelicula: flowPelicula, sync: flowSync, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
+for (const [k, f] of Object.entries(flows)) if (!only || only === k) await f();
+srv.close();
+
+const ok = results.filter((r) => r.ok).length;
+let md = `# Pruebas de punta a punta (navegadores de escritorio con perfil de móvil)\n\nGenerado: ${new Date().toISOString()} · \`node tests/e2e/run.mjs\`\n\n`;
+md += `**${ok} de ${results.length} comprobaciones superadas.** Chromium emula un Pixel 7 (motor de Chrome para Android); WebKit emula un iPhone 13 (motor de Safari). No sustituyen a los móviles reales.\n\n| Recorrido | Comprobación | Resultado | Detalle |\n|---|---|---|---|\n`;
+for (const r of results) md += `| ${r.flow} | ${r.name} | ${r.ok ? '✅' : '❌'} | ${String(r.detail).replace(/\|/g, '/')} |\n`;
+if (!only) writeFileSync(join(ROOT, 'docs', 'pruebas', 'e2e.md'), md);
+console.log(`\n${ok}/${results.length}`);
+process.exit(ok === results.length ? 0 : 1);
