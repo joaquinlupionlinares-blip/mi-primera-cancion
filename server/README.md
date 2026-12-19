@@ -28,7 +28,7 @@ Para cambiar la clave (si se pierde el móvil), borra `datos/clave.txt`, reinici
 server\arrancar.cmd                 arranca sin ventana (registro en datos\servidor.log)
 .venv\Scripts\python servidor.py --consola   arranca viendo el registro en pantalla
 server\parar.cmd                    lo para
-http://127.0.0.1:8842/              página con el QR para emparejar su móvil (solo desde este ordenador)
+http://127.0.0.1:8842/              página con el QR para emparejar su móvil (solo desde este ordenador; acceso «Emparejar móvil.url» en esta carpeta)
 .venv\Scripts\python probar.py URL  prueba una canción como lo haría la app
 .venv\Scripts\python test_seguridad.py [--base https://…]   comprueba que rechaza lo que debe
 python -m unittest test_enlaces.py  enlaces aceptados y rechazados

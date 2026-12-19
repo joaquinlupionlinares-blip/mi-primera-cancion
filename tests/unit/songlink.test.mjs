@@ -49,3 +49,22 @@ test('parseShared junta lo que llega al compartir y al pegar', () => {
   assert.equal(parseShared({}), null);
   assert.equal(parseShared({ text: 'https://example.com/x' }), null);
 });
+
+test('tidyTitle convierte el título de un vídeo en nombre de canción y artista', async () => {
+  const { tidyTitle } = await import('../../app/js/app/songlink.js');
+  assert.deepEqual(tidyTitle('Gisela - ¡Suéltalo! (De "Frozen: El Reino del Hielo")'), { title: '¡Suéltalo!', artist: 'Gisela' });
+  assert.deepEqual(tidyTitle('Zzoilo & Aitana - Mon Amour Remix (Letra/Lyrics)'), { title: 'Mon Amour Remix', artist: 'Zzoilo & Aitana' });
+  assert.deepEqual(tidyTitle('Frozen - ¡Suéltalo! (Letra)', 'Pezsing'), { title: '¡Suéltalo!', artist: 'Frozen' });
+  assert.deepEqual(tidyTitle('Hijo de la Luna - Mecano', 'Mecano'), { title: 'Hijo de la Luna', artist: 'Mecano' });
+  assert.deepEqual(tidyTitle('Gisela - ¡Suéltalo! (De "Frozen")', 'disneymusicesVEVO'), { title: '¡Suéltalo!', artist: 'Gisela' });
+  assert.deepEqual(tidyTitle('Mecano - Hijo de la Luna', 'Mecano'), { title: 'Hijo de la Luna', artist: 'Mecano' });
+  assert.deepEqual(tidyTitle('Let The Good Times Roll', 'Starlifter - Topic'), { title: 'Let The Good Times Roll', artist: 'Starlifter' });
+  assert.deepEqual(tidyTitle(''), { title: '', artist: '' });
+});
+
+test('parseShared separa «Artista - Canción» cuando llega solo con el enlace', () => {
+  const sg = parseShared({ text: 'Gisela - ¡Suéltalo! https://youtu.be/AAAAAAAAAAA' });
+  assert.equal(sg.title, '¡Suéltalo!');
+  assert.equal(sg.artist, 'Gisela');
+  assert.equal(sg.service, 'youtube');
+});

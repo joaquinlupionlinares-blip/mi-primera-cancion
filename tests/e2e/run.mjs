@@ -602,9 +602,10 @@ async function flowCompartir() {
     const q = new URLSearchParams({ st: '', sx: `Listen to Flowers by Miley Cyrus on Spotify ${SPOT}` });
     await p.goto(`${URL0}?${q}`);
     await p.waitForSelector('.tr-song');
-    const card = await S(p, () => ({ screen: window.__mpc.S.screen, search: location.search, name: document.querySelector('.tr-song-name')?.textContent || '', href: document.querySelector('.tr-open')?.getAttribute('href') || '', target: document.querySelector('.tr-open')?.target, first: document.querySelector('.tr-opt')?.textContent || '' }));
-    rec(F, 'Al compartir, abre «Sacar la partitura» con el nombre, el artista y un botón para abrirla en Spotify',
-      card.screen === 'sacar' && card.search === '' && /Flowers/.test(card.name) && /Miley Cyrus/.test(card.name) && card.href === SPOT && card.target === '_blank' && /Cantarla mientras suena/.test(card.first), JSON.stringify(card));
+    await p.waitForTimeout(300);
+    const card = await S(p, async () => ({ screen: window.__mpc.S.screen, search: location.search, name: document.querySelector('.tr-song-name')?.textContent || '', pair: document.querySelector('.tr-pair-card .btn')?.textContent || '', href: document.querySelector('.tr-open')?.getAttribute('href') || '', target: document.querySelector('.tr-open')?.target, first: document.querySelector('.tr-opt')?.textContent || '', pend: (await window.__mpc.db.getMeta('trPending'))?.sg?.url }));
+    rec(F, 'Al compartir sin el ordenador conectado: nombre y artista, «Conectar y sacar la partitura» primero y, aparte, cantarla mientras suena',
+      card.screen === 'sacar' && card.search === '' && /Flowers/.test(card.name) && /Miley Cyrus/.test(card.name) && /Conectar y sacar la partitura/.test(card.pair) && card.href === SPOT && card.target === '_blank' && /cántala tú mientras suena/.test(card.first) && card.pend === SPOT, JSON.stringify(card));
 
     // cantarla mientras suena (el micro falso es un violín)
     await act(p, 'tr-start', 'canto');
@@ -631,10 +632,8 @@ async function flowCompartir() {
     await act(p, 'go-sacar');
     await act(p, 'tr-paste');
     await waitFor(p, () => !!window.__mpc.S.trSong, 5000);
-    const pasted = await S(p, () => ({ sg: window.__mpc.S.trSong, ask: !!document.getElementById('tr-song-title'), href: document.querySelector('.tr-open')?.getAttribute('href'), btn: document.querySelector('.tr-open')?.textContent || '' }));
-    rec(F, 'Pegar un enlace de YouTube Music lo reconoce y pregunta el nombre', pasted.sg?.service === 'ytmusic' && pasted.ask && pasted.href === YTM && /YouTube Music/.test(pasted.btn), JSON.stringify(pasted));
-    await p.fill('#tr-song-title', 'Mi canción del cole');
-    const typed = await S(p, () => window.__mpc.S.trSong?.typed);
+    const pasted = await S(p, () => ({ sg: window.__mpc.S.trSong, pair: !!document.querySelector('.tr-pair-card #tr-pair-code'), href: document.querySelector('.tr-open')?.getAttribute('href'), btn: document.querySelector('.tr-open')?.textContent || '' }));
+    rec(F, 'Pegar un enlace de YouTube Music lo reconoce y pide conectar el ordenador de casa para sacar su partitura', pasted.sg?.service === 'ytmusic' && pasted.pair && pasted.href === YTM && /YouTube Music/.test(pasted.btn), JSON.stringify(pasted));
 
     // portapapeles con otra cosa: queda la casilla, avisa si no es un enlace válido y acepta uno bueno
     await act(p, 'tr-song-clear');
@@ -653,8 +652,8 @@ async function flowCompartir() {
     await p.waitForSelector('.tr-options');
     const bad = await S(p, () => ({ screen: window.__mpc.S.screen, song: window.__mpc.S.trSong, err: window.__mpc.S.tr?.err || '' }));
     rec(F, 'Casilla para pegar a mano: avisa con enlaces que no valen y acepta uno de Spotify',
-      typed === 'Mi canción del cole' && /no es un enlace/.test(kept) && /no es de Spotify/.test(err) && good?.title === 'Hijo de la luna' && good?.artist === 'Mecano' && bad.screen === 'sacar' && bad.song === null && /No he reconocido/.test(bad.err),
-      JSON.stringify({ typed, err: err.slice(0, 40), good, bad: bad.err.slice(0, 30) }));
+      /no es un enlace/.test(kept) && /no es de Spotify/.test(err) && good?.title === 'Hijo de la luna' && good?.artist === 'Mecano' && bad.screen === 'sacar' && bad.song === null && /No he reconocido/.test(bad.err),
+      JSON.stringify({ err: err.slice(0, 40), good, bad: bad.err.slice(0, 30) }));
     rec(F, 'Sin errores de JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
   } catch (e) {
     rec(F, 'Excepción', false, e.message);
@@ -723,13 +722,10 @@ async function flowCasa() {
 
     // 2) compartir una canción → el ordenador de casa saca las notas → elegir trozo → editor
     await p.goto(`${URL0}?${new URLSearchParams({ sx: `Listen to Flowers by Miley Cyrus on Spotify ${SPOT}` })}`);
-    await p.waitForSelector('[data-act=tr-srv]');
-    const first = await S(p, () => document.querySelector('.tr-opt')?.textContent || '');
-    await act(p, 'tr-srv');
-    const sawWork = await waitFor(p, () => window.__mpc.S.tr?.step === 'srv' && !!document.getElementById('tr-prog'), 5000);
+    const sawWork = await waitFor(p, () => window.__mpc.S.tr?.step === 'srv' && !!document.getElementById('tr-prog') && !document.querySelector('.tr-open'), 5000);
     await waitFor(p, () => window.__mpc.S.tr?.step === 'srvtrim', 20000);
     const trim = await S(p, () => ({ ...window.__mpc.S.tr, txt: document.querySelector('.card')?.textContent || '' }));
-    rec(F, 'Manda el enlace, enseña el progreso y propone el trozo donde más se canta', /Sacar la partitura de esta canción/.test(first) && sawWork && trim.start >= 25 && trim.start <= 40 && trim.len === 30 && /95|1:35/.test(trim.txt) && casa.seen[0]?.url === SPOT && casa.seen[0]?.titulo === 'Flowers',
+    rec(F, 'Al compartir, el ordenador de casa empieza solo (sin tocar nada ni abrir YouTube), enseña el progreso y propone el trozo donde más se canta', sawWork && trim.start >= 25 && trim.start <= 40 && trim.len === 30 && /95|1:35/.test(trim.txt) && casa.seen[0]?.url === SPOT && casa.seen[0]?.titulo === 'Flowers',
       JSON.stringify({ start: trim.start, len: trim.len, sent: casa.seen[0] }));
     await act(p, 'tr-srv-go');
     await waitFor(p, () => window.__mpc.S.screen === 'editor' && !!document.querySelector('#score svg'), 15000);
@@ -743,24 +739,21 @@ async function flowCasa() {
     // 3) clave mala y ordenador apagado
     await p.evaluate((u) => window.__mpc.db.setMeta('servidor', { u, k: 'otra-clave-que-no-vale-xxxxxxxx' }), `http://127.0.0.1:${PORT_CASA}`);
     await p.goto(`${URL0}?${new URLSearchParams({ sx: SPOT })}`);
-    await p.waitForSelector('[data-act=tr-srv]');
-    await act(p, 'tr-srv');
     await waitFor(p, () => !!window.__mpc.S.tr?.err, 10000);
-    const bad = await S(p, () => window.__mpc.S.tr.err);
+    const bad = await S(p, async () => ({ err: window.__mpc.S.tr.err, srv: window.__mpc.S.srv, saved: await window.__mpc.db.getMeta('servidor'), pair: !!document.querySelector('.tr-pair-card') }));
     await p.evaluate(() => window.__mpc.db.setMeta('servidor', { u: 'http://127.0.0.1:41996', k: 'clave-de-prueba-xxxxxxxxxxxxxxxxxxxxxxxx' }));
     await p.goto(`${URL0}?${new URLSearchParams({ sx: SPOT })}`);
-    await p.waitForSelector('[data-act=tr-srv]');
-    await act(p, 'tr-srv');
     await waitFor(p, () => !!window.__mpc.S.tr?.err, 20000);
-    const off = await S(p, () => window.__mpc.S.tr.err);
-    rec(F, 'Avisa claro si la clave no vale o si el ordenador está apagado', /clave/.test(bad) && /no responde/.test(off) && /cantarla/.test(off), `${bad.slice(0, 50)} | ${off.slice(0, 60)}`);
+    const off = await S(p, () => ({ err: window.__mpc.S.tr.err, retry: document.querySelector('[data-act=tr-srv]')?.textContent || '' }));
+    rec(F, 'Si la clave no vale pide volver a conectar; si el ordenador está apagado lo dice y deja reintentar',
+      /no reconoce/.test(bad.err) && bad.srv === null && !bad.saved && bad.pair && /no responde/.test(off.err) && /cantarla/.test(off.err) && /Volver a intentarlo/.test(off.retry), `${bad.err.slice(0, 50)} | ${off.err.slice(0, 60)}`);
 
     // 4) desconectar y volver a conectar pegando el código
     await act(p, 'tr-unpair');
     await p.click('.modal [data-y]');
     await waitFor(p, () => !window.__mpc.S.srv, 5000);
-    const gone = await S(p, async () => ({ srv: window.__mpc.S.srv, saved: await window.__mpc.db.getMeta('servidor'), btn: !!document.querySelector('[data-act=tr-srv]') }));
-    await act(p, 'tr-pair');
+    const gone = await S(p, async () => ({ srv: window.__mpc.S.srv, saved: await window.__mpc.db.getMeta('servidor'), btn: !!document.querySelector('[data-act=tr-srv]'), pair: document.querySelector('.tr-pair-card .btn')?.textContent || '' }));
+    const nSeen = casa.seen.length;
     await p.fill('#tr-pair-code', 'esto no vale');
     await act(p, 'tr-pair-use');
     const badCode = await S(p, () => window.__mpc.S.tr.err || '');
@@ -768,7 +761,29 @@ async function flowCasa() {
     await act(p, 'tr-pair-use');
     await waitFor(p, () => !!window.__mpc.S.srv, 5000);
     const back = await S(p, () => window.__mpc.S.srv?.k);
-    rec(F, 'Desconectar y conectar pegando el código del ordenador', gone.srv === null && !gone.saved && !gone.btn && /no vale/.test(badCode) && back === KEY, JSON.stringify({ gone: gone.srv, badCode: badCode.slice(0, 30) }));
+    const cont = await waitFor(p, () => window.__mpc.S.tr?.step === 'srvtrim', 20000);
+    rec(F, 'Desconectar y conectar pegando el código: sigue sola con la canción que esperaba', gone.srv === null && !gone.saved && !gone.btn && /Conectar y sacar la partitura/.test(gone.pair) && /no vale/.test(badCode) && back === KEY && cont && casa.seen.length === nSeen + 1 && casa.seen.at(-1)?.url === SPOT,
+      JSON.stringify({ gone: gone.srv, badCode: badCode.slice(0, 30), sent: casa.seen.at(-1)?.url }));
+
+    // 5) sin conectar, llega un enlace de YouTube; se conecta con el QR del ordenador y la saca sola
+    const YT = 'https://www.youtube.com/watch?v=AbCdEfGhIjK';
+    await p.evaluate(() => window.__mpc.db.setMeta('servidor', null));
+    await p.goto(`${URL0}?${new URLSearchParams({ sx: `Mi canción favorita ${YT}` })}`);
+    await p.waitForSelector('.tr-pair-card');
+    await p.goto('about:blank'); // el QR abre la app de nuevo
+    await p.goto(`${URL0}#emparejar=${code(`http://127.0.0.1:${PORT_CASA}`, KEY)}`);
+    const qr = await waitFor(p, () => window.__mpc.S.tr?.step === 'srvtrim', 20000);
+    const qrSt = await S(p, () => ({ screen: window.__mpc.S.screen, hash: location.hash }));
+    const sentQr = casa.seen.at(-1)?.url;
+    // y con la app ya abierta en esa pestaña (solo cambia el #)
+    const YT2 = 'https://youtu.be/ZyXwVuTsRqP';
+    await p.evaluate(() => window.__mpc.db.setMeta('servidor', null));
+    await p.goto(`${URL0}?${new URLSearchParams({ sx: YT2 })}`);
+    await p.waitForSelector('.tr-pair-card');
+    await p.evaluate((c) => { location.hash = 'emparejar=' + c; }, code(`http://127.0.0.1:${PORT_CASA}`, KEY));
+    const qr2 = await waitFor(p, () => window.__mpc.S.tr?.step === 'srvtrim' && location.hash === '', 20000);
+    rec(F, 'Con un enlace de YouTube esperando, conectar con el QR saca su partitura sin más pasos (app recién abierta o ya abierta)',
+      qr && qrSt.screen === 'sacar' && qrSt.hash === '' && sentQr === YT && qr2 && casa.seen.at(-1)?.url === YT2, JSON.stringify({ ...qrSt, sentQr, qr2, sent2: casa.seen.at(-1)?.url }));
     // la clave mala (401) y el ordenador apagado los provoca la prueba: Chrome los anota como «Failed to load resource»
     const real = errors.filter((x) => !/Failed to load resource: (the server responded with a status of 401|net::ERR_CONNECTION_REFUSED)/.test(x));
     rec(F, 'Sin errores de JavaScript', real.length === 0, real.slice(0, 3).join(' | '));
@@ -802,27 +817,28 @@ async function flowBuscar() {
     rec(F, 'Encuentra sin tildes ni mayúsculas y por el nombre original', t2.some((t) => /Campanero/.test(t)), t2.join(' | '));
 
     await p.fill('#rep-q', 'cancion que no existe zzq');
-    const none = await S(p, () => ({ txt: document.querySelector('.search-none')?.textContent || '', sacar: !!document.querySelector('#rep-results [data-act=go-sacar]') }));
-    rec(F, 'Si no está, lo dice y ofrece sacarle la partitura', /No tengo/.test(none.txt) && none.sacar, none.txt);
+    const none = await S(p, () => ({ txt: document.querySelector('.search-none')?.textContent || '', sacar: !!document.querySelector('#rep-results [data-act=go-sacar]'), web: document.querySelector('#rep-results [data-act=rep-web]')?.textContent || '' }));
+    rec(F, 'Si no está, lo dice y ofrece buscarla en YouTube u otras formas de sacarle la partitura', /No tengo/.test(none.txt) && none.sacar && /en YouTube/.test(none.web), JSON.stringify(none));
 
     await act(p, 'rep-clear');
     const back = await S(p, () => ({ n: document.querySelectorAll('#rep-results .piece-card').length, chips: !document.getElementById('rep-browse').hidden, q: document.getElementById('rep-q').value }));
     rec(F, 'Borrar la búsqueda vuelve a la lista completa', back.n >= 40 && back.chips && back.q === '', JSON.stringify(back));
 
-    // con el ordenador de casa: buscar en YouTube y sacar la partitura de la elegida
-    await p.evaluate(({ u, k }) => window.__mpc.db.setMeta('servidor', { u, k }), { u: `http://127.0.0.1:${PORT_CASA}`, k: KEY });
-    await p.goto(URL0);
-    await p.waitForSelector('[data-act=go-buscar]');
-    await act(p, 'go-buscar');
+    // sin el ordenador conectado: «Buscar en YouTube» pide conectarlo y después busca solo
     await p.fill('#rep-q', 'Mi canción favorita');
     await act(p, 'rep-web');
+    await p.waitForSelector('.tr-pair-card');
+    const pairTxt = await S(p, () => document.querySelector('.tr-pair-card .btn')?.textContent || '');
+    await p.fill('#tr-pair-code', Buffer.from(JSON.stringify({ u: `http://127.0.0.1:${PORT_CASA}`, k: KEY })).toString('base64url'));
+    await act(p, 'tr-pair-use');
     await p.waitForSelector('[data-act=rep-web-pick]', { timeout: 10000 });
+    rec(F, 'Sin conectar, «Buscar en YouTube» pide conectar el ordenador y luego busca solo', /Conectar y buscarla/.test(pairTxt) && casa.searches.length === 1, pairTxt);
     const web = await S(p, () => [...document.querySelectorAll('[data-act=rep-web-pick] b')].map((x) => x.textContent));
     rec(F, 'Con el ordenador de casa busca la canción en YouTube', web.length === 2 && casa.searches[0] === 'Mi canción favorita', web.join(' | '));
     await act(p, 'rep-web-pick', 'AbCdEfGhIjK');
     await waitFor(p, () => window.__mpc.S.tr?.step === 'srvtrim', 20000);
     const sent = casa.seen[0] || {};
-    rec(F, 'Al elegir una, el ordenador de casa saca su partitura sin más pasos', sent.url === 'https://www.youtube.com/watch?v=AbCdEfGhIjK' && /vídeo oficial/.test(sent.titulo || ''), JSON.stringify(sent));
+    rec(F, 'Al elegir una, el ordenador de casa saca su partitura sin más pasos', sent.url === 'https://www.youtube.com/watch?v=AbCdEfGhIjK' && sent.titulo === 'Mi canción favorita', JSON.stringify(sent));
     rec(F, 'Sin errores de JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
   } catch (e) {
     rec(F, 'Excepción', false, e.message);

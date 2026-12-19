@@ -309,3 +309,11 @@ details.more > summary:active { transform: scale(0.96); }
 .songs-note { margin: 18px 6px 0; font-size: 14px; text-align: center; }
 details.more > summary::after { content: '▾'; display: inline-block; margin-left: 8px; font-size: 1em; transition: transform .2s; color: var(--main); }
 details.more[open] > summary::after { transform: rotate(180deg); }
+
+/* conectar con el ordenador de casa y abrir la canción */
+.tr-pair-card { border: 2px solid var(--main); }
+.tr-pair-t { margin: 0 0 4px; font-size: 18px; }
+.tr-pair-card .sub { margin: 0 0 6px; }
+.tr-pair-card .btn { width: 100%; margin-top: 10px; }
+.tr-open-p { margin: 6px 0 12px; }
+.tr-open-p .tr-open { width: auto; margin: 0; text-decoration: none; display: inline-flex; color: var(--main); }

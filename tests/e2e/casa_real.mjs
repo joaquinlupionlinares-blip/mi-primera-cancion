@@ -31,10 +31,8 @@ try {
   await p.waitForSelector('.modal');
   await shot('emparejado', false);
   await p.goto(`${APP}?${new URLSearchParams({ st: '', sx: VIDEO })}`);
-  await p.waitForSelector('[data-act=tr-srv]');
-  await shot('cancion_compartida');
-  await act('tr-srv');
-  await p.waitForFunction(() => window.__mpc.S.tr?.step === 'srv');
+  // con el móvil conectado empieza solo, sin tocar nada
+  await p.waitForFunction(() => window.__mpc.S.tr?.step === 'srv' && !document.querySelector('.tr-open'), null, { timeout: 10000 });
   await shot('ordenador_trabajando', false);
   await p.waitForFunction(() => ['srvtrim', 'pick'].includes(window.__mpc.S.tr?.step), null, { timeout: 600000 });
   const tr = await p.evaluate(() => ({ ...window.__mpc.S.tr }));
@@ -44,7 +42,12 @@ try {
   await p.waitForFunction(() => window.__mpc.S.screen === 'editor' && !!document.querySelector('#score svg'), null, { timeout: 30000 });
   await shot('borrador', false);
   const ed = await p.evaluate(() => { const e = window.__mpc.S.ed; return { title: e.title, key: e.key, bpm: e.bpm, n: e.notes.filter((x) => x.midi !== null).length, bars: Math.ceil(e.notes.reduce((a, x) => a + x.d, 0) / e.meter), from: e.from }; });
-  console.log(JSON.stringify({ seg: Math.round((Date.now() - t0) / 1000), trozo: [tr.start, tr.len], ...ed, from: { kind: ed.from.kind, fromKey: ed.from.fromKey, toKey: ed.from.toKey } }));
+  // guardarla y abrirla para tocar: partitura con el nombre de cada nota
+  await act('ed-save');
+  await p.waitForFunction(() => window.__mpc.S.screen === 'pieza' && !!document.querySelector('#score svg'), null, { timeout: 30000 });
+  await shot('para_tocar', false);
+  const names = await p.evaluate(() => [...document.querySelectorAll('#score svg text')].map((x) => x.textContent.trim()).filter((t) => /^(Do|Re|Mi|Fa|Sol|La|Si)[#b♯♭]?$/.test(t)).length);
+  console.log(JSON.stringify({ seg: Math.round((Date.now() - t0) / 1000), trozo: [tr.start, tr.len], ...ed, from: { kind: ed.from.kind, fromKey: ed.from.fromKey, toKey: ed.from.toKey }, nombresDeNotas: names }));
 } catch (e) {
   console.log('FALLO:', e.message);
 } finally {

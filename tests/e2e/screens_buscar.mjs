@@ -39,6 +39,11 @@ await p.fill('#rep-q', 'Canción de ejemplo'); await shot('no_esta');
 await act('rep-clear'); await act('go-sacar'); await shot('sacar_elegir');
 await p.click('.tr-more > summary'); await p.click('.tr-info > summary'); await shot('sacar_mas_formas');
 await p.goto('http://127.0.0.1:41875/'); await act('go-canciones'); await p.waitForSelector('#songlist .card'); await shot('mis_canciones', false);
+// llega un enlace de YouTube y el móvil aún no está conectado
+await p.goto(`http://127.0.0.1:41875/?${new URLSearchParams({ sx: 'Gisela - ¡Suéltalo! https://youtu.be/AAAAAAAAAAA' })}`);
+await p.waitForSelector('.tr-pair-card'); await shot('enlace_sin_conectar');
+await p.goto('http://127.0.0.1:41875/'); await act('go-buscar'); await p.fill('#rep-q', 'Canción de ejemplo'); await act('rep-web');
+await p.waitForSelector('.tr-pair-card'); await shot('buscar_sin_conectar', false);
 // con el ordenador de casa conectado
 await p.evaluate((k) => window.__mpc.db.setMeta('servidor', { u: 'http://127.0.0.1:41998', k }), KEY);
 await p.goto('http://127.0.0.1:41875/');

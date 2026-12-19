@@ -1,5 +1,5 @@
 // Funciona sin conexión después de la primera visita. Nada de lo que se graba pasa por aquí.
-const VERSION = 'mpc-v6';
+const VERSION = 'mpc-v7';
 const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'samples/manifest.json',
   'js/main.js', 'js/app/engine.js', 'js/app/ui.js', 'js/app/micflow.js', 'js/app/keyboard.js', 'js/audio/sampler.js', 'js/audio/transport.js',
   'js/audio/mix.js', 'js/audio/render.js', 'js/audio/recorder.js', 'js/audio/capture-worklet.js', 'js/dsp/fft.js', 'js/dsp/analysis.js',
