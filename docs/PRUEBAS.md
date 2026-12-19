@@ -18,8 +18,8 @@ Los navegadores de escritorio con perfil de móvil **no sustituyen** a los móvi
 
 | Prueba | Orden | Resultado |
 |---|---|---|
-| Unitarias (teoría musical, análisis, mejora, guardado, deshacer, acompañamiento, repertorio, partituras, «Sacar la partitura», enlaces de Spotify/YouTube y el ordenador de casa) | `node --test tests/unit/*.test.mjs` | 78/78 |
-| De punta a punta | `node tests/e2e/run.mjs` | 77/77 · detalle en [pruebas/e2e.md](pruebas/e2e.md) |
+| Unitarias (teoría musical, análisis, mejora, guardado, deshacer, acompañamiento, repertorio, partituras, «Sacar la partitura», enlaces de Spotify/YouTube, el ordenador de casa y el buscador) | `node --test tests/unit/*.test.mjs` | 81/81 |
+| De punta a punta | `node tests/e2e/run.mjs` | 85/85 (incluye el buscador) · detalle en [pruebas/e2e.md](pruebas/e2e.md) |
 | Calidad de «Mejorar sonido» con grabaciones reales | `node tests/quality/enhance_quality.mjs` | [pruebas/calidad_mejorar_sonido.md](pruebas/calidad_mejorar_sonido.md) |
 | «Acompaña mi melodía» con melodías reales | `node tests/quality/accompany_real.mjs` | [pruebas/acompanar_melodia.md](pruebas/acompanar_melodia.md) |
 | Capturas del recorrido | `node tests/e2e/screens.mjs` | 20 pantallas en `test-results/flow/` |
@@ -27,9 +27,11 @@ Los navegadores de escritorio con perfil de móvil **no sustituyen** a los móvi
 | «Sacar la partitura» con canciones de melodía conocida | `node tests/quality/transcribe_render.mjs` y `node tests/quality/transcribe_quality.mjs` | [pruebas/sacar_partitura.md](pruebas/sacar_partitura.md) |
 | «Sacar la partitura» con grabaciones reales | `node tests/quality/transcribe_real.mjs` (necesita `raw/real`) | [pruebas/sacar_partitura_real.md](pruebas/sacar_partitura_real.md) |
 | ¿Separar la voz ayuda? (MIR-1K, 84 fragmentos de karaoke pop con la nota cantada anotada) | `server\.venv\Scripts\python tests/quality/separar_voz_mir1k.py` y `node tests/quality/separar_voz_mir1k.mjs` (necesita `raw/mir1k`) | [pruebas/separar_voz.md](pruebas/separar_voz.md) |
-| Servidor de casa: enlaces aceptados y rechazados | `cd server && .venv\Scripts\python -m unittest test_enlaces.py` | 4/4 |
-| Servidor de casa: seguridad con el servidor arrancado | `cd server && .venv\Scripts\python test_seguridad.py` (y con `--base` la dirección pública) | 17/17 en local · 18/18 por la dirección pública |
+| Servidor de casa: enlaces aceptados y rechazados, y texto del buscador | `cd server && .venv\Scripts\python -m unittest test_enlaces.py` | 5/5 |
+| Servidor de casa: seguridad con el servidor arrancado | `cd server && .venv\Scripts\python test_seguridad.py` (y con `--base` la dirección pública) | 19/19 en local · 20/20 por la dirección pública (también la búsqueda: sin clave 401, vacía 400) |
+| Servidor de casa: búsqueda real en YouTube | `GET /api/buscar?q=Frozen: Suéltalo` con la clave | 6 resultados en 3,7 s; el primero, la canción oficial |
 | La app contra el servidor de casa real (vídeo de dominio público) | `node tests/e2e/casa_real.mjs` | Funciona: 61 notas, 11 compases, sin errores; capturas en `test-results/casa/` |
+| Capturas del buscador y de las pantallas simplificadas | `node tests/e2e/screens_buscar.mjs` | 10 pantallas en `test-results/buscar/` |
 | Capturas de «Sacar la partitura» | `node tests/e2e/screens_sacar.mjs` | 15 pantallas en `test-results/sacar/` (también compartir y pegar un enlace) |
 
 ### Resultados clave

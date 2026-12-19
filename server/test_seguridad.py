@@ -43,6 +43,8 @@ checks += [
     ("otra web no recibe permiso CORS", "Access-Control-Allow-Origin" not in raw("/api/salud", headers={"Authorization": f"Bearer {KEY}", "Origin": "https://web-mala.example"})[1]),
     ("la app sí recibe permiso CORS", raw("/api/salud", headers={"Authorization": f"Bearer {KEY}", "Origin": APP})[1].get("Access-Control-Allow-Origin") == APP),
     ("la API no sirve páginas → 404", raw("/")[0] == 404),
+    ("buscar sin clave → 401", raw("/api/buscar?q=hola")[0] == 401),
+    ("buscar vacío → 400", raw("/api/buscar?q=%20", headers={"Authorization": f"Bearer {KEY}"})[0] == 400),
     ("trabajo inexistente → 404", raw("/api/canciones/noexiste", headers={"Authorization": f"Bearer {KEY}"})[0] == 404),
     ("emparejar desde este ordenador → 200", raw("/", at=PAIR)[0] == 200),
     ("emparejar con un Host de fuera → 403", raw("/", at=PAIR, headers={"Host": "casa.example.ts.net"})[0] == 403),

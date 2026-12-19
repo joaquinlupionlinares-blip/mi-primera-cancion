@@ -1,12 +1,12 @@
 # Pruebas de punta a punta (navegadores de escritorio con perfil de móvil)
 
-Generado: 2026-12-19T08:01:28.850Z · `node tests/e2e/run.mjs`
+Generado: 2026-12-19T08:25:41.121Z · `node tests/e2e/run.mjs`
 
-**77 de 77 comprobaciones superadas.** Chromium emula un Pixel 7 (motor de Chrome para Android); WebKit emula un iPhone 13 (motor de Safari). No sustituyen a los móviles reales.
+**85 de 85 comprobaciones superadas.** Chromium emula un Pixel 7 (motor de Chrome para Android); WebKit emula un iPhone 13 (motor de Safari). No sustituyen a los móviles reales.
 
 | Recorrido | Comprobación | Resultado | Detalle |
 |---|---|---|---|
-| Chromium · Sincronía | Cada golpe del intérprete perfecto cae en su pulso (desvío constante = latencia interna del bucle de prueba) | ✅ | 16 golpes, desvío medio 10.3 ms, dispersión 0.9 ms |
+| Chromium · Sincronía | Cada golpe del intérprete perfecto cae en su pulso (desvío constante = latencia interna del bucle de prueba) | ✅ | 16 golpes, desvío medio 10.9 ms, dispersión 0.8 ms |
 | Chromium · Sincronía | Sin errores de JavaScript | ✅ |  |
 | Chromium · De película | Portada con Ensayar, Crear una canción y Mis canciones | ✅ |  |
 | Chromium · De película | Canción de ejemplo editable creada al primer uso | ✅ | Canción de ejemplo 🎻, 53.5 s de violín |
@@ -25,8 +25,8 @@ Generado: 2026-12-19T08:01:28.850Z · `node tests/e2e/run.mjs`
 | Chromium · De película | Probar otra versión conserva la toma anterior | ✅ | Versión 1 / Versión 2 |
 | Chromium · De película | Deshacer vuelve a la versión anterior | ✅ |  |
 | Chromium · De película | Rehacer | ✅ |  |
-| Chromium · De película | Mejorar sonido: compara original/mejorado y conserva el original | ✅ | filtro de graves 110 Hz, reducción de ruido 100 % (contraste 37 dB) |
-| Chromium · De película | Descarga un único WAV estéreo reproducible y sin saturar | ✅ | Mi primera prueba.wav, 41.6 s, pico -3.8 dBFS (antes de ajustar: -3.8) |
+| Chromium · De película | Mejorar sonido: compara original/mejorado y conserva el original | ✅ | filtro de graves 110 Hz, reducción de ruido 100 % (contraste 38 dB) |
+| Chromium · De película | Descarga un único WAV estéreo reproducible y sin saturar | ✅ | Mi primera prueba.wav, 41.6 s, pico -4.0 dBFS (antes de ajustar: -4.0) |
 | Chromium · De película | Tras recargar, la canción sigue en Mis canciones | ✅ | Mi primera prueba / Canción de ejemplo 🎻 |
 | Chromium · De película | Continúa el proyecto: pistas, versiones, tomas originales y capas | ✅ | {"tracks":2,"takes":2,"audio":824855,"coros":true} |
 | Chromium · De película | Sin errores de JavaScript | ✅ |  |
@@ -46,11 +46,11 @@ Generado: 2026-12-19T08:01:28.850Z · `node tests/e2e/run.mjs`
 | Chromium · Sacar la partitura | Tocar una nota de la partitura la elige; el teclado y la duración la cambian | ✅ | elegida 2 · {"midi":69,"d":1} → {"midi":60,"d":2} |
 | Chromium · Sacar la partitura | Borrar una nota y mover las rayas de compás | ✅ | 14 → 13 notas · primera: {"midi":null,"d":1} |
 | Chromium · Sacar la partitura | Se guarda en Mis melodías con acordes y se puede tocar | ✅ | {"n":1,"title":"Estrellita sacada","origin":"Sacada de una canción · solo en este móvil","from":true,"chords":4} |
-| Chromium · Sacar la partitura | Cantarla con el micro: graba, deja elegir el trozo y saca notas | ✅ | {"mode":"solo","len":9,"screen":"editor","notes":20} |
+| Chromium · Sacar la partitura | Cantarla con el micro: graba, deja elegir el trozo y saca notas | ✅ | {"mode":"solo","len":9,"screen":"editor","notes":19} |
 | Chromium · Sacar la partitura | Cantarla encima: suena el trozo, se graba la voz y se saca como voz sola | ✅ | {"kind":"encima","mode":"solo","len":13} |
 | Chromium · Sacar la partitura | Sin errores de JavaScript | ✅ |  |
 | Chromium · Compartir desde Spotify o YouTube Music | El manifiesto se ofrece para «Compartir» en Android (title, text y url) | ✅ | {"title":"st","text":"sx","url":"su"} |
-| Chromium · Compartir desde Spotify o YouTube Music | Al compartir, abre «Sacar la partitura» con el nombre, el artista y un botón para abrirla en Spotify | ✅ | {"screen":"sacar","search":"","name":"🎵FlowersMiley Cyrus","href":"https://open.spotify.com/track/0yLdNVWF3Srea0uzk55zFn?si=prueba","target":"_blank","first":"🎤Cantarla mientras suenaEscúchala en Spotify con auriculares y canta aquí la melodía. Es lo que mejor sale."} |
+| Chromium · Compartir desde Spotify o YouTube Music | Al compartir, abre «Sacar la partitura» con el nombre, el artista y un botón para abrirla en Spotify | ✅ | {"screen":"sacar","search":"","name":"🎵FlowersMiley Cyrus","href":"https://open.spotify.com/track/0yLdNVWF3Srea0uzk55zFn?si=prueba","target":"_blank","first":"🎤Cantarla mientras suenaEscúchala en Spotify con auriculares y canta aquí."} |
 | Chromium · Compartir desde Spotify o YouTube Music | Se canta mientras suena y la partitura sale con el nombre de la canción | ✅ | {"screen":"editor","title":"Flowers","song":{"title":"Flowers","artist":"Miley Cyrus","url":"https://open.spotify.com/track/0yLdNVWF3Srea0uzk55zFn?si=prueba","service":"spotify"},"left":null} |
 | Chromium · Compartir desde Spotify o YouTube Music | Guardada en Mis melodías con «Escuchar la original en Spotify» | ✅ | {"title":"Flowers","a":"https://open.spotify.com/track/0yLdNVWF3Srea0uzk55zFn?si=prueba","txt":"🎧 Escuchar la original en Spotify"} |
 | Chromium · Compartir desde Spotify o YouTube Music | Pegar un enlace de YouTube Music lo reconoce y pregunta el nombre | ✅ | {"sg":{"url":"https://music.youtube.com/watch?v=prueba123","service":"ytmusic","title":"","artist":""},"ask":true,"href":"https://music.youtube.com/watch?v=prueba123","btn":"▶ Abrirla en YouTube Music"} |
@@ -62,6 +62,14 @@ Generado: 2026-12-19T08:01:28.850Z · `node tests/e2e/run.mjs`
 | Chromium · El ordenador de casa | Avisa claro si la clave no vale o si el ordenador está apagado | ✅ | Este móvil no tiene la clave buena del ordenador d / El ordenador de casa no responde. Puede que esté apagado o d |
 | Chromium · El ordenador de casa | Desconectar y conectar pegando el código del ordenador | ✅ | {"gone":null,"badCode":"Ese código no vale. Cópialo ot"} |
 | Chromium · El ordenador de casa | Sin errores de JavaScript | ✅ |  |
+| Chromium · Buscador | La búsqueda de la portada abre Tocar canciones con el cursor en el buscador | ✅ |  |
+| Chromium · Buscador | Busca mientras escribe, sin cerrar el teclado, y pone primero lo que empieza igual | ✅ | Estrellita, ¿dónde estás? / Estrellita con ritmo (ta-ta) |
+| Chromium · Buscador | Encuentra sin tildes ni mayúsculas y por el nombre original | ✅ | Campanero (Martinillo) |
+| Chromium · Buscador | Si no está, lo dice y ofrece sacarle la partitura | ✅ | No tengo «cancion que no existe zzq» todavía. |
+| Chromium · Buscador | Borrar la búsqueda vuelve a la lista completa | ✅ | {"n":40,"chips":true,"q":""} |
+| Chromium · Buscador | Con el ordenador de casa busca la canción en YouTube | ✅ | Mi canción favorita (vídeo oficial) / Mi canción favorita · letra |
+| Chromium · Buscador | Al elegir una, el ordenador de casa saca su partitura sin más pasos | ✅ | {"url":"https://www.youtube.com/watch?v=AbCdEfGhIjK","titulo":"Mi canción favorita (vídeo oficial)","artista":"Canal de prueba"} |
+| Chromium · Buscador | Sin errores de JavaScript | ✅ |  |
 | WebKit · iPhone (sin Web Audio en Windows) | El código de la app carga y pinta la portada en el motor de Safari | ✅ | Web Audio disponible en este WebKit: no |
 | WebKit · iPhone (sin Web Audio en Windows) | Sin audio muestra un aviso claro en vez de fallar | ✅ | Aquí no puede sonar |
 | WebKit · iPhone (sin Web Audio en Windows) | Guardado en IndexedDB y recuperación tras recargar | ✅ |  |

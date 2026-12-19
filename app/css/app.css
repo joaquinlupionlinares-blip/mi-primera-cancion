@@ -23,6 +23,7 @@ html, body { margin: 0; min-height: 100%; }
 body {
   background: linear-gradient(170deg, var(--bg1), var(--bg2) 70%);
   background-attachment: fixed;
+  background-color: var(--bg2); /* bajo el degradado: sin franja blanca en páginas largas */
   font-size: 18px;
   line-height: 1.35;
   overscroll-behavior: none;
@@ -51,7 +52,7 @@ button:disabled { opacity: 0.45; cursor: default; }
   background: var(--card); box-shadow: var(--shadow); font-weight: 700; font-size: 18px;
   width: 100%; transition: transform .08s ease;
 }
-.btn:active { transform: scale(0.97); }
+.btn:active { transform: scale(0.96); }
 .btn .ico { font-size: 26px; line-height: 1; }
 .btn.primary { background: linear-gradient(135deg, var(--main), #9b5cff); color: #fff; min-height: 72px; font-size: 21px; }
 .btn.rec { background: linear-gradient(135deg, var(--rec), #ff7a59); color: #fff; }
@@ -251,3 +252,60 @@ a.btn { text-decoration: none; color: var(--main); }
 input[type=range] { width: 100%; accent-color: var(--main); }
 /* en el editor los botones no se quedan fijos: taparían las teclas del piano */
 .sticky-actions.ed-bar { position: static; background: none; padding: 0; margin: 16px 0 0; }
+
+/* ---------------------------------------------------------------- respuesta al tocar */
+.btn, .chip, .choice, .piece-card, .seg button, .back, .iconbtn, .tr-banner, .playbig, .search-fake, details.more > summary, .linkbtn {
+  transition: transform .12s cubic-bezier(.3,.7,.4,1.4), box-shadow .15s ease, background-color .15s ease, border-color .15s ease, filter .15s ease;
+}
+.chip:active, .choice:active, .piece-card:active, .back:active, .iconbtn:active, .tr-banner:active, .search-fake:active,
+details.more > summary:active { transform: scale(0.96); }
+.seg button:active { transform: scale(0.93); }
+.playbig:active { transform: scale(0.92); }
+.btn.primary:active, .btn.rec:active, .btn.ok:active { filter: brightness(1.08); }
+.piece-card:active, .choice:active, .tr-banner:active { box-shadow: 0 2px 8px rgba(64, 40, 140, 0.14); }
+/* destello breve al soltar: se nota que el toque ha llegado */
+.tapped { animation: tapped .38s ease-out; }
+@keyframes tapped { 0% { box-shadow: 0 0 0 0 rgba(107, 78, 255, .45); } 100% { box-shadow: 0 0 0 12px rgba(107, 78, 255, 0); } }
+.btn.rec.tapped { animation-name: tapped-rec; }
+@keyframes tapped-rec { 0% { box-shadow: 0 0 0 0 rgba(255, 77, 109, .5); } 100% { box-shadow: 0 0 0 12px rgba(255, 77, 109, 0); } }
+@media (hover: hover) {
+  .btn:hover, .piece-card:hover, .choice:hover, .tr-banner:hover, .search-fake:hover { filter: brightness(1.03); box-shadow: 0 8px 22px rgba(64, 40, 140, 0.18); }
+  .chip:hover { border-color: #cbbcff; }
+}
+:focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
+
+/* cambio de pantalla */
+#app.enter { animation: screen-in .22s ease-out; }
+#app.enter-back { animation: screen-back .22s ease-out; }
+@keyframes screen-in { from { opacity: 0; transform: translateX(14px); } }
+@keyframes screen-back { from { opacity: 0; transform: translateX(-14px); } }
+
+/* ---------------------------------------------------------------- buscador */
+.search { position: relative; display: flex; align-items: center; gap: 10px; background: #fff; border: 2px solid var(--line); border-radius: 20px;
+  min-height: 54px; padding: 0 8px 0 16px; margin: 0 0 12px; box-shadow: 0 3px 10px rgba(64, 40, 140, 0.06); transition: border-color .15s, box-shadow .15s; }
+.search:focus-within { border-color: var(--main); box-shadow: 0 0 0 4px rgba(107, 78, 255, .14); }
+.search-ico { font-size: 20px; flex: none; }
+.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 18px; color: var(--ink); padding: 12px 0; -webkit-appearance: none; appearance: none; }
+.search input::-webkit-search-cancel-button { display: none; }
+.search input::placeholder { color: #9a95b8; }
+.search-x { width: 40px; height: 40px; border-radius: 50%; background: var(--line); font-size: 16px; font-weight: 800; color: var(--soft); flex: none; }
+.search-fake { width: 100%; margin: 6px 0 0; cursor: text; color: #9a95b8; font-size: 18px; text-align: left; }
+.search-none { text-align: center; font-weight: 700; margin: 18px 4px 6px; }
+.search-more { margin-top: 14px; }
+.search-more-t { margin: 0 0 10px; font-weight: 800; }
+.web-list .piece-card { box-shadow: none; border: 2px solid var(--line); min-height: 64px; }
+.web-list .pc-main b { font-size: 16px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pc-go { font-size: 26px; color: var(--main); flex: none; }
+.spinner { width: 20px; height: 20px; border-radius: 50%; border: 3px solid rgba(255,255,255,.4); border-top-color: #fff; animation: spin .8s linear infinite; display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* pantallas más limpias */
+.tr-lead { margin: 0 8px 4px; }
+.tr-more { margin-top: 4px; }
+.tr-more .tr-options { margin-top: 10px; }
+.tr-home { text-align: center; margin: 14px 0 0; font-size: 15px; color: var(--soft); }
+.tr-info .card p { margin: 0 0 8px; font-size: 15px; line-height: 1.4; }
+.tr-info .card p:last-child { margin: 0; }
+.songs-note { margin: 18px 6px 0; font-size: 14px; text-align: center; }
+details.more > summary::after { content: '▾'; display: inline-block; margin-left: 8px; font-size: 1em; transition: transform .2s; color: var(--main); }
+details.more[open] > summary::after { transform: rotate(180deg); }

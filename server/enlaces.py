@@ -87,6 +87,14 @@ def spotify_info(track_id, timeout=10):
     return {"title": title[:120], "artist": artist[:120]}
 
 
+def clean_search(text):
+    """Texto del buscador de la app → texto seguro para buscar, o None. Nunca es una dirección ni una opción."""
+    # sin «:» no puede parecer una dirección ni otro buscador (https:, ytsearch:); sin «-» delante, ni una opción
+    q = re.sub(r"[\x00-\x1f\x7f\"\\<>:]", " ", str(text or ""))
+    q = re.sub(r"\s+", " ", q).strip().lstrip("-").strip()[:80]
+    return q if len(q) >= 2 else None
+
+
 def search_query(title, artist):
     q = re.sub(r"[\"\\\n\r\t]", " ", f"{artist} {title}").strip()
     q = re.sub(r"\s+", " ", q)[:150]

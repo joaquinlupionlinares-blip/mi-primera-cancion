@@ -1,7 +1,7 @@
 """python -m unittest server/test_enlaces.py  (sin red: solo reconoce enlaces)"""
 import unittest
 
-from enlaces import parse_link, search_query, youtube_url
+from enlaces import clean_search, parse_link, search_query, youtube_url
 
 
 class TestEnlaces(unittest.TestCase):
@@ -32,6 +32,20 @@ class TestEnlaces(unittest.TestCase):
         self.assertEqual(search_query("Flowers", "Miley Cyrus"), "ytsearch5:Miley Cyrus Flowers audio")
         self.assertNotIn('"', search_query('Fl"ow\ners', "A"))
         self.assertIsNone(search_query("", ""))
+
+    def test_buscador(self):
+        self.assertEqual(clean_search("  Aitana   Mon Amour "), "Aitana Mon Amour")
+        self.assertEqual(clean_search("canción de Frozen ¡Suéltalo!"), "canción de Frozen ¡Suéltalo!")
+        self.assertEqual(len(clean_search("a" * 300)), 80)
+        self.assertEqual(clean_search('ho"la\n\x00<b>'), "ho la b")
+        for bad in ["", None, "a", "   ", "--", ":", "- :"]:
+            self.assertIsNone(clean_search(bad), bad)
+        for odd in ["https://evil.example/x", "ytsearch99:algo", "ytdl:x", "file:/etc", "--exec calc", "-o calc"]:
+            q = clean_search(odd)
+            self.assertNotIn(":", q, odd)
+            self.assertFalse(q.startswith("-"), odd)
+        self.assertEqual(clean_search("Frozen: Suéltalo"), "Frozen Suéltalo")
+        self.assertNotIn("\n", clean_search("uno\ndos"))
 
 
 if __name__ == "__main__":

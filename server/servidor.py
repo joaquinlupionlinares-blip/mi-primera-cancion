@@ -41,7 +41,7 @@ MAX_SECONDS = 15 * 60
 MAX_QUEUE = 3
 JOB_TTL = 3600
 
-from enlaces import parse_link, resolve_short, search_query, spotify_info, youtube_url  # noqa: E402
+from enlaces import YT_ID, clean_search, parse_link, resolve_short, search_query, spotify_info, youtube_url  # noqa: E402
 
 
 # ---------------------------------------------------------------- clave
@@ -148,6 +148,36 @@ def download(target, workdir, j, search=False):
             raise RuntimeError("No se ha podido descargar la canción.")
         path = found[0]
     return path, info
+
+
+SEARCH_LOCK = threading.Lock()  # una búsqueda a la vez
+SEARCH_CACHE = {}  # texto → (hora, resultados)
+
+
+def search_youtube(q):
+    """Hasta 6 canciones de YouTube para el texto q (ya limpio). Solo id, título, canal y duración."""
+    key = q.lower()
+    hit = SEARCH_CACHE.get(key)
+    if hit and time.time() - hit[0] < 3600:
+        return hit[1]
+    import yt_dlp
+
+    opts = {"quiet": True, "no_warnings": True, "cachedir": False, "socket_timeout": 15, "extract_flat": "in_playlist",
+            "js_runtimes": {"node": {}}}
+    with yt_dlp.YoutubeDL(opts) as y:
+        res = y.extract_info(f"ytsearch10:{q}", download=False)
+    out = []
+    for e in res.get("entries") or []:
+        vid, secs = str(e.get("id") or ""), e.get("duration") or 0
+        if YT_ID.match(vid) and 30 <= secs <= MAX_SECONDS:
+            out.append({"id": vid, "titulo": str(e.get("title") or "")[:120], "canal": str(e.get("channel") or e.get("uploader") or "")[:80],
+                        "segundos": int(secs)})
+        if len(out) >= 6:
+            break
+    if len(SEARCH_CACHE) > 100:
+        SEARCH_CACHE.clear()
+    SEARCH_CACHE[key] = (time.time(), out)
+    return out
 
 
 def process(j):
@@ -271,6 +301,23 @@ class Api(BaseHTTPRequestHandler):
         if p.startswith("/api/canciones/"):
             j = JOBS.get(p.rsplit("/", 1)[1])
             return self._send(200, job_public(j)) if j else self._send(404, {"error": "No encuentro ese trabajo."})
+        if p == "/api/buscar":
+            from urllib.parse import parse_qs, urlsplit
+
+            q = clean_search(parse_qs(urlsplit(self.path).query).get("q", [""])[0])
+            if not q:
+                return self._send(400, {"error": "Escribe el nombre de una canción."})
+            if not SEARCH_LOCK.acquire(timeout=20):
+                return self._send(429, {"error": "Estoy buscando otra cosa. Prueba en un momento."})
+            try:
+                res = search_youtube(q)
+            except Exception as e:  # noqa: BLE001
+                log("error al buscar:", type(e).__name__, str(e)[:200])
+                return self._send(502, {"error": "No he podido buscar ahora. Prueba en un rato."})
+            finally:
+                SEARCH_LOCK.release()
+            log(f"búsqueda: {len(res)} resultados")
+            return self._send(200, {"resultados": res})
         return self._send(404, {"error": "No existe."})
 
     def do_POST(self):

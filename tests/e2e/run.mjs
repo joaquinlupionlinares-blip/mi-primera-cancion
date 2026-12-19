@@ -505,6 +505,7 @@ async function flowSacar() {
     await act(p, 'go-repertorio');
     await p.waitForSelector('.tr-banner');
     await act(p, 'go-sacar');
+    await p.click('.tr-more > summary');
     await p.waitForSelector('[data-act=tr-file]');
     const info = await S(p, () => document.querySelector('.tr-info')?.textContent || '');
     rec(F, 'Explica cómo traer una canción de Spotify o YouTube Music y que nada sale del móvil', /Spotify/.test(info) && /Copiar enlace/.test(info) && /no se sube/.test(info));
@@ -670,6 +671,7 @@ function fakeHomeServer(port, key) {
   truth.forEach((m, i) => { notas.push({ s: +t.toFixed(3), d: +(beats[i] * 0.6 * 0.9).toFixed(3), m: m + 3, a: 0.7 }); t += beats[i] * 0.6; });
   const jobs = new Map();
   const seen = [];
+  const searches = [];
   const s = createServer((q, r) => {
     const cors = { 'Access-Control-Allow-Origin': q.headers.origin || '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Private-Network': 'true', 'Content-Type': 'application/json' };
     const send = (code, o) => { r.writeHead(code, cors); r.end(JSON.stringify(o)); };
@@ -680,6 +682,14 @@ function fakeHomeServer(port, key) {
       q.on('end', () => { const body = JSON.parse(b); seen.push(body); const id = 'j' + (jobs.size + 1); jobs.set(id, { n: 0, body }); send(202, { id, estado: 'cola', fase: 'En cola', progreso: 0 }); });
       return;
     }
+    if (q.method === 'GET' && q.url.startsWith('/api/buscar?')) {
+      const text = new URL(q.url, 'http://x').searchParams.get('q') || '';
+      searches.push(text);
+      return send(200, { resultados: [
+        { id: 'AbCdEfGhIjK', titulo: `${text} (vídeo oficial)`, canal: 'Canal de prueba', segundos: 215 },
+        { id: 'ZyXwVuTsRqP', titulo: `${text} · letra`, canal: 'Otro canal', segundos: 198 },
+      ] });
+    }
     const m = q.url.match(/^\/api\/canciones\/(\w+)$/);
     if (m && jobs.has(m[1])) {
       const j = jobs.get(m[1]); j.n++;
@@ -688,7 +698,7 @@ function fakeHomeServer(port, key) {
     }
     send(404, { error: 'No existe.' });
   }).listen(port, '127.0.0.1');
-  return { close: () => s.close(), seen };
+  return { close: () => s.close(), seen, searches };
 }
 
 async function flowCasa() {
@@ -767,9 +777,61 @@ async function flowCasa() {
   } finally { await b.close(); casa.close(); }
 }
 
+async function flowBuscar() {
+  const F = 'Chromium · Buscador';
+  const PORT_CASA = 41997;
+  const KEY = 'clave-de-prueba-' + 'y'.repeat(24);
+  const casa = fakeHomeServer(PORT_CASA, KEY);
+  const extra = REMOTE ? ['--disable-features=LocalNetworkAccessChecks'] : [];
+  const { b, p, errors } = await newPage(chromium, devices['Pixel 7'], ['--autoplay-policy=no-user-gesture-required', ...extra]);
+  const titles = () => S(p, () => [...document.querySelectorAll('#rep-results .piece-card b')].map((x) => x.textContent));
+  try {
+    await p.goto(URL0);
+    await act(p, 'go-buscar');
+    await p.waitForSelector('#rep-q');
+    const focused = await S(p, () => document.activeElement?.id === 'rep-q' && window.__mpc.S.screen === 'repertorio');
+    rec(F, 'La búsqueda de la portada abre Tocar canciones con el cursor en el buscador', focused);
+
+    await p.type('#rep-q', 'estrellita', { delay: 20 });
+    const t1 = await titles();
+    const hidden = await S(p, () => document.getElementById('rep-browse').hidden && document.activeElement?.id === 'rep-q');
+    rec(F, 'Busca mientras escribe, sin cerrar el teclado, y pone primero lo que empieza igual', t1.length >= 2 && t1.every((t) => /estrellita/i.test(t)) && /^Estrellita/.test(t1[0]) && hidden, t1.join(' | '));
+
+    await p.fill('#rep-q', 'FRERE jacques');
+    const t2 = await titles();
+    rec(F, 'Encuentra sin tildes ni mayúsculas y por el nombre original', t2.some((t) => /Campanero/.test(t)), t2.join(' | '));
+
+    await p.fill('#rep-q', 'cancion que no existe zzq');
+    const none = await S(p, () => ({ txt: document.querySelector('.search-none')?.textContent || '', sacar: !!document.querySelector('#rep-results [data-act=go-sacar]') }));
+    rec(F, 'Si no está, lo dice y ofrece sacarle la partitura', /No tengo/.test(none.txt) && none.sacar, none.txt);
+
+    await act(p, 'rep-clear');
+    const back = await S(p, () => ({ n: document.querySelectorAll('#rep-results .piece-card').length, chips: !document.getElementById('rep-browse').hidden, q: document.getElementById('rep-q').value }));
+    rec(F, 'Borrar la búsqueda vuelve a la lista completa', back.n >= 40 && back.chips && back.q === '', JSON.stringify(back));
+
+    // con el ordenador de casa: buscar en YouTube y sacar la partitura de la elegida
+    await p.evaluate(({ u, k }) => window.__mpc.db.setMeta('servidor', { u, k }), { u: `http://127.0.0.1:${PORT_CASA}`, k: KEY });
+    await p.goto(URL0);
+    await p.waitForSelector('[data-act=go-buscar]');
+    await act(p, 'go-buscar');
+    await p.fill('#rep-q', 'Mi canción favorita');
+    await act(p, 'rep-web');
+    await p.waitForSelector('[data-act=rep-web-pick]', { timeout: 10000 });
+    const web = await S(p, () => [...document.querySelectorAll('[data-act=rep-web-pick] b')].map((x) => x.textContent));
+    rec(F, 'Con el ordenador de casa busca la canción en YouTube', web.length === 2 && casa.searches[0] === 'Mi canción favorita', web.join(' | '));
+    await act(p, 'rep-web-pick', 'AbCdEfGhIjK');
+    await waitFor(p, () => window.__mpc.S.tr?.step === 'srvtrim', 20000);
+    const sent = casa.seen[0] || {};
+    rec(F, 'Al elegir una, el ordenador de casa saca su partitura sin más pasos', sent.url === 'https://www.youtube.com/watch?v=AbCdEfGhIjK' && /vídeo oficial/.test(sent.titulo || ''), JSON.stringify(sent));
+    rec(F, 'Sin errores de JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
+  } catch (e) {
+    rec(F, 'Excepción', false, e.message);
+  } finally { await b.close(); casa.close(); }
+}
+
 const srv = REMOTE ? { close() {} } : await serve(PORT);
 // La sincronía mide milisegundos: va la primera, antes de los recorridos que ponen el procesador a tope (sacar notas)
-const flows = { sync: flowSync, pelicula: flowPelicula, partituras: flowPartituras, sacar: flowSacar, compartir: flowCompartir, casa: flowCasa, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
+const flows = { sync: flowSync, pelicula: flowPelicula, partituras: flowPartituras, sacar: flowSacar, compartir: flowCompartir, casa: flowCasa, buscar: flowBuscar, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
 for (const [k, f] of Object.entries(flows)) if (!only || only === k) await f();
 srv.close();
 
