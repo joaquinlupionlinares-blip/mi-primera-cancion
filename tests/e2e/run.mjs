@@ -5,6 +5,7 @@ import { chromium, webkit, devices } from 'playwright';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createServer } from 'node:http';
 import { serve } from '../../tools/serve.mjs';
 import { decodeWav } from '../../app/js/dsp/wav.js';
 
@@ -659,8 +660,111 @@ async function flowCompartir() {
   } finally { await b.close(); }
 }
 
+// Servidor de prueba que imita al ordenador de casa (server/servidor.py): misma API, notas ya preparadas.
+function fakeHomeServer(port, key) {
+  const truth = [60, 60, 67, 67, 69, 69, 67, 65, 65, 64, 64, 62, 62, 60];
+  const beats = [1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2];
+  const notas = [];
+  for (let s = 8; s < 20; s += 3) notas.push({ s, d: 0.4, m: 55, a: 0.4 }); // un poco de canto suelto al principio
+  let t = 40; // la melodía, a 100 pulsos por minuto, en el minuto 0:40
+  truth.forEach((m, i) => { notas.push({ s: +t.toFixed(3), d: +(beats[i] * 0.6 * 0.9).toFixed(3), m: m + 3, a: 0.7 }); t += beats[i] * 0.6; });
+  const jobs = new Map();
+  const seen = [];
+  const s = createServer((q, r) => {
+    const cors = { 'Access-Control-Allow-Origin': q.headers.origin || '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Private-Network': 'true', 'Content-Type': 'application/json' };
+    const send = (code, o) => { r.writeHead(code, cors); r.end(JSON.stringify(o)); };
+    if (q.method === 'OPTIONS') { r.writeHead(204, cors); r.end(); return; }
+    if (q.headers.authorization !== `Bearer ${key}`) return send(401, { error: 'Falta la clave de este móvil.' });
+    if (q.method === 'POST' && q.url === '/api/canciones') {
+      let b = ''; q.on('data', (c) => { b += c; });
+      q.on('end', () => { const body = JSON.parse(b); seen.push(body); const id = 'j' + (jobs.size + 1); jobs.set(id, { n: 0, body }); send(202, { id, estado: 'cola', fase: 'En cola', progreso: 0 }); });
+      return;
+    }
+    const m = q.url.match(/^\/api\/canciones\/(\w+)$/);
+    if (m && jobs.has(m[1])) {
+      const j = jobs.get(m[1]); j.n++;
+      if (j.n < 2) return send(200, { id: m[1], estado: 'trabajando', fase: 'Separando la voz…', progreso: 0.5 });
+      return send(200, { id: m[1], estado: 'listo', fase: 'Listo', progreso: 1, titulo: 'Estrellita (prueba)', artista: 'Banda de prueba', segundos: 95, notas });
+    }
+    send(404, { error: 'No existe.' });
+  }).listen(port, '127.0.0.1');
+  return { close: () => s.close(), seen };
+}
+
+async function flowCasa() {
+  const F = 'Chromium · El ordenador de casa';
+  const PORT_CASA = 41995;
+  const KEY = 'clave-de-prueba-' + 'x'.repeat(24);
+  const casa = fakeHomeServer(PORT_CASA, KEY);
+  const { b, ctx, p, errors } = await newPage(chromium, devices['Pixel 7'], ['--autoplay-policy=no-user-gesture-required']);
+  const code = (u, k) => Buffer.from(JSON.stringify({ u, k })).toString('base64url');
+  const SPOT = 'https://open.spotify.com/track/0yLdNVWF3Srea0uzk55zFn?si=prueba';
+  try {
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(URL0).origin }).catch(() => {});
+    // 1) emparejar con el enlace del QR
+    await p.goto(`${URL0}#emparejar=${code(`http://127.0.0.1:${PORT_CASA}`, KEY)}`);
+    await p.waitForSelector('.modal');
+    const paired = await S(p, async () => ({ hash: location.hash, modal: document.querySelector('.modal')?.textContent || '', saved: await window.__mpc.db.getMeta('servidor') }));
+    rec(F, 'El QR del ordenador empareja el móvil y la clave desaparece de la barra de direcciones', paired.hash === '' && /Conectado con el ordenador de casa/.test(paired.modal) && paired.saved?.k === KEY, JSON.stringify({ hash: paired.hash, u: paired.saved?.u }));
+
+    // 2) compartir una canción → el ordenador de casa saca las notas → elegir trozo → editor
+    await p.goto(`${URL0}?${new URLSearchParams({ sx: `Listen to Flowers by Miley Cyrus on Spotify ${SPOT}` })}`);
+    await p.waitForSelector('[data-act=tr-srv]');
+    const first = await S(p, () => document.querySelector('.tr-opt')?.textContent || '');
+    await act(p, 'tr-srv');
+    const sawWork = await waitFor(p, () => window.__mpc.S.tr?.step === 'srv' && !!document.getElementById('tr-prog'), 5000);
+    await waitFor(p, () => window.__mpc.S.tr?.step === 'srvtrim', 20000);
+    const trim = await S(p, () => ({ ...window.__mpc.S.tr, txt: document.querySelector('.card')?.textContent || '' }));
+    rec(F, 'Manda el enlace, enseña el progreso y propone el trozo donde más se canta', /Sacar la partitura de esta canción/.test(first) && sawWork && trim.start >= 25 && trim.start <= 40 && trim.len === 30 && /95|1:35/.test(trim.txt) && casa.seen[0]?.url === SPOT && casa.seen[0]?.titulo === 'Flowers',
+      JSON.stringify({ start: trim.start, len: trim.len, sent: casa.seen[0] }));
+    await act(p, 'tr-srv-go');
+    await waitFor(p, () => window.__mpc.S.screen === 'editor' && !!document.querySelector('#score svg'), 15000);
+    const ed = await S(p, () => { const e = window.__mpc.S.ed; return { title: e.title, from: e.from, notes: e.notes.filter((n) => n.midi !== null).map((n) => n.midi), bpm: e.bpm, key: e.key }; });
+    const truth = [60, 60, 67, 67, 69, 69, 67, 65, 65, 64, 64, 62, 62, 60];
+    const sh = ed.notes.length ? ed.notes[0] - truth[0] : 0;
+    const same = ed.notes.filter((m, i) => truth[i] !== undefined && m - truth[i] === sh).length;
+    rec(F, 'Escribe la partitura con las notas del ordenador, el nombre y el enlace de la canción', ed.title === 'Flowers' && ed.from?.kind === 'servidor' && ed.from?.song?.url === SPOT && same >= 12 && Math.abs(ed.bpm - 100) <= 2,
+      `${same}/${truth.length} notas · ${ed.bpm} bpm · ${ed.key} · desde ${ed.from?.start} s`);
+
+    // 3) clave mala y ordenador apagado
+    await p.evaluate((u) => window.__mpc.db.setMeta('servidor', { u, k: 'otra-clave-que-no-vale-xxxxxxxx' }), `http://127.0.0.1:${PORT_CASA}`);
+    await p.goto(`${URL0}?${new URLSearchParams({ sx: SPOT })}`);
+    await p.waitForSelector('[data-act=tr-srv]');
+    await act(p, 'tr-srv');
+    await waitFor(p, () => !!window.__mpc.S.tr?.err, 10000);
+    const bad = await S(p, () => window.__mpc.S.tr.err);
+    await p.evaluate(() => window.__mpc.db.setMeta('servidor', { u: 'http://127.0.0.1:41996', k: 'clave-de-prueba-xxxxxxxxxxxxxxxxxxxxxxxx' }));
+    await p.goto(`${URL0}?${new URLSearchParams({ sx: SPOT })}`);
+    await p.waitForSelector('[data-act=tr-srv]');
+    await act(p, 'tr-srv');
+    await waitFor(p, () => !!window.__mpc.S.tr?.err, 20000);
+    const off = await S(p, () => window.__mpc.S.tr.err);
+    rec(F, 'Avisa claro si la clave no vale o si el ordenador está apagado', /clave/.test(bad) && /no responde/.test(off) && /cantarla/.test(off), `${bad.slice(0, 50)} | ${off.slice(0, 60)}`);
+
+    // 4) desconectar y volver a conectar pegando el código
+    await act(p, 'tr-unpair');
+    await p.click('.modal [data-y]');
+    await waitFor(p, () => !window.__mpc.S.srv, 5000);
+    const gone = await S(p, async () => ({ srv: window.__mpc.S.srv, saved: await window.__mpc.db.getMeta('servidor'), btn: !!document.querySelector('[data-act=tr-srv]') }));
+    await act(p, 'tr-pair');
+    await p.fill('#tr-pair-code', 'esto no vale');
+    await act(p, 'tr-pair-use');
+    const badCode = await S(p, () => window.__mpc.S.tr.err || '');
+    await p.fill('#tr-pair-code', code(`http://127.0.0.1:${PORT_CASA}`, KEY));
+    await act(p, 'tr-pair-use');
+    await waitFor(p, () => !!window.__mpc.S.srv, 5000);
+    const back = await S(p, () => window.__mpc.S.srv?.k);
+    rec(F, 'Desconectar y conectar pegando el código del ordenador', gone.srv === null && !gone.saved && !gone.btn && /no vale/.test(badCode) && back === KEY, JSON.stringify({ gone: gone.srv, badCode: badCode.slice(0, 30) }));
+    // la clave mala (401) y el ordenador apagado los provoca la prueba: Chrome los anota como «Failed to load resource»
+    const real = errors.filter((x) => !/Failed to load resource: (the server responded with a status of 401|net::ERR_CONNECTION_REFUSED)/.test(x));
+    rec(F, 'Sin errores de JavaScript', real.length === 0, real.slice(0, 3).join(' | '));
+  } catch (e) {
+    rec(F, 'Excepción', false, e.message);
+  } finally { await b.close(); casa.close(); }
+}
+
 const srv = REMOTE ? { close() {} } : await serve(PORT);
-const flows = { pelicula: flowPelicula, partituras: flowPartituras, sacar: flowSacar, compartir: flowCompartir, sync: flowSync, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
+const flows = { pelicula: flowPelicula, partituras: flowPartituras, sacar: flowSacar, compartir: flowCompartir, casa: flowCasa, sync: flowSync, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
 for (const [k, f] of Object.entries(flows)) if (!only || only === k) await f();
 srv.close();
 

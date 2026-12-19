@@ -17,6 +17,9 @@ mkdirSync(CACHE, { recursive: true });
 const CASES = [
   { name: 'adornad_coro', file: 'usaf_deck_the_halls.mp3', piece: 'adornad', what: 'Deck the Halls · Singing Sergeants (coro a cuatro voces con piano)' },
   { name: 'nochepaz_pop', file: 'usaf_silent_night_starlifter.mp3', piece: 'nochepaz', what: 'Silent Night · Starlifter (voz solista con banda pop)' },
+  // la misma canción con la voz separada por Demucs en el servidor (server/separar.py → raw/real/voz/)
+  { name: 'adornad_coro_voz', file: 'voz/usaf_deck_the_halls.wav', piece: 'adornad', mode: 'solo', what: 'Deck the Halls · solo la voz separada (coro)' },
+  { name: 'nochepaz_pop_voz', file: 'voz/usaf_silent_night_starlifter.wav', piece: 'nochepaz', mode: 'solo', what: 'Silent Night · solo la voz separada' },
 ];
 
 // ---------------------------------------------------------------- notas detectadas (se guardan para no repetir)
@@ -26,7 +29,7 @@ if (todo.length) {
   const srv = await serve(port);
   const b = await chromium.launch();
   const p = await b.newPage();
-  await p.route('**/__raw/*', (route) => route.fulfill({ body: readFileSync(join(ROOT, 'raw', 'real', decodeURIComponent(route.request().url().split('/__raw/')[1]))), contentType: 'audio/mpeg' }));
+  await p.route('**/__raw/*', (route) => route.fulfill({ body: readFileSync(join(ROOT, 'raw', 'real', decodeURIComponent(route.request().url().split('/__raw/')[1]))), contentType: route.request().url().endsWith('.wav') ? 'audio/wav' : 'audio/mpeg' }));
   await p.goto(`http://127.0.0.1:${port}/`);
   for (const c of todo) {
     if (!existsSync(join(ROOT, 'raw', 'real', c.file))) { console.log(`Falta raw/real/${c.file}`); continue; }
@@ -93,7 +96,7 @@ for (const c of CASES) {
   const res = [];
   for (let s = 0; s + 10 < r.seconds; s += step) {
     const raw = r.raw.filter((n) => n.s >= s && n.s < s + win).map((n) => ({ ...n, s: n.s - s, d: Math.min(n.d, s + win - n.s) }));
-    const tr = transcribe(raw, { mode: 'mix' });
+    const tr = transcribe(raw, { mode: c.mode || 'mix' });
     const got = collapse(tr.notes.filter((n) => n.midi !== null).map((n) => n.midi));
     if (got.length < 4) continue;
     const a = align(got, refTwice);

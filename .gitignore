@@ -4,3 +4,6 @@ raw/
 docs/pruebas/audio/
 test-results/
 *.log
+server/models/
+server/datos/
+__pycache__/

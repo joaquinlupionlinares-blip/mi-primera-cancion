@@ -1,0 +1,14 @@
+torch==2.5.1
+torchaudio==2.5.1
+demucs
+yt-dlp
+yt-dlp-ejs
+onnxruntime
+qrcode
+numpy<2.3
+librosa
+mir_eval
+pretty_midi
+resampy<0.4.3
+scipy
+# basic-pitch se instala aparte, sin dependencias (pediría TensorFlow): pip install --no-deps basic-pitch

@@ -25,7 +25,7 @@ Muestras descartadas al verificar el tono: violín Sol3 *p*, contrabajo Mi1 y co
   - Las letras no se incluyen: solo la melodía.
 - **13 melodías originales «Estilo actual»:** compuestas para este proyecto. Se ceden como CC0.
 - **No se incluyen canciones actuales con derechos de autor:** la app es pública y no se pueden redistribuir sus melodías sin licencia.
-- **«Escribir mi melodía»** y **«Sacar la partitura»:** lo que escriba la familia o saque de una canción que tenga (archivo, altavoz o cantándola) se guarda solo en ese móvil, en IndexedDB. El audio no se guarda ni sale del móvil. La app no descarga música de Spotify ni de YouTube: sus condiciones no lo permiten y una web sin servidor tampoco podría. Al compartir o pegar una canción de esos servicios solo se leen su nombre y su enlace, que se guardan con la melodía en el móvil; la app no se conecta a ellos. El botón «Abrirla en…» abre la propia app de Spotify o YouTube Music.
+- **«Escribir mi melodía»** y **«Sacar la partitura»:** lo que escriba la familia o saque de una canción que tenga (archivo, altavoz o cantándola) se guarda solo en ese móvil, en IndexedDB. El audio no se guarda ni sale del móvil. La app no descarga música de Spotify ni de YouTube: sus condiciones no lo permiten y una web sin servidor tampoco podría. Al compartir o pegar una canción de esos servicios solo se leen su nombre y su enlace, que se guardan con la melodía en el móvil; la app no se conecta a ellos. El botón «Abrirla en…» abre la propia app de Spotify o YouTube Music. Si se empareja el **ordenador de casa** (opcional), el móvil le manda el enlace con su clave. El ordenador descarga la canción de YouTube, saca las notas de la voz, borra el audio y devuelve solo las notas.
 
 ## Propios del proyecto (sin licencia externa)
 
@@ -43,7 +43,26 @@ Muestras descartadas al verificar el tono: violín Sol3 *p*, contrabajo Mi1 y co
 | Kyrie XI (Orbis factor), canto | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Kyrie_XI_(Orbis_Factor)_sample.ogg | Banco de pruebas de voz (no se redistribuye) |
 | Deck the Halls · Singing Sergeants, US Air Force Band | Dominio público (obra del Gobierno de EE. UU.) | https://commons.wikimedia.org/wiki/File:Deck_the_Halls_-_Singing_Sergeants_-_United_States_Air_Force_Band.mp3 | Banco de «Sacar la partitura» (coro con piano); notas detectadas en `tests/fixtures/transcribe_real/` |
 | Silent Night (2020) · Starlifter y Roots in Blue, US Air Force Band of Mid-America | Dominio público (obra del Gobierno de EE. UU.) | https://commons.wikimedia.org/wiki/File:Silent_Night_(2020)_-_Starlifter_and_Roots_in_Blue_-_United_States_Air_Force_Band_of_Mid-America.mp3 | Banco de «Sacar la partitura» (voz solista con banda pop) |
+| Let The Good Times Roll · Starlifter, US Air Force Band of Mid-America (YouTube `caGafdRv4uU`, canal oficial) | Dominio público (obra del Gobierno de EE. UU.) | https://www.youtube.com/watch?v=caGafdRv4uU | Prueba de punta a punta del servidor de casa (descarga, voz separada, notas); el audio se borra, solo quedan sus notas en `server/datos/cache/` |
+| MIR-1K (Chao-Ling Hsu y Jyh-Shing Roger Jang): 1000 fragmentos de karaoke pop con voz y música en pistas separadas y la nota cantada anotada | Uso de investigación (no se redistribuye) | http://mirlab.org/dataset/public/ | Medir si separar la voz ayuda (`tests/quality/separar_voz_mir1k.*`); en `raw/mir1k`, excluida de git |
 | YK musaf gevurut (cantor) | Dominio público | https://commons.wikimedia.org/wiki/File:YK_musaf_gevurut_ashkenaz_s.ogg | Descartada: grabación antigua dominada por ruido, no sirve de referencia |
+
+## El ordenador de casa (`server/`, no se publica con la app)
+
+Programas que se instalan en el ordenador que hace de servidor. Ninguno va dentro de la app publicada.
+
+| Programa | Uso | Autor | Licencia | Origen |
+|---|---|---|---|---|
+| Demucs 4.1 (modelo htdemucs) | Separar la voz del resto de la canción | Meta (Alexandre Défossez) | MIT | https://github.com/adefossez/demucs |
+| PyTorch 2.5.1 | Hace funcionar Demucs (gráfica o procesador) | PyTorch Foundation | BSD-3-Clause | https://pytorch.org |
+| Basic Pitch 0.4 (Python, modelo ONNX) | Notas de la voz separada, con los mismos ajustes que la app | Spotify AB | Apache 2.0 | https://github.com/spotify/basic-pitch |
+| ONNX Runtime | Ejecuta el modelo de Basic Pitch | Microsoft | MIT | https://onnxruntime.ai |
+| yt-dlp y yt-dlp-ejs | Descargar el audio de YouTube y resolver sus retos en JavaScript (con Node) | Proyecto yt-dlp | Unlicense (yt-dlp-ejs: Unlicense, MIT e ISC) | https://github.com/yt-dlp/yt-dlp |
+| qrcode | El QR para emparejar el móvil | Lincoln Loop | BSD-3-Clause | https://github.com/lincolnloop/python-qrcode |
+| Tailscale Funnel | Dirección https pública hacia el puerto de la API | Tailscale | Servicio gratuito (plan personal) | https://tailscale.com/kb/1223/funnel |
+
+- **YouTube:** sus condiciones de uso no permiten descargar. El servidor es para uso privado de una persona: no guarda ni reparte audio, solo notas.
+- **Spotify:** de Spotify solo se lee el nombre y el artista de la página pública de la canción. La música no se toca.
 
 ## Herramientas (gratuitas)
 

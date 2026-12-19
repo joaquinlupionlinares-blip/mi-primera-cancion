@@ -18,14 +18,18 @@ Los navegadores de escritorio con perfil de móvil **no sustituyen** a los móvi
 
 | Prueba | Orden | Resultado |
 |---|---|---|
-| Unitarias (teoría musical, análisis, mejora, guardado, deshacer, acompañamiento, repertorio, partituras, «Sacar la partitura» y enlaces de Spotify/YouTube) | `node --test tests/unit/*.test.mjs` | 74/74 |
-| De punta a punta | `node tests/e2e/run.mjs` | 71/71 · detalle en [pruebas/e2e.md](pruebas/e2e.md) |
+| Unitarias (teoría musical, análisis, mejora, guardado, deshacer, acompañamiento, repertorio, partituras, «Sacar la partitura», enlaces de Spotify/YouTube y el ordenador de casa) | `node --test tests/unit/*.test.mjs` | 78/78 |
+| De punta a punta | `node tests/e2e/run.mjs` | 77/77 · detalle en [pruebas/e2e.md](pruebas/e2e.md) |
 | Calidad de «Mejorar sonido» con grabaciones reales | `node tests/quality/enhance_quality.mjs` | [pruebas/calidad_mejorar_sonido.md](pruebas/calidad_mejorar_sonido.md) |
 | «Acompaña mi melodía» con melodías reales | `node tests/quality/accompany_real.mjs` | [pruebas/acompanar_melodia.md](pruebas/acompanar_melodia.md) |
 | Capturas del recorrido | `node tests/e2e/screens.mjs` | 20 pantallas en `test-results/flow/` |
 | Capturas de canciones y partituras | `node tests/e2e/screens_partituras.mjs` | 15 pantallas en `test-results/partituras/` |
 | «Sacar la partitura» con canciones de melodía conocida | `node tests/quality/transcribe_render.mjs` y `node tests/quality/transcribe_quality.mjs` | [pruebas/sacar_partitura.md](pruebas/sacar_partitura.md) |
 | «Sacar la partitura» con grabaciones reales | `node tests/quality/transcribe_real.mjs` (necesita `raw/real`) | [pruebas/sacar_partitura_real.md](pruebas/sacar_partitura_real.md) |
+| ¿Separar la voz ayuda? (MIR-1K, 84 fragmentos de karaoke pop con la nota cantada anotada) | `server\.venv\Scripts\python tests/quality/separar_voz_mir1k.py` y `node tests/quality/separar_voz_mir1k.mjs` (necesita `raw/mir1k`) | [pruebas/separar_voz.md](pruebas/separar_voz.md) |
+| Servidor de casa: enlaces aceptados y rechazados | `cd server && .venv\Scripts\python -m unittest test_enlaces.py` | 4/4 |
+| Servidor de casa: seguridad con el servidor arrancado | `cd server && .venv\Scripts\python test_seguridad.py` | 17/17 |
+| La app contra el servidor de casa real (vídeo de dominio público) | `node tests/e2e/casa_real.mjs` | Funciona: 61 notas, 11 compases, sin errores; capturas en `test-results/casa/` |
 | Capturas de «Sacar la partitura» | `node tests/e2e/screens_sacar.mjs` | 15 pantallas en `test-results/sacar/` (también compartir y pegar un enlace) |
 
 ### Resultados clave
@@ -36,6 +40,7 @@ Los navegadores de escritorio con perfil de móvil **no sustituyen** a los móvi
 - **Acompaña mi melodía:** 100 % de compases con acordes correctos en la toma de violín de ejemplo, con y sin ruido. Ojo: esa melodía se compuso sobre esos acordes, así que la prueba es en parte circular. Con Bach, prueba de estrés y fuera del uso previsto, acierta el 50 %.
 - **Repertorio y partituras (40 piezas):** en cada una, todos los compases están completos (con anacrusa donde la hay) y todas las notas caen entre Sol3 y Si5, es decir, en primera posición del violín. Hay acorde en cada compás. Los acordes coinciden con la melodía en al menos el 72 % de su duración (la mayoría, entre el 80 y el 100 %). abcjs dibuja exactamente las mismas notas que lee el motor, comprobado en 5 piezas con anacrusa, tresillos, puntillos y dos acordes por compás. **No comprobado:** que cada melodía sea fiel a la original (se transcribió de memoria).
 - **Tocar canciones en el navegador:** el Canon dibuja 49/49 notas con nombres y dedos. Suena con la melodía guía y el cursor rojo avanza nota a nota. «Más lento» funciona. Tocar una línea repite solo esa línea. Se puede grabar con la partitura a la vista y «Usar en mi canción» crea la canción con la base y la toma. «Escribir mi melodía» dibuja las notas, las guarda con acordes automáticos y siguen ahí tras recargar.
+- **El ordenador de casa (servidor):** con la voz separada, la nota exacta mientras se canta sube del 32 % (canción entera) al 62 %, casi el techo del 65 % con la voz limpia; mejora en 83 de 84 fragmentos de MIR-1K y no empeora en ninguno. Una canción de 3:15 tarda 2,5 min con el procesador (la gráfica la ocupa otro proyecto); con la gráfica libre, **sin medir**. En las dos grabaciones de la banda de la Fuerza Aérea la comparación con la melodía «de libro» no distingue nada (el arreglo y la cantante cambian demasiado la melodía): esa prueba no sirve para esto.
 - **Sacar la partitura:** el modelo (Basic Pitch) funciona dentro de Chromium y tarda unos 0,9–1 s por segundo de audio en este ordenador sin gráfica. En un móvil: **sin medir**.
   - *Melodía sola* (cantada, tarareada o un instrumento solo; banco sintético con el violín de la app, 4 canciones): acierta el 84 % de las notas en su sitio. El tempo y las rayas de compás salen bien en las 4. Una «Estrellita» sintética sale con las 14 notas exactas, en Re mayor y a su tempo.
   - *Canción entera con instrumentos* (banco sintético, 12 canciones): el tempo sale bien en 11 de 12, pero solo acierta el 52 % de las notas: es un borrador.
