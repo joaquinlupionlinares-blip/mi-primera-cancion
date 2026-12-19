@@ -69,7 +69,29 @@ export function songName(text) {
  */
 export function parseShared({ title, text, url } = {}) {
   const link = findLink(url) || findLink(text) || findLink(title);
-  const name = songName(title) || songName(text);
+  let name = songName(title) || songName(text);
+  if (name && !name.artist && /\s[-–—|]\s/.test(name.title)) name = tidyTitle(name.title); // «Gisela - ¡Suéltalo!»
   if (!link && !name) return null;
   return { url: link?.url || null, service: link?.service || null, title: name?.title || '', artist: name?.artist || '' };
+}
+
+const EXTRA_TAGS = /\s*[([](?:de|del|from|feat\.?|ft\.?|con|remix|karaoke|instrumental|en vivo|live|\+[^)\]]*)\b[^)\]]*[)\]]/gi;
+
+/**
+ * Título de un vídeo de YouTube hecho nombre de canción: «Gisela - ¡Suéltalo! (De "Frozen")» → título «¡Suéltalo!», artista «Gisela».
+ * El artista que llega (a menudo el nombre del canal) solo se usa si el título no lo trae.
+ */
+export function tidyTitle(title, artist = '') {
+  let t = String(title ?? '').slice(0, 200).replace(VIDEO_TAGS, '').replace(EXTRA_TAGS, '').replace(/\s+/g, ' ').trim();
+  let a = String(artist ?? '').trim();
+  const m = t.match(/^(.+?)\s+[-–—|]\s+(.+)$/);
+  if (m) {
+    // «Artista - Canción»; si el artista conocido va a la derecha, es «Canción - Artista»
+    const [, left, right] = m;
+    const al = a.toLowerCase();
+    if (al && right.toLowerCase().includes(al) && !left.toLowerCase().includes(al)) t = left;
+    else { t = right; a = left; }
+  }
+  t = t.replace(/^[\s"'«“‘]+|[\s"'»”’]+$/g, '').trim().slice(0, 80);
+  return { title: t || String(title ?? '').trim().slice(0, 80), artist: a.replace(/\s*-\s*Topic$/i, '').slice(0, 80) };
 }
