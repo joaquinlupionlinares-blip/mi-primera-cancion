@@ -506,7 +506,7 @@ async function flowSacar() {
     await act(p, 'go-sacar');
     await p.waitForSelector('[data-act=tr-file]');
     const info = await S(p, () => document.querySelector('.tr-info')?.textContent || '');
-    rec(F, 'Explica por qué no sirve un enlace de Spotify o YouTube y que nada sale del móvil', /Spotify/.test(info) && /no se sube/.test(info));
+    rec(F, 'Explica cómo traer una canción de Spotify o YouTube Music y que nada sale del móvil', /Spotify/.test(info) && /Copiar enlace/.test(info) && /no se sube/.test(info));
 
     await p.setInputFiles('#tr-input', wav);
     await waitFor(p, () => window.__mpc.S.tr?.step === 'trim', 15000);
@@ -584,8 +584,83 @@ async function flowSacar() {
   } finally { await b.close(); }
 }
 
+async function flowCompartir() {
+  const F = 'Chromium · Compartir desde Spotify o YouTube Music';
+  const fake = join(ROOT, 'tests', 'fixtures', 'violin_take.wav');
+  const { b, ctx, p, errors } = await newPage(chromium, devices['Pixel 7'], ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fake}`, '--autoplay-policy=no-user-gesture-required']);
+  const SPOT = 'https://open.spotify.com/track/0yLdNVWF3Srea0uzk55zFn?si=prueba';
+  const YTM = 'https://music.youtube.com/watch?v=prueba123';
+  try {
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(URL0).origin });
+    const man = await (await fetch(new URL('manifest.webmanifest', URL0))).json();
+    const st = man.share_target || {};
+    rec(F, 'El manifiesto se ofrece para «Compartir» en Android (title, text y url)', st.method === 'GET' && st.params?.title === 'st' && st.params?.text === 'sx' && st.params?.url === 'su', JSON.stringify(st.params || null));
+
+    // así abre Android la app al compartir una canción desde Spotify
+    const q = new URLSearchParams({ st: '', sx: `Listen to Flowers by Miley Cyrus on Spotify ${SPOT}` });
+    await p.goto(`${URL0}?${q}`);
+    await p.waitForSelector('.tr-song');
+    const card = await S(p, () => ({ screen: window.__mpc.S.screen, search: location.search, name: document.querySelector('.tr-song-name')?.textContent || '', href: document.querySelector('.tr-open')?.getAttribute('href') || '', target: document.querySelector('.tr-open')?.target, first: document.querySelector('.tr-opt')?.textContent || '' }));
+    rec(F, 'Al compartir, abre «Sacar la partitura» con el nombre, el artista y un botón para abrirla en Spotify',
+      card.screen === 'sacar' && card.search === '' && /Flowers/.test(card.name) && /Miley Cyrus/.test(card.name) && card.href === SPOT && card.target === '_blank' && /Cantarla mientras suena/.test(card.first), JSON.stringify(card));
+
+    // cantarla mientras suena (el micro falso es un violín)
+    await act(p, 'tr-start', 'canto');
+    const ok = await p.waitForSelector('[data-ok]', { timeout: 5000 }).then(() => true, () => false);
+    if (ok) await p.click('[data-ok]');
+    await waitFor(p, () => window.__mpc.S.tr?.step === 'mic', 10000);
+    const micTxt = await S(p, () => document.querySelector('.tr-rec')?.textContent || '');
+    await p.waitForTimeout(8000);
+    await act(p, 'tr-stop');
+    await waitFor(p, () => window.__mpc.S.tr?.step === 'trim', 10000);
+    await act(p, 'tr-go');
+    await waitFor(p, () => window.__mpc.S.screen === 'editor' || !!window.__mpc.S.tr?.err, 120000);
+    const ed = await S(p, () => ({ screen: window.__mpc.S.screen, title: window.__mpc.S.ed?.title, song: window.__mpc.S.ed?.from?.song, left: window.__mpc.S.trSong, err: window.__mpc.S.tr?.err }));
+    rec(F, 'Se canta mientras suena y la partitura sale con el nombre de la canción', /en Spotify/.test(micTxt) && ed.screen === 'editor' && ed.title === 'Flowers' && ed.song?.url === SPOT && ed.left === null, JSON.stringify(ed));
+    await act(p, 'ed-save');
+    await waitFor(p, () => window.__mpc.S.screen === 'pieza' && !!document.querySelector('#score svg'), 15000);
+    const pz = await S(p, () => ({ title: window.__mpc.S.piece?.title, a: document.querySelector('.orig-link a')?.getAttribute('href') || '', txt: document.querySelector('.orig-link')?.textContent || '' }));
+    rec(F, 'Guardada en Mis melodías con «Escuchar la original en Spotify»', pz.title === 'Flowers' && pz.a === SPOT && /Spotify/.test(pz.txt), JSON.stringify(pz));
+
+    // iPhone (y Android sin instalar): copiar el enlace y pegarlo
+    await p.goto(URL0);
+    await p.evaluate((t) => navigator.clipboard.writeText(t), YTM);
+    await act(p, 'go-repertorio');
+    await act(p, 'go-sacar');
+    await act(p, 'tr-paste');
+    await waitFor(p, () => !!window.__mpc.S.trSong, 5000);
+    const pasted = await S(p, () => ({ sg: window.__mpc.S.trSong, ask: !!document.getElementById('tr-song-title'), href: document.querySelector('.tr-open')?.getAttribute('href'), btn: document.querySelector('.tr-open')?.textContent || '' }));
+    rec(F, 'Pegar un enlace de YouTube Music lo reconoce y pregunta el nombre', pasted.sg?.service === 'ytmusic' && pasted.ask && pasted.href === YTM && /YouTube Music/.test(pasted.btn), JSON.stringify(pasted));
+    await p.fill('#tr-song-title', 'Mi canción del cole');
+    const typed = await S(p, () => window.__mpc.S.trSong?.typed);
+
+    // portapapeles con otra cosa: queda la casilla, avisa si no es un enlace válido y acepta uno bueno
+    await act(p, 'tr-song-clear');
+    await S(p, () => navigator.clipboard.writeText('hola, esto no es un enlace'));
+    await act(p, 'tr-paste');
+    await p.waitForSelector('#tr-link');
+    await p.waitForTimeout(300);
+    const kept = await S(p, () => document.getElementById('tr-link').value);
+    await act(p, 'tr-link-use');
+    const err = await S(p, () => window.__mpc.S.tr?.err || '');
+    await p.fill('#tr-link', `Escucha Hijo de la luna de Mecano en Spotify ${SPOT}`);
+    await act(p, 'tr-link-use');
+    const good = await S(p, () => window.__mpc.S.trSong);
+    await p.fill('#tr-link', '').catch(() => {});
+    await p.goto(`${URL0}?${new URLSearchParams({ sx: 'https://example.com/cancion' })}`);
+    await p.waitForSelector('.tr-options');
+    const bad = await S(p, () => ({ screen: window.__mpc.S.screen, song: window.__mpc.S.trSong, err: window.__mpc.S.tr?.err || '' }));
+    rec(F, 'Casilla para pegar a mano: avisa con enlaces que no valen y acepta uno de Spotify',
+      typed === 'Mi canción del cole' && /no es un enlace/.test(kept) && /no es de Spotify/.test(err) && good?.title === 'Hijo de la luna' && good?.artist === 'Mecano' && bad.screen === 'sacar' && bad.song === null && /No he reconocido/.test(bad.err),
+      JSON.stringify({ typed, err: err.slice(0, 40), good, bad: bad.err.slice(0, 30) }));
+    rec(F, 'Sin errores de JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
+  } catch (e) {
+    rec(F, 'Excepción', false, e.message);
+  } finally { await b.close(); }
+}
+
 const srv = REMOTE ? { close() {} } : await serve(PORT);
-const flows = { pelicula: flowPelicula, partituras: flowPartituras, sacar: flowSacar, sync: flowSync, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
+const flows = { pelicula: flowPelicula, partituras: flowPartituras, sacar: flowSacar, compartir: flowCompartir, sync: flowSync, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
 for (const [k, f] of Object.entries(flows)) if (!only || only === k) await f();
 srv.close();
 

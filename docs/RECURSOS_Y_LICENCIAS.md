@@ -25,7 +25,7 @@ Muestras descartadas al verificar el tono: violín Sol3 *p*, contrabajo Mi1 y co
   - Las letras no se incluyen: solo la melodía.
 - **13 melodías originales «Estilo actual»:** compuestas para este proyecto. Se ceden como CC0.
 - **No se incluyen canciones actuales con derechos de autor:** la app es pública y no se pueden redistribuir sus melodías sin licencia.
-- **«Escribir mi melodía»** y **«Sacar la partitura»:** lo que escriba la familia o saque de una canción que tenga (archivo, altavoz o cantándola) se guarda solo en ese móvil, en IndexedDB. El audio no se guarda ni sale del móvil. La app no descarga música de Spotify ni de YouTube: sus condiciones no lo permiten y una web sin servidor tampoco podría.
+- **«Escribir mi melodía»** y **«Sacar la partitura»:** lo que escriba la familia o saque de una canción que tenga (archivo, altavoz o cantándola) se guarda solo en ese móvil, en IndexedDB. El audio no se guarda ni sale del móvil. La app no descarga música de Spotify ni de YouTube: sus condiciones no lo permiten y una web sin servidor tampoco podría. Al compartir o pegar una canción de esos servicios solo se leen su nombre y su enlace, que se guardan con la melodía en el móvil; la app no se conecta a ellos. El botón «Abrirla en…» abre la propia app de Spotify o YouTube Music.
 
 ## Propios del proyecto (sin licencia externa)
 

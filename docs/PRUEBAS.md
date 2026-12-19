@@ -18,15 +18,15 @@ Los navegadores de escritorio con perfil de móvil **no sustituyen** a los móvi
 
 | Prueba | Orden | Resultado |
 |---|---|---|
-| Unitarias (teoría musical, análisis, mejora, guardado, deshacer, acompañamiento, repertorio, partituras y «Sacar la partitura») | `node --test tests/unit/*.test.mjs` | 69/69 |
-| De punta a punta | `node tests/e2e/run.mjs` | 64/64 · detalle en [pruebas/e2e.md](pruebas/e2e.md) |
+| Unitarias (teoría musical, análisis, mejora, guardado, deshacer, acompañamiento, repertorio, partituras, «Sacar la partitura» y enlaces de Spotify/YouTube) | `node --test tests/unit/*.test.mjs` | 74/74 |
+| De punta a punta | `node tests/e2e/run.mjs` | 71/71 · detalle en [pruebas/e2e.md](pruebas/e2e.md) |
 | Calidad de «Mejorar sonido» con grabaciones reales | `node tests/quality/enhance_quality.mjs` | [pruebas/calidad_mejorar_sonido.md](pruebas/calidad_mejorar_sonido.md) |
 | «Acompaña mi melodía» con melodías reales | `node tests/quality/accompany_real.mjs` | [pruebas/acompanar_melodia.md](pruebas/acompanar_melodia.md) |
 | Capturas del recorrido | `node tests/e2e/screens.mjs` | 20 pantallas en `test-results/flow/` |
 | Capturas de canciones y partituras | `node tests/e2e/screens_partituras.mjs` | 15 pantallas en `test-results/partituras/` |
 | «Sacar la partitura» con canciones de melodía conocida | `node tests/quality/transcribe_render.mjs` y `node tests/quality/transcribe_quality.mjs` | [pruebas/sacar_partitura.md](pruebas/sacar_partitura.md) |
 | «Sacar la partitura» con grabaciones reales | `node tests/quality/transcribe_real.mjs` (necesita `raw/real`) | [pruebas/sacar_partitura_real.md](pruebas/sacar_partitura_real.md) |
-| Capturas de «Sacar la partitura» | `node tests/e2e/screens_sacar.mjs` | 9 pantallas en `test-results/sacar/` |
+| Capturas de «Sacar la partitura» | `node tests/e2e/screens_sacar.mjs` | 15 pantallas en `test-results/sacar/` (también compartir y pegar un enlace) |
 
 ### Resultados clave
 - **Recorrido De película:** «Más lento» (57 pulsos/min, mismo tono) → ensayo de 4 compases en bucle con cuenta de entrada → prueba de micro → aviso de auriculares → grabación (la cuenta de entrada queda fuera) → escucha → «Usar en mi canción» (conserva toma, base, velocidad y punto de inicio) → coros y otro ritmo entran en el compás siguiente → voz en pista aparte → otra versión sin perder la anterior → deshacer y rehacer → mejora con A/B → WAV estéreo de 41,6 s sin saturar → la canción sigue ahí tras recargar.
@@ -85,4 +85,5 @@ Hay que hacer cada punto en un Android con Chrome y en un iPhone con Safari, abr
 9. **Exportación:** descargar la canción y abrirla con el reproductor del móvil. En iPhone, usar «Guardar en Archivos o enviar».
 10. **Partituras:** abrir varias canciones de «Tocar canciones» y comprobar que la partitura se lee bien en la pantalla del móvil, con y sin «Grande», y que el cursor sigue a la música. Escuchar las melodías tradicionales y clásicas y avisar de cualquier nota que no suene como la original.
 11. **Sacar la partitura:** cantar 20 segundos de una canción que ella conozca y ver cuántas notas salen bien; probar «Que escuche la canción» con otro móvil haciendo de altavoz y «Cantarla encima» con un archivo y auriculares. Anotar cuánto tarda en cada móvil (la primera vez descarga 2 MB).
-12. **Instalar en la pantalla de inicio** (opcional) y repetir los puntos 3 y 8.
+12. **Desde Spotify o YouTube Music:** en Android, con la app instalada, Compartir → «Mi Canción» desde las dos apps y ver si llegan el nombre y el enlace (no se sabe qué texto manda cada una). En iPhone, Copiar enlace → «Pegar» en la app. Comprobar si Spotify **sigue sonando** al pulsar «Cantarla mientras suena» (en iPhone es posible que se pare al abrir el micro; entonces, otro aparato).
+13. **Instalar en la pantalla de inicio** (opcional) y repetir los puntos 3 y 8.
