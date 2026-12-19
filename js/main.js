@@ -4,6 +4,7 @@ import { PIECES, CATEGORIES, LEVELS, getPiece } from './music/repertoire.js';
 import { transcribe } from './music/transcribe.js';
 import { monoSlice, detectNotes } from './app/transcriber.js';
 import { parseShared, findLink, SERVICE_NAME } from './app/songlink.js';
+import { decodePair, srvCall, sliceNotes, sungIn, bestWindow } from './app/homeserver.js';
 import { parseAbc, notesToAbc, keySignature } from './music/abc.js';
 import { mountScore } from './app/score.js';
 import { parseChord, chordNameEs, NOTE_NAMES } from './music/theory.js';
@@ -23,7 +24,7 @@ const S = {
   screen: 'home', mode: 'ensayar', instrument: 'violin', styleId: null, previewId: null, loading: null,
   p: { tempo: 'normal', loopBars: 4, part: 0, baseMode: 'base', metronome: true, energy: 0, rhythm: 0, parts: null, take: null, listened: false },
   song: null, history: null, kbLo: 60, hints: true, micChecked: false,
-  piece: null, pieceParsed: null, custom: null, repCat: 'todas', myPieces: null, ed: null, tunerFrom: 'ensayo', trSong: null,
+  piece: null, pieceParsed: null, custom: null, repCat: 'todas', myPieces: null, ed: null, tunerFrom: 'ensayo', trSong: null, srv: null,
   scoreOpts: { names: true, fingers: true, chords: false, big: true },
 };
 let pzScore = null; // partitura montada
@@ -870,12 +871,13 @@ function sacar() {
     <p class="sub center">La app escucha una canción y escribe su melodía en una partitura que puedes corregir y tocar.</p>
     ${sg ? trSongCard(sg) : ''}
     <div class="tr-options">
-      ${sg ? `<button class="btn primary tr-opt" data-act="tr-start" data-id="canto"><span class="ico">🎤</span>Cantarla mientras suena<small>Escúchala${svc ? ` en ${svc}` : ''} con auriculares y canta aquí la melodía. Es lo que mejor sale.</small></button>`
+      ${sg?.url && S.srv ? `<button class="btn primary tr-opt" data-act="tr-srv"><span class="ico">✨</span>Sacar la partitura de esta canción<small>El ordenador de casa la descarga, separa la voz y escribe las notas. Tarda unos minutos.</small></button>` : ''}
+      ${sg ? `<button class="btn ${sg.url && S.srv ? '' : 'primary'} tr-opt" data-act="tr-start" data-id="canto"><span class="ico">🎤</span>Cantarla mientras suena<small>Escúchala${svc ? ` en ${svc}` : ''} con auriculares y canta aquí la melodía.${sg.url && S.srv ? '' : ' Es lo que mejor sale.'}</small></button>`
     : `<button class="btn primary tr-opt" data-act="tr-start" data-id="canto"><span class="ico">🎤</span>Cántala o tararéala<small>Lo que mejor sale. Escucha la canción con auriculares en otro aparato y cántala aquí.</small></button>`}
       <button class="btn tr-opt" data-act="tr-start" data-id="altavoz"><span class="ico">🔊</span>Que escuche la canción<small>Ponla en otro móvil, altavoz u ordenador, cerca de este. Sale un borrador con bastantes notas que corregir.</small></button>
       <button class="btn tr-opt" data-act="tr-file"><span class="ico">📁</span>Desde un archivo<small>Una canción que tengas en el móvil (mp3, m4a, wav…). Luego podrás cantarla encima para que salga mejor.</small></button>
       <input type="file" id="tr-input" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" hidden>
-      ${sg ? '' : `<button class="btn quiet tr-opt" data-act="tr-paste"><span class="ico">🔗</span>Desde Spotify o YouTube Music<small>Pega el enlace de la canción.</small></button>`}
+      ${sg ? '' : `<button class="btn ${S.srv ? 'primary' : 'quiet'} tr-opt" data-act="tr-paste"><span class="ico">🔗</span>Desde Spotify o YouTube Music<small>${S.srv ? 'Pega el enlace y el ordenador de casa saca la partitura.' : 'Pega el enlace de la canción.'}</small></button>`}
     </div>
     ${!sg && t.paste ? `<div class="card tr-paste">
       <label class="field">Enlace de la canción <input id="tr-link" type="url" inputmode="url" autocomplete="off" placeholder="Mantén el dedo aquí y elige Pegar"></label>
@@ -883,9 +885,12 @@ function sacar() {
     </div>` : ''}
     ${t.err ? `<p class="piece-note">⚠️ ${esc(t.err)}</p>` : ''}
     <div class="card tr-info">
-      <p><b>¿Y Spotify o YouTube Music?</b> En la canción, toca <b>Compartir</b> y elige <b>Mi Canción</b> (en Android, con la app instalada). O toca <b>Compartir → Copiar enlace</b> y pégalo aquí. Esas apps no dejan que otras cojan su música: la escuchas allí con auriculares y la cantas aquí.</p>
+      <p><b>¿Y Spotify o YouTube Music?</b> En la canción, toca <b>Compartir</b> y elige <b>Mi Canción</b> (en Android, con la app instalada). O toca <b>Compartir → Copiar enlace</b> y pégalo aquí. ${S.srv ? 'El ordenador de casa la descarga y saca su partitura.' : 'Esas apps no dejan que otras cojan su música: la escuchas allí con auriculares y la cantas aquí.'}</p>
       <p>La app saca la <b>melodía</b> (lo que se canta), no los acordes ni la letra. Con la canción entera sale un borrador que habrá que corregir; cantada sale mucho mejor.</p>
-      <p>🔒 Todo pasa en este móvil: la canción no se sube a ningún sitio ni se guarda. Solo se guardan las notas, si tú quieres.</p>
+      <p>🔒 Todo pasa en este móvil: la canción no se sube a ningún sitio ni se guarda. Solo se guardan las notas, si tú quieres.${S.srv ? ' Con el ordenador de casa, es él quien descarga la canción, saca las notas y borra el audio.' : ''}</p>
+      <p>${S.srv ? `🏠 <b>Conectado con el ordenador de casa.</b> <button class="linkbtn" data-act="tr-unpair">Desconectar</button>` : `<button class="linkbtn" data-act="tr-pair">🏠 Conectar con el ordenador de casa</button>`}</p>
+      ${!S.srv && t.pair ? `<label class="field">Código del ordenador de casa <input id="tr-pair-code" autocomplete="off" placeholder="Mantén el dedo aquí y elige Pegar"></label>
+      <button class="btn small" data-act="tr-pair-use"><span class="ico">✔</span> Conectar</button>` : ''}
     </div>`;
   }
   if (t.step === 'mic') {
@@ -898,6 +903,38 @@ function sacar() {
       <div class="tr-timer" id="tr-timer">0:00</div>
       <div class="meter"><i id="tr-level"></i></div>
       <button class="btn rec" data-act="tr-stop" style="margin-top:14px"><span class="ico">■</span> Ya está</button>
+    </div>`;
+  }
+  if (t.step === 'srv') {
+    return `${head}
+    <div class="card center tr-rec">
+      <div class="tr-big">🏠</div>
+      <p><b id="tr-phase">${esc(t.fase || 'Enviando la canción al ordenador de casa…')}</b></p>
+      <div class="meter"><i id="tr-prog" style="width:${Math.round((t.progreso || 0) * 100)}%"></i></div>
+      <p class="sub">El ordenador de casa la descarga, separa la voz y escribe las notas. Tarda unos minutos; puedes dejar el móvil quieto.</p>
+      <button class="btn quiet" data-act="tr-reset" style="margin-top:12px"><span class="ico">✕</span> Cancelar</button>
+    </div>`;
+  }
+  if (t.step === 'srvtrim') {
+    const dur = t.secs;
+    const lens = [15, 30, 45].filter((l) => l < dur - 1);
+    const lenBtns = [...lens.map((l) => [l, `${l} s`]), ...(dur <= 46 ? [[Math.ceil(dur), `Todo (${Math.round(dur)} s)`]] : [])];
+    const sung = sungIn(srvNotes || [], t.start, t.len);
+    const svc = SERVICE_NAME[t.service];
+    return `${head}
+    <div class="card">
+      <p class="tr-song-name"><span class="ico">🎵</span><span><b>${esc(t.title || 'Tu canción')}</b>${t.artist ? `<small>${esc(t.artist)}</small>` : ''}</span></p>
+      <p class="sub" style="margin:0 0 8px">${mmss(dur)} · ${(srvNotes || []).length} notas de la voz</p>
+      ${dur > t.len + 1 ? `<label class="field">Empieza en <b id="tr-start-lbl">${mmss(t.start)}</b>
+        <input type="range" id="tr-start" min="0" max="${Math.max(0, Math.floor(dur - 5))}" step="1" value="${t.start}"></label>
+        <p class="sub" style="margin:2px 0 8px">He puesto el trozo donde más se canta. Muévelo para elegir otro, por ejemplo el estribillo${svc ? `: búscalo en ${svc} en el minuto ${mmss(t.start)}` : ''}.</p>` : ''}
+      ${lenBtns.length > 1 ? `<div class="label">Cuánto sacar</div><div class="seg">${lenBtns.map(([l, lab]) => `<button class="${t.len === l ? 'sel' : ''}" data-act="tr-len" data-id="${l}">${lab}</button>`).join('')}</div>` : ''}
+      <p class="sub" style="margin:10px 0 0">${sung < 3 ? '⚠️ En este trozo casi no se canta.' : `En este trozo se canta durante ${Math.round(sung)} s.`}</p>
+    </div>
+    ${t.err ? `<p class="piece-note">⚠️ ${esc(t.err)}</p>` : ''}
+    <div class="sticky-actions">
+      <button class="btn quiet" data-act="tr-reset"><span class="ico">↺</span> Otra</button>
+      <button class="btn primary" data-act="tr-srv-go"><span class="ico">✨</span> Sacar la partitura</button>
     </div>`;
   }
   if (t.step === 'trim') {
@@ -940,12 +977,82 @@ function trSongCard(sg) {
   const link = sg.url && findLink(sg.url);
   return `<div class="card tr-song">
     <p class="tr-song-name"><span class="ico">🎵</span><span><b>${esc(sg.title || 'Tu canción')}</b>${sg.artist ? `<small>${esc(sg.artist)}</small>` : ''}</span></p>
-    ${sg.title ? '' : `<label class="field">¿Cómo se llama? <input id="tr-song-title" maxlength="60" autocomplete="off" placeholder="El nombre de la canción" value="${esc(sg.typed || '')}"></label>`}
-    <ol class="tr-steps"><li>Ponte los auriculares.</li><li>${link ? `Ábrela en ${svc} y dale a ▶.` : 'Ponla en tu app de música.'}</li><li>Vuelve aquí y toca «Cantarla mientras suena».</li></ol>
+    ${sg.title || (link && S.srv) ? '' : `<label class="field">¿Cómo se llama? <input id="tr-song-title" maxlength="60" autocomplete="off" placeholder="El nombre de la canción" value="${esc(sg.typed || '')}"></label>`}
+    ${link && S.srv ? '' : `<ol class="tr-steps"><li>Ponte los auriculares.</li><li>${link ? `Ábrela en ${svc} y dale a ▶.` : 'Ponla en tu app de música.'}</li><li>Vuelve aquí y toca «Cantarla mientras suena».</li></ol>`}
     ${link ? `<a class="btn small tr-open" href="${esc(link.url)}" target="_blank" rel="noopener noreferrer"><span class="ico">▶</span> Abrirla en ${svc}</a>` : ''}
     <button class="linkbtn" data-act="tr-song-clear">Quitar esta canción</button>
   </div>`;
 }
+// ---------------------------------------------------------------- el ordenador de casa
+let srvNotes = null; // notas de la voz que devolvió el servidor
+
+async function trSrvStart() {
+  const sg = S.trSong;
+  if (!sg?.url || !S.srv) return;
+  const job = ++trJob;
+  const live = () => job === trJob && S.screen === 'sacar';
+  const show = (j) => {
+    S.tr.fase = j.fase || S.tr.fase;
+    S.tr.progreso = j.progreso ?? S.tr.progreso;
+    const b = document.getElementById('tr-prog'); if (b) b.style.width = `${Math.round(S.tr.progreso * 100)}%`;
+    const f = document.getElementById('tr-phase'); if (f) f.textContent = S.tr.fase;
+  };
+  S.tr = { step: 'srv', fase: 'Enviando la canción al ordenador de casa…', progreso: 0 };
+  render();
+  try {
+    let j = await srvCall(S.srv, '/api/canciones', { method: 'POST', body: { url: sg.url, titulo: sg.title || sg.typed || '', artista: sg.artist || '' } });
+    let fails = 0;
+    while (j.estado !== 'listo' && j.estado !== 'error') {
+      if (!live()) return;
+      show(j);
+      await sleep(1500);
+      if (!live()) return;
+      try { j = await srvCall(S.srv, '/api/canciones/' + j.id); fails = 0; } catch (e) { if (e.status || ++fails >= 6) throw e; }
+    }
+    if (!live()) return;
+    if (j.estado === 'error') throw Object.assign(new Error(j.error || 'No he podido sacar esa canción.'), { status: 500 });
+    srvNotes = j.notas || [];
+    const secs = j.segundos || 0;
+    const len = secs <= 46 ? Math.ceil(secs) : 30;
+    if (!sg.title && !sg.typed && j.titulo) sg.title = j.titulo;
+    if (!sg.artist && j.artista) sg.artist = j.artista;
+    S.tr = { step: 'srvtrim', title: sg.title || sg.typed || j.titulo || '', artist: sg.artist || '', service: sg.service, secs, len, start: bestWindow(srvNotes, secs, len) };
+    render();
+  } catch (e) {
+    if (job !== trJob) return;
+    S.tr = { step: 'pick', err: `${e.message}${e.status === 401 ? '' : ' Mientras, puedes cantarla mientras suena.'}` };
+    render();
+  }
+}
+
+function trSrvGo() {
+  const t = S.tr;
+  const res = transcribe(sliceNotes(srvNotes || [], t.start, t.len), { mode: 'solo' });
+  if (res.notes.filter((n) => n.midi !== null).length < 4) {
+    S.tr = { ...t, err: 'En este trozo no he encontrado una melodía clara. Prueba otro trozo, donde se cante más.' };
+    render();
+    return;
+  }
+  const sg = S.trSong;
+  const bpm = Math.max(50, Math.min(140, res.bpm));
+  const song = sg ? { title: trSongTitle() || t.title, artist: sg.artist || t.artist || '', url: sg.url || null, service: sg.service || null } : null;
+  S.ed = {
+    id: null, title: song?.title || t.title || '', meter: res.meter, key: res.key, bpm, notes: res.notes, dur: 1, dot: false, sel: null,
+    from: { kind: 'servidor', mode: 'solo', origBpm: bpm, fromKey: res.from, toKey: res.to, shift: res.shift, song, start: t.start, len: t.len },
+  };
+  srvNotes = null;
+  S.trSong = null;
+  S.tr = { step: 'pick' };
+  history.replaceState({ screen: 'repertorio' }, '');
+  go('editor');
+}
+
+/** Guarda el servidor emparejado (del QR o del código pegado). */
+async function srvPair(p) {
+  S.srv = { u: p.u, k: p.k };
+  await db.setMeta('servidor', S.srv);
+}
+
 function trSetSong(sg) {
   S.trSong = sg;
   S.tr = { step: 'pick' };
@@ -1590,6 +1697,23 @@ const A = {
     trSetSong(sg);
   },
   'tr-song-clear': () => { S.trSong = null; S.tr = { step: 'pick' }; render(); },
+  'tr-srv': () => trSrvStart(),
+  'tr-srv-go': () => trSrvGo(),
+  'tr-pair': () => { S.tr = { step: 'pick', pair: true }; render(); document.getElementById('tr-pair-code')?.focus(); },
+  'tr-pair-use': async () => {
+    const p = decodePair(document.getElementById('tr-pair-code')?.value);
+    if (!p) { S.tr = { step: 'pick', pair: true, err: 'Ese código no vale. Cópialo otra vez de la página «Emparejar» del ordenador.' }; render(); return; }
+    await srvPair(p);
+    S.tr = { step: 'pick' };
+    render();
+    toast('🏠 Conectado con el ordenador de casa');
+  },
+  'tr-unpair': async () => {
+    if (!(await confirmBox({ icon: '🏠', title: '¿Desconectar del ordenador de casa?', text: 'Para volver a conectar hará falta el código del ordenador.', yes: 'Desconectar', no: 'No' }))) return;
+    S.srv = null;
+    await db.setMeta('servidor', null);
+    render();
+  },
   'tr-go': () => trGo(),
   'tr-over': () => trStartMic('encima', { start: S.tr.start, len: S.tr.len }),
   'ed-meter': (el) => { S.ed.meter = Number(el.dataset.id); edRefreshTools(); edRefreshScore(); },
@@ -1799,6 +1923,29 @@ history.replaceState({ screen: 'home' }, '');
 openShared();
 render();
 firstRun();
+db.getMeta('servidor').then((v) => { if (v?.u && v?.k && !S.srv) { S.srv = v; if (S.screen === 'sacar') render(); } }).catch(() => {});
+openPair()?.catch(() => {});
+
+// El QR del ordenador de casa abre ./#emparejar=…: se guarda en este móvil y se borra de la barra de direcciones
+function openPair() {
+  if (!location.hash.startsWith('#emparejar=')) return null;
+  const p = decodePair(location.hash);
+  history.replaceState(history.state, '', location.pathname + location.search);
+  if (!p) { setTimeout(() => toast('Ese código de emparejamiento no vale.', 4000), 300); return null; }
+  return srvPair(p).then(() => {
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const standalone = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone;
+    const m = modal(`<div class="big-ico">🏠</div><h2 class="center">Conectado con el ordenador de casa</h2>
+      <p class="center">Ahora, al compartir o pegar una canción de Spotify o YouTube Music, el ordenador de casa saca su partitura.</p>
+      ${ios && !standalone ? `<p class="center sub">Si usas la app desde la pantalla de inicio del iPhone, copia este código y pégalo allí: Sacar la partitura → Conectar con el ordenador de casa.</p>
+      <button class="btn" data-pair-copy><span class="ico">📋</span> Copiar código</button>` : ''}
+      <button class="btn primary" data-ok style="margin-top:10px">¡Vale!</button>`);
+    m.el.querySelector('[data-ok]')?.addEventListener('click', () => m.close());
+    m.el.querySelector('[data-pair-copy]')?.addEventListener('click', async (ev) => {
+      try { await navigator.clipboard.writeText(p.code); ev.currentTarget.textContent = '✔ Copiado'; } catch { /* sin portapapeles */ }
+    });
+  });
+}
 
 // Al compartir desde Spotify o YouTube Music (Android, app instalada) se abre ./?st=…&sx=…&su=…
 function openShared() {
