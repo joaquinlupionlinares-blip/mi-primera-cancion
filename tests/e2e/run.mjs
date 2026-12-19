@@ -696,7 +696,11 @@ async function flowCasa() {
   const PORT_CASA = 41995;
   const KEY = 'clave-de-prueba-' + 'x'.repeat(24);
   const casa = fakeHomeServer(PORT_CASA, KEY);
-  const { b, ctx, p, errors } = await newPage(chromium, devices['Pixel 7'], ['--autoplay-policy=no-user-gesture-required']);
+  // El servidor de imitación corre en 127.0.0.1. Contra la app publicada (https), Chrome bloquea que una web pública
+  // llame a la red local (Local Network Access); solo en este navegador de pruebas se desactiva esa comprobación.
+  // El camino real (relé público de Tailscale) se prueba con tests/e2e/casa_real.mjs.
+  const extra = REMOTE ? ['--disable-features=LocalNetworkAccessChecks'] : [];
+  const { b, ctx, p, errors } = await newPage(chromium, devices['Pixel 7'], ['--autoplay-policy=no-user-gesture-required', ...extra]);
   const code = (u, k) => Buffer.from(JSON.stringify({ u, k })).toString('base64url');
   const SPOT = 'https://open.spotify.com/track/0yLdNVWF3Srea0uzk55zFn?si=prueba';
   try {
@@ -764,7 +768,8 @@ async function flowCasa() {
 }
 
 const srv = REMOTE ? { close() {} } : await serve(PORT);
-const flows = { pelicula: flowPelicula, partituras: flowPartituras, sacar: flowSacar, compartir: flowCompartir, casa: flowCasa, sync: flowSync, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
+// La sincronía mide milisegundos: va la primera, antes de los recorridos que ponen el procesador a tope (sacar notas)
+const flows = { sync: flowSync, pelicula: flowPelicula, partituras: flowPartituras, sacar: flowSacar, compartir: flowCompartir, casa: flowCasa, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
 for (const [k, f] of Object.entries(flows)) if (!only || only === k) await f();
 srv.close();
 

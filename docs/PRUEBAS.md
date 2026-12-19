@@ -8,7 +8,7 @@ Estado a 18-12-2026. Marcas: **VERIFICADO** = se ejecutó y pasó · **PENDIENTE
 |---|---|---|
 | Chromium de escritorio con perfil Pixel 7 (motor de Chrome para Android) | **VERIFICADO** | Recorrido De película completo, sincronía, 6 bases, mezcla, exportación, recuperación tras recargar |
 | WebKit de escritorio con perfil iPhone 13 (motor de Safari) | **VERIFICADO en parte** | Carga, aviso cuando no hay audio, guardado y recuperación. Este WebKit para Windows no trae Web Audio, así que aquí no se puede oír nada |
-| Chromium con perfil Pixel 7 contra **el enlace publicado** (HTTPS) | **VERIFICADO** | Las mismas 71 comprobaciones, 71/71, también las de canciones, partituras, «Sacar la partitura» (el modelo de 2 MB se descarga y transcribe desde el enlace) y compartir o pegar canciones de Spotify y YouTube Music ([pruebas/e2e_publicado.md](pruebas/e2e_publicado.md)). Además, el service worker se activa y la portada abre sin conexión tras la primera visita |
+| Chromium con perfil Pixel 7 contra **el enlace publicado** (HTTPS) | **VERIFICADO** | Las mismas 77 comprobaciones, 77/77, también las de canciones, partituras, «Sacar la partitura» (el modelo de 2 MB se descarga y transcribe desde el enlace), compartir o pegar canciones de Spotify y YouTube Music, y el ordenador de casa con un servidor de imitación. Aparte, la app publicada contra el servidor de casa real por el relé público de Tailscale: empareja, manda la canción y escribe la partitura sin errores (`tests/e2e/casa_real.mjs`) ([pruebas/e2e_publicado.md](pruebas/e2e_publicado.md)). Además, el service worker se activa y la portada abre sin conexión tras la primera visita |
 | Android real (Chrome) | **PENDIENTE** | No había ningún móvil conectado |
 | iPhone real (Safari) | **PENDIENTE** | No había ningún móvil conectado |
 
@@ -28,7 +28,7 @@ Los navegadores de escritorio con perfil de móvil **no sustituyen** a los móvi
 | «Sacar la partitura» con grabaciones reales | `node tests/quality/transcribe_real.mjs` (necesita `raw/real`) | [pruebas/sacar_partitura_real.md](pruebas/sacar_partitura_real.md) |
 | ¿Separar la voz ayuda? (MIR-1K, 84 fragmentos de karaoke pop con la nota cantada anotada) | `server\.venv\Scripts\python tests/quality/separar_voz_mir1k.py` y `node tests/quality/separar_voz_mir1k.mjs` (necesita `raw/mir1k`) | [pruebas/separar_voz.md](pruebas/separar_voz.md) |
 | Servidor de casa: enlaces aceptados y rechazados | `cd server && .venv\Scripts\python -m unittest test_enlaces.py` | 4/4 |
-| Servidor de casa: seguridad con el servidor arrancado | `cd server && .venv\Scripts\python test_seguridad.py` | 17/17 |
+| Servidor de casa: seguridad con el servidor arrancado | `cd server && .venv\Scripts\python test_seguridad.py` (y con `--base` la dirección pública) | 17/17 en local · 18/18 por la dirección pública |
 | La app contra el servidor de casa real (vídeo de dominio público) | `node tests/e2e/casa_real.mjs` | Funciona: 61 notas, 11 compases, sin errores; capturas en `test-results/casa/` |
 | Capturas de «Sacar la partitura» | `node tests/e2e/screens_sacar.mjs` | 15 pantallas en `test-results/sacar/` (también compartir y pegar un enlace) |
 
@@ -90,5 +90,6 @@ Hay que hacer cada punto en un Android con Chrome y en un iPhone con Safari, abr
 9. **Exportación:** descargar la canción y abrirla con el reproductor del móvil. En iPhone, usar «Guardar en Archivos o enviar».
 10. **Partituras:** abrir varias canciones de «Tocar canciones» y comprobar que la partitura se lee bien en la pantalla del móvil, con y sin «Grande», y que el cursor sigue a la música. Escuchar las melodías tradicionales y clásicas y avisar de cualquier nota que no suene como la original.
 11. **Sacar la partitura:** cantar 20 segundos de una canción que ella conozca y ver cuántas notas salen bien; probar «Que escuche la canción» con otro móvil haciendo de altavoz y «Cantarla encima» con un archivo y auriculares. Anotar cuánto tarda en cada móvil (la primera vez descarga 2 MB).
-12. **Desde Spotify o YouTube Music:** en Android, con la app instalada, Compartir → «Mi Canción» desde las dos apps y ver si llegan el nombre y el enlace (no se sabe qué texto manda cada una). En iPhone, Copiar enlace → «Pegar» en la app. Comprobar si Spotify **sigue sonando** al pulsar «Cantarla mientras suena» (en iPhone es posible que se pare al abrir el micro; entonces, otro aparato).
-13. **Instalar en la pantalla de inicio** (opcional) y repetir los puntos 3 y 8.
+12. **El ordenador de casa:** emparejar su móvil con el QR de http://127.0.0.1:8842/ (en este ordenador), compartir una canción y ver cuánto tarda y cuántas notas hay que corregir. Probar **fuera de casa**, con datos móviles. Si un móvil tiene Tailscale activado, Chrome puede pedir permiso para «dispositivos de la red local»: hay que permitirlo o desactivar Tailscale en ese móvil.
+13. **Desde Spotify o YouTube Music:** en Android, con la app instalada, Compartir → «Mi Canción» desde las dos apps y ver si llegan el nombre y el enlace (no se sabe qué texto manda cada una). En iPhone, Copiar enlace → «Pegar» en la app. Comprobar si Spotify **sigue sonando** al pulsar «Cantarla mientras suena» (en iPhone es posible que se pare al abrir el micro; entonces, otro aparato).
+14. **Instalar en la pantalla de inicio** (opcional) y repetir los puntos 3 y 8.

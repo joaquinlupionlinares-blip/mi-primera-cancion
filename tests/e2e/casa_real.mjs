@@ -1,6 +1,7 @@
 // La app contra el servidor de verdad de este ordenador (server/servidor.py arrancado en 127.0.0.1:8841).
 // Usa un vídeo de dominio público (Starlifter, banda de la Fuerza Aérea de EE. UU.). La clave se lee del archivo y no se muestra.
 // Uso: node tests/e2e/casa_real.mjs [URL de YouTube]   · capturas en test-results/casa/
+// Con APP_URL=https://…/ usa la app publicada; con SRV_PUBLICO=1, la dirección pública del servidor (server/datos/url_publica.txt).
 import { chromium, devices } from 'playwright';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
@@ -12,9 +13,12 @@ const OUT = join(ROOT, 'test-results', 'casa');
 mkdirSync(OUT, { recursive: true });
 const KEY = readFileSync(join(ROOT, 'server', 'datos', 'clave.txt'), 'utf8').trim();
 const VIDEO = process.argv[2] || 'https://www.youtube.com/watch?v=caGafdRv4uU';
-const code = Buffer.from(JSON.stringify({ u: 'http://127.0.0.1:8841', k: KEY })).toString('base64url');
-const srv = await serve(41876);
-const b = await chromium.launch();
+const SRV = process.env.SRV_PUBLICO ? readFileSync(join(ROOT, 'server', 'datos', 'url_publica.txt'), 'utf8').trim() : 'http://127.0.0.1:8841';
+const code = Buffer.from(JSON.stringify({ u: SRV, k: KEY })).toString('base64url');
+const APP = process.env.APP_URL || 'http://127.0.0.1:41876/';
+const srv = process.env.APP_URL ? { close() {} } : await serve(41876);
+// RELE=ip: obliga a pasar por el relé público de Tailscale (en este ordenador su nombre apunta a sí mismo)
+const b = await chromium.launch(process.env.RELE ? { args: [`--host-resolver-rules=MAP ${new URL(SRV).hostname} ${process.env.RELE}`] } : {});
 const p = await (await b.newContext({ ...devices['Pixel 7'] })).newPage();
 const errors = [];
 p.on('pageerror', (e) => errors.push(e.message));
@@ -23,10 +27,10 @@ const shot = async (name, full = true) => { await p.waitForTimeout(400); await p
 const act = (a, id) => p.click(id ? `[data-act="${a}"][data-id="${id}"]` : `[data-act="${a}"]`);
 const t0 = Date.now();
 try {
-  await p.goto(`http://127.0.0.1:41876/#emparejar=${code}`);
+  await p.goto(`${APP}#emparejar=${code}`);
   await p.waitForSelector('.modal');
   await shot('emparejado', false);
-  await p.goto(`http://127.0.0.1:41876/?${new URLSearchParams({ st: '', sx: VIDEO })}`);
+  await p.goto(`${APP}?${new URLSearchParams({ st: '', sx: VIDEO })}`);
   await p.waitForSelector('[data-act=tr-srv]');
   await shot('cancion_compartida');
   await act('tr-srv');

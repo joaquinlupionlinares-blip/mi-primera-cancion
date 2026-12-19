@@ -45,7 +45,7 @@ checks += [
     ("la API no sirve páginas → 404", raw("/")[0] == 404),
     ("trabajo inexistente → 404", raw("/api/canciones/noexiste", headers={"Authorization": f"Bearer {KEY}"})[0] == 404),
     ("emparejar desde este ordenador → 200", raw("/", at=PAIR)[0] == 200),
-    ("emparejar con un Host de fuera → 403", raw("/", at=PAIR, headers={"Host": "titillo.example.ts.net"})[0] == 403),
+    ("emparejar con un Host de fuera → 403", raw("/", at=PAIR, headers={"Host": "casa.example.ts.net"})[0] == 403),
 ]
 if "--base" in sys.argv:
     # desde fuera, la página de emparejar no existe (la API responde 404 en «/»)

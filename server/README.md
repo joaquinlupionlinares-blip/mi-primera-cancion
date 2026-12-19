@@ -34,7 +34,7 @@ python -m unittest test_enlaces.py  enlaces aceptados y rechazados
 ```
 
 - **Arranque automático:** al iniciar sesión, mediante el acceso directo «Mi Primera Cancion - servidor» de la carpeta Inicio de Windows (`shell:startup`). Para quitarlo, borra ese acceso directo.
-- **Dirección pública:** `tailscale funnel --bg --https=443 http://127.0.0.1:8841` → https://titillo.taila1fe64.ts.net. Se apaga con `tailscale funnel --https=443 off`; las demás publicaciones de Tailscale no se tocan.
+- **Dirección pública:** `tailscale funnel --bg --https=443 http://127.0.0.1:8841`. La dirección queda en `datos/url_publica.txt`, fuera de git. Se apaga con `tailscale funnel --https=443 off`; las demás publicaciones de Tailscale no se tocan.
 - **Ordenador apagado o dormido:** la app avisa y propone cantarla mientras suena.
 - **yt-dlp:** el servidor lo actualiza solo, como mucho cada 3 días, porque YouTube cambia a menudo.
 
