@@ -1,6 +1,6 @@
 // Fondo de pantalla para la tablet, a juego con la app: degradado, dibujos de instrumentos,
 // un pentagrama ondulado con notas de colores y Corchi. Dibujo original.
-// Uso: node tools/make_wallpaper.mjs [ancho] [alto] [margen]   → entrega/fondo_tablet_<ancho>x<alto>.png
+// Uso: node tools/make_wallpaper.mjs [ancho] [alto] [margen] [--nombre=Brianna]   → entrega/fondo_tablet_<ancho>x<alto>[_giro][_nombre].png
 // margen: zona que se recorta al girar la tablet (en una imagen cuadrada, (lado − lado corto de la pantalla) / 2).
 import { chromium } from 'playwright';
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -9,9 +9,11 @@ import { fileURLToPath } from 'node:url';
 import { mascot } from '../app/js/app/art.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const W = Number(process.argv[2] || 2560), H = Number(process.argv[3] || 1600);
+const ARGS = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const NAME = (process.argv.find((a) => a.startsWith('--nombre=')) || '').slice(9).trim();
+const W = Number(ARGS[0] || 2560), H = Number(ARGS[1] || 1600);
 const portrait = H > W;
-const SAFE = Number(process.argv[4] || 0); // lo importante queda dentro, se vea en vertical o en horizontal
+const SAFE = Number(ARGS[2] || 0); // lo importante queda dentro, se vea en vertical o en horizontal
 const doodles = 'data:image/svg+xml;base64,' + Buffer.from(readFileSync(join(ROOT, 'app', 'img', 'fondo.svg'))).toString('base64');
 const COLORS = ['#e53935', '#f57c00', '#d9a400', '#2e9d4a', '#0097a7', '#3f51b5', '#8e24aa'];
 // posición en el pentagrama de clave de sol: 0 = primera línea (Mi), 1 = primer espacio (Fa)…
@@ -48,18 +50,22 @@ const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
   svg.staff{position:absolute;inset:0}
   .corchi{position:absolute;right:${SAFE + (portrait ? U * 6 : U * 5)}px;bottom:${SAFE + (portrait ? U * 4 : U * 3)}px;filter:drop-shadow(0 ${U}px ${U * 2}px rgba(40,20,90,.35))}
   .title{position:absolute;left:${SAFE + U * 5}px;bottom:${SAFE + (portrait ? U * 5 : U * 4)}px;color:#fff;font:900 ${U * 4.2}px 'Segoe UI',Roboto,sans-serif;letter-spacing:.5px;text-shadow:0 ${U * 0.4}px ${U}px rgba(40,20,90,.35)}
+  .kid{position:absolute;left:50%;top:${portrait ? H * 0.40 : H * 0.36}px;transform:translate(-50%,-50%) rotate(-3deg);background:rgba(255,255,255,.93);border-radius:${U * 8}px;padding:${U * 1.2}px ${U * 6}px ${U * 2}px;box-shadow:0 ${U}px ${U * 3}px rgba(60,20,120,.35),0 0 0 ${U * 0.8}px rgba(255,255,255,.45);white-space:nowrap}
+  .kid span{display:inline-block;font:900 ${U * 13}px 'Segoe UI Black','Segoe UI',Roboto,sans-serif;line-height:1.05;text-shadow:0 ${U * 0.5}px 0 rgba(40,20,90,.18)}
+  .kid i{position:absolute;font-style:normal;font-size:${U * 6}px}
   .title small{display:block;font-weight:700;font-size:${U * 2}px;opacity:.9;margin-top:${U * 0.5}px}
 </style></head><body>
   <div class="glow" style="width:${U * 60}px;height:${U * 60}px;left:${-U * 10}px;top:${-U * 14}px;background:#fff;opacity:.28"></div>
   <div class="glow" style="width:${U * 46}px;height:${U * 46}px;right:${-U * 8}px;top:${H * 0.32}px;background:#ffd27a"></div>
   <div class="doodles"></div>
   <svg class="staff" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${lines}${notes}</svg>
+  ${NAME ? `<div class="kid">${[...NAME].map((ch, i) => `<span style="color:${['#e53935', '#f57c00', '#c99a00', '#2e9d4a', '#0097a7', '#3f51b5', '#8e24aa'][i % 7]};transform:translateY(${i % 2 ? -U * 0.8 : U * 0.5}px) rotate(${i % 2 ? 4 : -4}deg)">${ch}</span>`).join('')}<i style="left:${-U * 3}px;top:${-U * 3}px">⭐</i><i style="right:${-U * 2.5}px;bottom:${-U * 2}px">🎷</i></div>` : ''}
   <div class="title">Mi Primera Canción<small>🎷 ¡A tocar!</small></div>
   <div class="corchi">${mascot(Math.round(U * (portrait ? 30 : 26)), 'fiesta')}</div>
 </body></html>`;
 
 mkdirSync(join(ROOT, 'entrega'), { recursive: true });
-const out = join(ROOT, 'entrega', `fondo_tablet_${W}x${H}${SAFE ? '_giro' : ''}.png`);
+const out = join(ROOT, 'entrega', `fondo_tablet_${W}x${H}${SAFE ? '_giro' : ''}${NAME ? '_' + NAME.toLowerCase() : ''}.png`);
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: W, height: H } });
 await p.setContent(html);
