@@ -18,7 +18,7 @@ import { toBuffer, prepareTracks, renderSong, bufferToWav } from './audio/render
 import { audio, ensureAudio, loadStyleSounds, latencySec, runEnhance, setSession } from './app/engine.js';
 import { ensureMic, micTest, headphonesHint, measureSync, deniedHelpHtml } from './app/micflow.js';
 import { keyboardHtml, mountKeyboard } from './app/keyboard.js';
-import { esc, toast, clearToast, modal, confirmBox, askText, closeAllModals, sleep, devText } from './app/ui.js';
+import { esc, toast, clearToast, modal, confirmBox, askText, closeAllModals, sleep, devText, IS_TABLET } from './app/ui.js';
 import * as db from './store/db.js';
 import { createSong, songStyle, barSec, fitLength, addTrack, addTake, activeTake, setPart, setRhythm, setEnergy, History, KIND } from './song/song.js';
 import { activeLoudness, findIssues, melodyNotes, yin, StableTuner } from './dsp/analysis.js';
@@ -904,7 +904,13 @@ async function atrilStart(mode) {
 async function atrilTempoGo() {
   const t = audio.transport;
   const style = practiceStyle();
-  await loadStyleSounds(style);
+  try { await loadStyleSounds(style); } catch {
+    if (S.screen !== 'atril' || AT.state !== 'prep') return;
+    atrilStop(); AT.state = 'ready'; atrilUi();
+    const m = modal(`<div class="big-ico">📶</div><h2 class="center">Me faltan los sonidos</h2><p class="center sub">Sin internet todavía no tengo guardada la música. Elige <b>«Te espero»</b>, que funciona sin internet, o conecta el móvil al wifi un momento y los guardo para siempre.</p><div class="stack" style="margin-top:14px"><button class="btn primary" data-ok>Vale</button></div>`);
+    m.el.querySelector('[data-ok]').onclick = () => m.close();
+    return;
+  }
   if (S.screen !== 'atril' || AT.state !== 'prep') return;
   const graph = new MixGraph(audio.ctx, style);
   graph.output.connect(audio.ctx.destination);
@@ -2510,6 +2516,26 @@ async function firstRun() {
 }
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/** App instalada o tablet: guarda en segundo plano todos los sonidos (unos 27 MB) para tocar sin internet.
+ *  Van a una caché propia que no se borra al publicar versiones nuevas. */
+const SOUND_CACHE = 'mpc-sonidos-1';
+async function warmOffline(force = false) {
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (!force && (!(installed || IS_TABLET) || navigator.webdriver)) return { skipped: true };
+  if (!('caches' in window) || !navigator.onLine) return { skipped: true };
+  const man = await (await fetch('samples/manifest.json')).json();
+  const files = new Set(Object.values(man.perc || {}));
+  for (const inst of Object.values(man.instruments || {})) for (const l of Object.values(inst.layers || {})) for (const s of l) files.add(s.file);
+  const cache = await caches.open(SOUND_CACHE);
+  const todo = [];
+  for (const f of files) if (!(await caches.match('samples/' + f))) todo.push('samples/' + f);
+  let saved = 0, failed = 0;
+  const next = async () => { for (let u = todo.shift(); u; u = todo.shift()) { try { await cache.add(u); saved++; } catch { failed++; } } };
+  await Promise.all([next(), next(), next(), next()]);
+  return { total: files.size, saved, failed };
+}
+setTimeout(() => (window.requestIdleCallback || setTimeout)(() => warmOffline().catch(() => {})), 4000);
 history.replaceState({ screen: 'home' }, '');
 openShared();
 render();
@@ -2568,4 +2594,4 @@ function openShared() {
   history.pushState({ screen: 'sacar' }, '');
 }
 // Ganchos para las pruebas automáticas
-window.__mpc = { S, audio, db, A, render, go, songRecord, finishSongRec, practiceRecord, openSong, AT, atrilFeed };
+window.__mpc = { S, audio, db, A, render, go, songRecord, finishSongRec, practiceRecord, openSong, AT, atrilFeed, warmOffline };

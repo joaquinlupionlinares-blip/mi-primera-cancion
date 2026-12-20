@@ -44,7 +44,7 @@ export class SampleBank {
           const arr = await res.arrayBuffer();
           const buf = await decode(ctx, arr);
           this.buffers.set(f, trimLeading(ctx, buf));
-        })());
+        })().catch((e) => { this.loading.delete(f); throw e; }));
       }
       await this.loading.get(f);
       done++;
