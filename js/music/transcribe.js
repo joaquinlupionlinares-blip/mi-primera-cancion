@@ -271,6 +271,47 @@ export function quantizeOnBeats(melody, beats, { meter = 4, step = 0.25, maxBars
 }
 
 /**
+ * La versión fácil de una partitura: los mismos compases y los mismos golpes, con menos notas.
+ * Cuadrícula de corcheas (step 0.5): en cada casilla, la nota que más suena; las semicorcheas se juntan.
+ * Una nota repetida que vuelve a atacarse en el golpe se mantiene; a contratiempo se alarga la anterior.
+ * La duración total no cambia, así que sigue cuadrando con la grabación.
+ * @param notes [{ midi|null, d }] en pulsos
+ */
+export function simplifyNotes(notes, { step = 0.5 } = {}) {
+  const E = 1e-9;
+  let pos = 0;
+  const ev = [];
+  for (const n of notes) { ev[ev.length] = { s: pos, e: pos + n.d, m: n.midi }; pos += n.d; }
+  const total = pos, out = [];
+  const bounds = [];
+  for (let b = 0; b < total - E; b += step) bounds[bounds.length] = b;
+  bounds[bounds.length] = total;
+  // si acaba a mitad de corchea, ese trocito va con la casilla anterior (nada más corto que una corchea)
+  if (bounds.length > 2 && bounds[bounds.length - 1] - bounds[bounds.length - 2] < step - E) bounds.splice(bounds.length - 2, 1);
+  for (let k = 0; k < bounds.length - 1; k++) {
+    const b = bounds[k], c1 = bounds[k + 1], len = c1 - b;
+    const w = new Map(), att = new Set();
+    for (const x of ev) {
+      const ov = Math.min(c1, x.e) - Math.max(b, x.s);
+      if (ov > E) w.set(x.m, (w.get(x.m) || 0) + ov);
+      if (x.m !== null && x.s >= b - E && x.s < c1 - E) att.add(x.m);
+    }
+    let best = null, bv = 0;
+    for (const [m, v] of w) if (m !== null && (v > bv + E || (Math.abs(v - bv) < E && att.has(m) && !att.has(best)))) { bv = v; best = m; }
+    if (best !== null && (w.get(null) || 0) > len * 0.5 && !att.size) best = null; // casi todo silencio y nada empieza aquí
+    const last = out[out.length - 1];
+    const onBeat = Math.abs(b - Math.round(b)) < E;
+    const attack = best !== null && att.has(best) && (onBeat || !last || last.midi !== best);
+    if (last && last.midi === best && (best === null || !attack)) last.d += len;
+    else out[out.length] = { midi: best, d: len };
+  }
+  for (let i = 1; i < out.length - 1; i++) {
+    if (out[i].midi === null && out[i].d <= step + E && out[i - 1].midi !== null) { out[i - 1].d += out[i].d; out.splice(i, 1); i--; }
+  }
+  return out;
+}
+
+/**
  * Una canción para tocar encima de su grabación: notas sobre los golpes reales y un tono fácil
  * que esté a pocos semitonos del original (la grabación se mueve esos semitonos, no más de maxShift).
  * raw y beats en segundos desde el principio del trozo.
