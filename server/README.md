@@ -15,7 +15,7 @@ separa la voz (Demucs) y devuelve **solo las notas** de esa voz (Basic Pitch). L
 | Qué se publica | Solo el puerto de la API (127.0.0.1:8841), con Tailscale Funnel. Cada petición pide la clave. |
 | Emparejar | Página en 127.0.0.1:8842, que **nunca** se publica. Rechaza cualquier petición que no venga de este ordenador. |
 | Enlaces | Solo vídeos de YouTube y canciones de Spotify. A yt-dlp nunca le llega el texto recibido: el enlace se reconstruye. |
-| Buscador | `GET /api/buscar?q=…` con la clave. El texto se limpia (sin «:», comillas ni signos de control, como mucho 80 caracteres) y solo se usa como búsqueda de YouTube; devuelve hasta 6 resultados con identificador, título, canal y duración. Una búsqueda a la vez. |
+| Buscador | `GET /api/buscar?q=…` con la clave. El texto se limpia (sin «:», comillas ni signos de control, como mucho 80 caracteres). Busca primero en el catálogo público de **YouTube Music** (ytmusicapi, sin cuenta): canciones de estudio con artista, álbum y portada; quita karaoke, instrumentales y versiones deformadas (sin voz no sale melodía) y las marcadas como explícitas. Si falla, busca en YouTube con yt-dlp. Devuelve hasta 6 resultados. Una búsqueda a la vez. |
 | Límites | Una canción a la vez, como mucho 3 en cola, 15 minutos y 80 MB por canción, peticiones de 4 KB como mucho. |
 | Otras webs | El navegador solo deja llamar al servidor desde la app publicada (CORS). |
 | Gráfica | La usa solo si ningún otro programa (Nexaris, Tutor-IA…) está en ella. Si no, usa el procesador. |

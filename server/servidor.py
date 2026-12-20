@@ -154,6 +154,27 @@ SEARCH_LOCK = threading.Lock()  # una búsqueda a la vez
 SEARCH_CACHE = {}  # texto → (hora, resultados)
 
 
+def search_songs(q):
+    """Primero el catálogo de YouTube Music (canciones de estudio con artista); si falla o no hay nada, YouTube."""
+    key = "m:" + q.lower()
+    hit = SEARCH_CACHE.get(key)
+    if hit and time.time() - hit[0] < 3600:
+        return hit[1]
+    out = []
+    try:
+        from musica import search_ytmusic
+
+        out = search_ytmusic(q)
+    except Exception as e:  # noqa: BLE001
+        log("YouTube Music no responde, busco en YouTube:", type(e).__name__, str(e)[:150])
+    if not out:
+        out = search_youtube(q)
+    if len(SEARCH_CACHE) > 100:
+        SEARCH_CACHE.clear()
+    SEARCH_CACHE[key] = (time.time(), out)
+    return out
+
+
 def search_youtube(q):
     """Hasta 6 canciones de YouTube para el texto q (ya limpio). Solo id, título, canal y duración."""
     key = q.lower()
@@ -310,7 +331,7 @@ class Api(BaseHTTPRequestHandler):
             if not SEARCH_LOCK.acquire(timeout=20):
                 return self._send(429, {"error": "Estoy buscando otra cosa. Prueba en un momento."})
             try:
-                res = search_youtube(q)
+                res = search_songs(q)
             except Exception as e:  # noqa: BLE001
                 log("error al buscar:", type(e).__name__, str(e)[:200])
                 return self._send(502, {"error": "No he podido buscar ahora. Prueba en un rato."})

@@ -703,9 +703,11 @@ function fakeHomeServer(port, key) {
     if (q.method === 'GET' && q.url.startsWith('/api/buscar?')) {
       const text = new URL(q.url, 'http://x').searchParams.get('q') || '';
       searches.push(text);
+      const n = searches.length; // identificadores distintos en cada búsqueda (11 caracteres, como en YouTube)
+      const id = (c) => (c + String(n).padStart(2, '0')).padEnd(11, c);
       return send(200, { resultados: [
-        { id: 'AbCdEfGhIjK', titulo: `${text} (vídeo oficial)`, canal: 'Canal de prueba', segundos: 215 },
-        { id: 'ZyXwVuTsRqP', titulo: `${text} · letra`, canal: 'Otro canal', segundos: 198 },
+        { id: n === 1 ? 'AbCdEfGhIjK' : id('M'), titulo: text, artista: 'Artista de prueba', canal: 'Artista de prueba', album: 'Álbum', segundos: 215, portada: 'https://lh3.googleusercontent.com/prueba=w120-h120', fuente: 'ytmusic' },
+        { id: n === 1 ? 'ZyXwVuTsRqP' : id('Z'), titulo: `${text} · letra`, canal: 'Otro canal', segundos: 198 },
       ] });
     }
     const m = q.url.match(/^\/api\/canciones\/(\w+)$/);
@@ -742,13 +744,11 @@ async function flowCasa() {
     // 2) compartir una canción → el ordenador de casa saca las notas → elegir trozo → editor
     await p.goto(`${URL0}?${new URLSearchParams({ sx: `Listen to Flowers by Miley Cyrus on Spotify ${SPOT}` })}`);
     const sawWork = await waitFor(p, () => window.__mpc.S.tr?.step === 'srv' && !!document.getElementById('tr-prog') && !document.querySelector('.tr-open'), 5000);
-    await waitFor(p, () => window.__mpc.S.tr?.step === 'srvtrim', 20000);
-    const trim = await S(p, () => ({ ...window.__mpc.S.tr, txt: document.querySelector('.card')?.textContent || '' }));
-    rec(F, 'Al compartir, el ordenador de casa empieza solo (sin tocar nada ni abrir YouTube), enseña el progreso y propone el trozo donde más se canta', sawWork && trim.start >= 25 && trim.start <= 40 && trim.len === 30 && /95|1:35/.test(trim.txt) && casa.seen[0]?.url === SPOT && casa.seen[0]?.titulo === 'Flowers',
-      JSON.stringify({ start: trim.start, len: trim.len, sent: casa.seen[0] }));
-    await act(p, 'tr-srv-go');
-    await waitFor(p, () => window.__mpc.S.screen === 'editor' && !!document.querySelector('#score svg'), 15000);
-    const ed = await S(p, () => { const e = window.__mpc.S.ed; return { title: e.title, from: e.from, notes: e.notes.filter((n) => n.midi !== null).map((n) => n.midi), bpm: e.bpm, key: e.key }; });
+    const opened = await waitFor(p, () => window.__mpc.S.screen === 'pieza' && window.__mpc.S.pieceOrig?.from?.kind === 'servidor' && !!document.querySelector('#score svg'), 20000);
+    const ed = await S(p, async () => { const pc = window.__mpc.S.pieceOrig; return { title: pc.title, from: pc.from, notes: pc.notes.filter((n) => n.midi !== null).map((n) => n.midi), bpm: pc.bpm, key: pc.key, saved: ((await window.__mpc.db.getMeta('myPieces')) || []).filter((x) => x.id === pc.id).length, toast: document.getElementById('toast')?.textContent || '' }; });
+    rec(F, 'Al compartir, el ordenador de casa empieza solo (sin tocar nada ni abrir YouTube), coge el trozo donde más se canta y abre la partitura ya guardada',
+      sawWork && opened && ed.from?.start >= 25 && ed.from?.start <= 40 && ed.from?.len === 30 && ed.saved === 1 && /Lista/.test(ed.toast) && casa.seen[0]?.url === SPOT && casa.seen[0]?.titulo === 'Flowers',
+      JSON.stringify({ start: ed.from?.start, len: ed.from?.len, saved: ed.saved, toast: ed.toast, sent: casa.seen[0] }));
     const truth = [60, 60, 67, 67, 69, 69, 67, 65, 65, 64, 64, 62, 62, 60];
     const sh = ed.notes.length ? ed.notes[0] - truth[0] : 0;
     const same = ed.notes.filter((m, i) => truth[i] !== undefined && m - truth[i] === sh).length;
@@ -780,7 +780,7 @@ async function flowCasa() {
     await act(p, 'tr-pair-use');
     await waitFor(p, () => !!window.__mpc.S.srv, 5000);
     const back = await S(p, () => window.__mpc.S.srv?.k);
-    const cont = await waitFor(p, () => window.__mpc.S.tr?.step === 'srvtrim', 20000);
+    const cont = await waitFor(p, (u) => window.__mpc.S.screen === 'pieza' && window.__mpc.S.pieceOrig?.from?.song?.url === u, 20000, SPOT);
     rec(F, 'Desconectar y conectar pegando el código: sigue sola con la canción que esperaba', gone.srv === null && !gone.saved && !gone.btn && /Conectar y sacar la partitura/.test(gone.pair) && /no vale/.test(badCode) && back === KEY && cont && casa.seen.length === nSeen + 1 && casa.seen.at(-1)?.url === SPOT,
       JSON.stringify({ gone: gone.srv, badCode: badCode.slice(0, 30), sent: casa.seen.at(-1)?.url }));
 
@@ -791,7 +791,7 @@ async function flowCasa() {
     await p.waitForSelector('.tr-pair-card');
     await p.goto('about:blank'); // el QR abre la app de nuevo
     await p.goto(`${URL0}#emparejar=${code(`http://127.0.0.1:${PORT_CASA}`, KEY)}`);
-    const qr = await waitFor(p, () => window.__mpc.S.tr?.step === 'srvtrim', 20000);
+    const qr = await waitFor(p, (u) => window.__mpc.S.screen === 'pieza' && window.__mpc.S.pieceOrig?.from?.song?.url === u, 20000, YT);
     const qrSt = await S(p, () => ({ screen: window.__mpc.S.screen, hash: location.hash }));
     const sentQr = casa.seen.at(-1)?.url;
     // y con la app ya abierta en esa pestaña (solo cambia el #)
@@ -800,9 +800,9 @@ async function flowCasa() {
     await p.goto(`${URL0}?${new URLSearchParams({ sx: YT2 })}`);
     await p.waitForSelector('.tr-pair-card');
     await p.evaluate((c) => { location.hash = 'emparejar=' + c; }, code(`http://127.0.0.1:${PORT_CASA}`, KEY));
-    const qr2 = await waitFor(p, () => window.__mpc.S.tr?.step === 'srvtrim' && location.hash === '', 20000);
+    const qr2 = await waitFor(p, (u) => window.__mpc.S.screen === 'pieza' && window.__mpc.S.pieceOrig?.from?.song?.url === u && location.hash === '', 20000, YT2);
     rec(F, 'Con un enlace de YouTube esperando, conectar con el QR saca su partitura sin más pasos (app recién abierta o ya abierta)',
-      qr && qrSt.screen === 'sacar' && qrSt.hash === '' && sentQr === YT && qr2 && casa.seen.at(-1)?.url === YT2, JSON.stringify({ ...qrSt, sentQr, qr2, sent2: casa.seen.at(-1)?.url }));
+      qr && qrSt.screen === 'pieza' && qrSt.hash === '' && sentQr === YT && qr2 && casa.seen.at(-1)?.url === YT2, JSON.stringify({ ...qrSt, sentQr, qr2, sent2: casa.seen.at(-1)?.url }));
     // la clave mala (401) y el ordenador apagado los provoca la prueba: Chrome los anota como «Failed to load resource»
     const real = errors.filter((x) => !/Failed to load resource: (the server responded with a status of 401|net::ERR_CONNECTION_REFUSED)/.test(x));
     rec(F, 'Sin errores de JavaScript', real.length === 0, real.slice(0, 3).join(' | '));
@@ -818,6 +818,9 @@ async function flowBuscar() {
   const casa = fakeHomeServer(PORT_CASA, KEY);
   const extra = REMOTE ? ['--disable-features=LocalNetworkAccessChecks'] : [];
   const { b, p, errors } = await newPage(chromium, devices['Pixel 7'], ['--autoplay-policy=no-user-gesture-required', ...extra]);
+  // las portadas de YouTube Music: una imagen de prueba, sin salir a internet
+  const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await p.route('https://lh3.googleusercontent.com/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
   const titles = () => S(p, () => [...document.querySelectorAll('#rep-results .piece-card b')].map((x) => x.textContent));
   try {
     await p.goto(URL0);
@@ -854,10 +857,55 @@ async function flowBuscar() {
     rec(F, 'Sin conectar, «Buscar en YouTube» pide conectar el ordenador y luego busca solo', /Conectar y buscarla/.test(pairTxt) && casa.searches.length === 1, pairTxt);
     const web = await S(p, () => [...document.querySelectorAll('[data-act=rep-web-pick] b')].map((x) => x.textContent));
     rec(F, 'Con el ordenador de casa busca la canción en YouTube', web.length === 2 && casa.searches[0] === 'Mi canción favorita', web.join(' | '));
+    const cover = await S(p, () => { const i = document.querySelector('[data-act=rep-web-pick] img.pc-cover'); return { src: i?.getAttribute('src') || '', ref: i?.getAttribute('referrerpolicy'), artist: document.querySelector('[data-act=rep-web-pick] small')?.textContent || '' }; });
+    rec(F, 'Los resultados salen con portada y artista, como en YouTube Music', /^https:\/\/lh3\.googleusercontent\.com\//.test(cover.src) && cover.ref === 'no-referrer' && /Artista de prueba/.test(cover.artist), JSON.stringify(cover));
     await act(p, 'rep-web-pick', 'AbCdEfGhIjK');
-    await waitFor(p, () => window.__mpc.S.tr?.step === 'srvtrim', 20000);
+    const wait = await waitFor(p, () => window.__mpc.S.tr?.step === 'srv' && !!document.querySelector('.tr-wait .tr-corchi svg') && /Mi canción favorita/.test(document.querySelector('.tr-wait-song')?.textContent || ''), 5000);
+    const auto = await waitFor(p, () => window.__mpc.S.screen === 'pieza' && window.__mpc.S.pieceOrig?.from?.song?.url === 'https://www.youtube.com/watch?v=AbCdEfGhIjK' && !!document.querySelector('#score svg'), 20000);
     const sent = casa.seen[0] || {};
-    rec(F, 'Al elegir una, el ordenador de casa saca su partitura sin más pasos', sent.url === 'https://www.youtube.com/watch?v=AbCdEfGhIjK' && sent.titulo === 'Mi canción favorita', JSON.stringify(sent));
+    const pc1 = await S(p, () => ({ title: window.__mpc.S.pieceOrig.title, id: window.__mpc.S.pieceOrig.id, start: window.__mpc.S.pieceOrig.from.start, artist: window.__mpc.S.pieceOrig.from.song.artist, retrim: !!document.querySelector('[data-act=pz-retrim]') }));
+    rec(F, 'Al elegir una, espera con Corchi y la partitura sale sola: guardada en Mis canciones y abierta para tocar (sin elegir trozo ni pasar por el editor)',
+      wait && auto && sent.url === 'https://www.youtube.com/watch?v=AbCdEfGhIjK' && sent.titulo === 'Mi canción favorita' && pc1.title === 'Mi canción favorita' && pc1.artist === 'Artista de prueba' && pc1.retrim, JSON.stringify({ sent, ...pc1 }));
+
+    // escribir sin tocar ningún botón: busca solo, una vez, al dejar de escribir
+    await p.goBack();
+    await p.waitForSelector('#rep-q');
+    await p.waitForSelector('[data-act=rep-web-pick]', { timeout: 10000 });
+    const have = await S(p, () => document.querySelector('[data-act=rep-web-pick][data-id=AbCdEfGhIjK] .pc-have')?.textContent || '');
+    rec(F, 'Al volver, la búsqueda sigue ahí y marca la que ya tiene', /Ya la tienes/.test(have), JSON.stringify({ have }));
+    const nSeen = casa.seen.length;
+    await act(p, 'rep-web-pick', 'AbCdEfGhIjK');
+    await waitFor(p, () => window.__mpc.S.screen === 'pieza', 5000);
+    const again = await S(p, async () => ({ id: window.__mpc.S.pieceOrig.id, n: ((await window.__mpc.db.getMeta('myPieces')) || []).length }));
+    rec(F, 'Si ya la tiene, la abre al momento (no la vuelve a sacar ni la repite)', again.id === pc1.id && casa.seen.length === nSeen && again.n === 1, JSON.stringify(again));
+
+    // «Otro trozo»: elige dónde empieza y se cambia esa misma canción
+    await act(p, 'pz-retrim');
+    await waitFor(p, () => window.__mpc.S.tr?.step === 'srvtrim', 20000);
+    const st0 = await S(p, () => window.__mpc.S.tr.start);
+    await p.evaluate(() => { const r = document.getElementById('tr-start'); r.value = '0'; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); });
+    await act(p, 'tr-srv-go');
+    const re = await waitFor(p, () => window.__mpc.S.screen === 'pieza' && window.__mpc.S.pieceOrig?.from?.start === 0, 15000);
+    const after1 = await S(p, async () => ({ id: window.__mpc.S.pieceOrig.id, n: ((await window.__mpc.db.getMeta('myPieces')) || []).length, start: window.__mpc.S.pieceOrig.from.start }));
+    rec(F, '«Otro trozo» vuelve a la canción, deja elegir dónde empieza y cambia esa misma partitura', re && st0 === pc1.start && after1.id === pc1.id && after1.n === 1, JSON.stringify({ st0, ...after1 }));
+
+    // en segundo plano: elige otra y se va a tocar; al acabar se guarda sola y avisa
+    await p.goBack();
+    await p.waitForSelector('#rep-q');
+    const nS = casa.searches.length;
+    await p.fill('#rep-q', '');
+    await p.type('#rep-q', 'Canción para luego', { delay: 60 });
+    await p.waitForSelector('[data-act=rep-web-pick] .pc-cover', { timeout: 10000 });
+    await p.waitForTimeout(1200);
+    const typed = { busquedas: casa.searches.length - nS, q: casa.searches.at(-1) };
+    rec(F, 'Escribiendo, busca sola al dejar de escribir: una sola búsqueda y sin tocar ningún botón', typed.busquedas === 1 && typed.q === 'Canción para luego', JSON.stringify(typed));
+    const idLater = await S(p, () => document.querySelector('[data-act=rep-web-pick]').dataset.id);
+    await act(p, 'rep-web-pick', idLater);
+    await p.waitForSelector('.tr-wait [data-act=go-home]');
+    await act(p, 'go-home');
+    const bg = await waitFor(p, async () => ((await window.__mpc.db.getMeta('myPieces')) || []).some((x) => x.title === 'Canción para luego'), 20000);
+    const bgSt = await S(p, () => ({ screen: window.__mpc.S.screen, toast: document.getElementById('toast')?.textContent || '' }));
+    rec(F, 'Si se va a tocar otra cosa mientras espera, la canción se guarda sola en Mis canciones y avisa', bg && bgSt.screen === 'home' && /ya está en Mis canciones/.test(bgSt.toast), JSON.stringify(bgSt));
     rec(F, 'Sin errores de JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
   } catch (e) {
     rec(F, 'Excepción', false, e.message);

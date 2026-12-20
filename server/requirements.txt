@@ -3,6 +3,7 @@ torchaudio==2.5.1
 demucs
 yt-dlp
 yt-dlp-ejs
+ytmusicapi
 onnxruntime
 qrcode
 numpy<2.3

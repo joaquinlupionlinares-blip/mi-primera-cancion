@@ -1,0 +1,63 @@
+// Buscar una canción por su nombre, de verdad: la app, el ordenador de casa (server/servidor.py) y YouTube Music.
+// Escribe el nombre, elige el primer resultado y espera a que la partitura salga sola. La clave se lee del archivo y no se muestra.
+// Uso: node tests/e2e/buscar_real.mjs ["nombre de la canción"]   · capturas en test-results/buscar_real/
+// Con APP_URL=https://…/ usa la app publicada; con SRV_PUBLICO=1, la dirección pública del servidor (server/datos/url_publica.txt).
+import { chromium, devices } from 'playwright';
+import { readFileSync, mkdirSync } from 'node:fs';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { serve } from '../../tools/serve.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const OUT = join(ROOT, 'test-results', 'buscar_real');
+mkdirSync(OUT, { recursive: true });
+const KEY = readFileSync(join(ROOT, 'server', 'datos', 'clave.txt'), 'utf8').trim();
+const NAME = process.argv[2] || 'la vaca lola';
+const SRV = process.env.SRV_PUBLICO ? readFileSync(join(ROOT, 'server', 'datos', 'url_publica.txt'), 'utf8').trim() : 'http://127.0.0.1:8841';
+const code = Buffer.from(JSON.stringify({ u: SRV, k: KEY })).toString('base64url');
+const APP = process.env.APP_URL || 'http://127.0.0.1:41877/';
+const srv = process.env.APP_URL ? { close() {} } : await serve(41877);
+const b = await chromium.launch();
+const p = await (await b.newContext({ ...devices['Galaxy Tab S4'] })).newPage();
+const errors = [];
+p.on('pageerror', (e) => errors.push(e.message));
+let n = 0;
+const shot = async (name) => { await p.waitForTimeout(500); await p.screenshot({ path: join(OUT, `${String(++n).padStart(2, '0')}_${name}.png`) }); };
+const covers = (sel) => p.waitForFunction((sel) => [...document.querySelectorAll(sel)].every((i) => i.complete), sel, { timeout: 10000 }).catch(() => {}).then(() => p.evaluate((sel) => { const a = [...document.querySelectorAll(sel)]; return `${a.filter((i) => i.naturalWidth > 0).length}/${a.length}`; }, sel));
+const t0 = Date.now();
+const secs = () => Math.round((Date.now() - t0) / 1000);
+let ok = false;
+try {
+  await p.goto(`${APP}#emparejar=${code}`);
+  await p.waitForSelector('.modal');
+  await p.click('.modal [data-ok], .modal .btn');
+  await p.click('[data-act="go-buscar"]');
+  await p.waitForSelector('#rep-q');
+  await p.type('#rep-q', NAME, { delay: 70 });
+  await p.waitForSelector('[data-act=rep-web-pick]', { timeout: 40000 });
+  console.log('portadas cargadas en resultados: ' + await covers('img.pc-cover'));
+  await shot('resultados');
+  const list = await p.evaluate(() => window.__mpc.S.repWeb.items.map((r) => `${r.titulo} · ${r.artista || r.canal} · ${r.segundos}s · ${r.fuente || 'youtube'}`));
+  console.log(`resultados (${secs()} s):\n  ` + list.join('\n  '));
+  await p.click('[data-act=rep-web-pick]');
+  await p.waitForSelector('.tr-wait');
+  console.log('portada en la espera: ' + await covers('img.tr-cover'));
+  await shot('esperando');
+  await p.waitForFunction(() => window.__mpc.S.screen === 'pieza' || (window.__mpc.S.tr?.step && !['srv'].includes(window.__mpc.S.tr.step)), null, { timeout: 15 * 60000, polling: 1000 });
+  const st = await p.evaluate(() => ({ screen: window.__mpc.S.screen, tr: window.__mpc.S.tr?.step, err: window.__mpc.S.tr?.err || '', pc: window.__mpc.S.pieceOrig && { title: window.__mpc.S.pieceOrig.title, artist: window.__mpc.S.pieceOrig.from?.song?.artist, start: window.__mpc.S.pieceOrig.from?.start, len: window.__mpc.S.pieceOrig.from?.len, bpm: window.__mpc.S.pieceOrig.bpm, key: window.__mpc.S.pieceOrig.key, notes: window.__mpc.S.pieceOrig.notes.filter((x) => x.midi !== null).length }, toast: document.getElementById('toast')?.textContent }));
+  console.log(`terminado (${secs()} s):`, JSON.stringify(st));
+  await shot(st.screen === 'pieza' ? 'partitura' : 'sin_partitura');
+  if (st.screen === 'pieza') {
+    await p.click('[data-act=atril]');
+    await p.waitForSelector('#atril-score svg', { timeout: 20000 });
+    await shot('atril');
+    ok = st.pc.notes >= 8;
+  }
+} catch (e) {
+  console.log('ERROR', e.message.split('\n')[0]);
+  await shot('error').catch(() => {});
+} finally {
+  console.log(errors.length ? 'errores de JavaScript: ' + errors.join(' | ') : 'sin errores de JavaScript');
+  await b.close(); srv.close();
+  process.exit(ok && !errors.length ? 0 : 1);
+}
