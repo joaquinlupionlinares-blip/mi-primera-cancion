@@ -26,9 +26,18 @@ export function keyAfter(key, semis) {
 
 /** Letra y alteración para una nota real, siguiendo el desplazamiento de letras del cambio de tono. */
 function spell(letter, steps, targetPc, fifths) {
+  // una nota de la tonalidad se escribe como en su escala (aunque el original la escribiera
+  // con el enarmónico, p. ej. Do♯ en Re♭: pasada a Do es Do, no Si♯)
+  const n = Math.abs(fifths || 0), sign = (fifths || 0) < 0 ? -1 : 1;
+  const order = sign < 0 ? 'BEADGCF' : 'FCGDAEB';
+  for (const L of LETTERS) {
+    const a = order.indexOf(L) > -1 && order.indexOf(L) < n ? sign : 0;
+    if (mod(LETTER_PC[L] + a, 12) === targetPc) return [L, a];
+  }
   let L = LETTERS[mod(LETTERS.indexOf(letter) + steps, 7)];
   let acc = mod(targetPc - LETTER_PC[L] + 6, 12) - 6;
-  if (Math.abs(acc) > 1) [L, acc] = (fifths < 0 ? FLAT : SHARP)[targetPc]; // sin dobles alteraciones
+  // sin dobles alteraciones ni Si♯, Mi♯, Do♭, Fa♭
+  if (Math.abs(acc) > 1 || (acc === 1 && (L === 'B' || L === 'E')) || (acc === -1 && (L === 'C' || L === 'F'))) [L, acc] = (fifths < 0 ? FLAT : SHARP)[targetPc];
   return [L, acc];
 }
 

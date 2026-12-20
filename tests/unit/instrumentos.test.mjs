@@ -5,7 +5,7 @@ import { INST, instSpec, instSample, instPlan, forInst } from '../../app/js/musi
 import { recorderFingering, recorderExtras, recorderSvg, RECORDER_RANGE } from '../../app/js/app/recorderfinger.js';
 import { tabPos, posText, chordShape, chordSvg, noteSvg, OPEN, GUITAR_RANGE } from '../../app/js/app/guitar.js';
 import { fitFlute, fitGuitar, fitFor, fitSax, fitViolin } from '../../app/js/music/transcribe.js';
-import { forSax } from '../../app/js/music/transpose.js';
+import { forSax, transposeChord } from '../../app/js/music/transpose.js';
 import { parseAbc, keySignature, notesToAbc } from '../../app/js/music/abc.js';
 import { PIECES } from '../../app/js/music/repertoire.js';
 
@@ -143,4 +143,18 @@ test('armaduras por el nombre de la tonalidad (Re♭ con bemoles, Sol♭ con 6 b
     const names = parseAbc(v.show).order.filter((n) => !n.rest).map((n) => n.name);
     assert.ok(!names.some((x) => /^(Si|Mi)♯|^(Do|Fa)♭/.test(x)), `${id}: ${names.join(' ')}`);
   }
+});
+
+test('acordes escritos con el enarmónico (Do♯ en una canción en Re♭) se nombran como en el tono nuevo: Do, no Si♯', () => {
+  assert.equal(transposeChord('C#', -1, 6, 0), 'C');
+  assert.equal(transposeChord('F#', -1, 6, 0), 'F');
+  assert.equal(transposeChord('Ebm', -1, 6, 0), 'Dm');
+  assert.equal(transposeChord('D/F#', 1, 1, -3), 'Eb/G');
+  assert.equal(transposeChord('E7', 0, 0, 0), 'E7');
+  const notes = [61, 65, 68, 73].map((m) => ({ midi: m, d: 1 }));
+  const abc = '"C#"^C2 F2 ^G2 ^c2 |]'; // como escribía antes la app una canción en Re♭
+  const v = forInst({ id: 'y', title: 'y', key: 'Db', meter: '4/4', unit: '1/8', bpm: 90, notes, abc, from: { clip: { start: 0, dur: 9 }, beats: [0, 1] } }, 'guitarra', { clip: true, semis: 0 });
+  assert.equal(v.show.key, 'C');
+  assert.deepEqual(parseAbc(v.show).order.filter((n) => !n.rest).map((n) => n.name), ['Do', 'Mi', 'Sol', 'Do']);
+  assert.ok(/"C"/.test(v.show.abc), v.show.abc);
 });
