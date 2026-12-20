@@ -15,10 +15,19 @@ export function loadAbcjs() {
   return loading;
 }
 
-/** Compases por línea según el ancho disponible y el tamaño elegido. */
+/** Compases por línea según el ancho disponible y el tamaño elegido (en el atril, opts.bpl manda). */
 export function barsPerLine(width, big) {
   if (big) return width < 520 ? 2 : 3;
   return width < 520 ? 3 : 4;
+}
+
+/** Un color por nota, como las campanas de colores de clase de música: Do rojo, Re naranja… */
+const LETTER_OF_PC = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
+/** Color por la letra de la nota escrita (Do♯ lleva el color de Do, Si♭ el de Si). */
+export function noteColor(n) {
+  const L = n?.tok?.letter;
+  const idx = L ? 'CDEFGAB'.indexOf(L) : LETTER_OF_PC[((n.midi % 12) + 12) % 12];
+  return ['#e53935', '#f57c00', '#d9a400', '#2e9d4a', '#0097a7', '#3f51b5', '#8e24aa'][idx];
 }
 
 /**
@@ -28,13 +37,13 @@ export function barsPerLine(width, big) {
  */
 export async function mountScore(el, piece, parsed, opts = {}) {
   const ABCJS = await loadAbcjs();
-  const bpl = barsPerLine(el.clientWidth || 360, opts.big);
+  const bpl = opts.bpl || barsPerLine(el.clientWidth || 360, opts.big);
   const text = displayAbc(piece, parsed, { names: opts.names, fingers: opts.fingers, chords: opts.chords, barsPerLine: bpl });
   const head = '%%annotationfont Helvetica 13\n%%gchordfont Helvetica 14\n%%stretchlast true\n';
   ABCJS.renderAbc(el, head + text, {
     add_classes: true,
     responsive: 'resize',
-    staffwidth: bpl * 190,
+    staffwidth: bpl * (opts.barWidth || 190),
     paddingtop: 4, paddingbottom: 4, paddingleft: 4, paddingright: 4,
     foregroundColor: '#2a2150',
   });
@@ -45,6 +54,15 @@ export async function mountScore(el, piece, parsed, opts = {}) {
   const byBar = parsed.bars.map(() => []);
   parsed.order.forEach((n, i) => byBar[n.bar]?.push(i));
   const ok = els.length === parsed.order.length;
+
+  // colores por nota: la cabeza y su nombre debajo
+  if (opts.colors && ok) {
+    el.classList.add('colored');
+    els.forEach((node, i) => { const n = parsed.order[i]; if (!n.rest) node.style.setProperty('--nc', noteColor(n)); });
+    const named = parsed.order.filter((n) => !n.rest && !n.tiedFrom);
+    const ann = [...el.querySelectorAll('.abcjs-annotation')];
+    if (opts.names && ann.length === named.length) ann.forEach((a, k) => { a.style.fill = noteColor(named[k]); a.classList.add('nname'); });
+  }
 
   // líneas elegidas para repetir
   const svg = el.querySelector('svg');
@@ -71,8 +89,31 @@ export async function mountScore(el, piece, parsed, opts = {}) {
 
   let cur = -1;
   let curLine = -1;
+  // en el atril: la línea que suena se coloca arriba del marco y se ve la siguiente debajo
+  const scrollToLine = (ln) => {
+    const sc = opts.scrollEl;
+    if (!sc) return;
+    // el borde de arriba lo marca lo más alto de esa línea (notas agudas con rayitas incluidas)
+    const parts = [...el.querySelectorAll(`.abcjs-l${ln}`)].map((n) => n.getBoundingClientRect()).filter((r) => r.height > 0);
+    if (!parts.length) return;
+    const top = Math.min(...parts.map((r) => r.top)) - sc.getBoundingClientRect().top + sc.scrollTop - 14;
+    sc.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  };
+  // burbuja detrás de la nota que toca (se ve de lejos, con la tablet en el atril)
+  let bub = null;
+  const bubble = (node) => {
+    if (!opts.bubble || !svg) return;
+    if (!node) { bub?.remove(); bub = null; return; }
+    const bb = node.getBBox();
+    if (!bub) { bub = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); bub.setAttribute('class', 'now-bubble'); bub.setAttribute('rx', '9'); }
+    const pad = 6;
+    bub.setAttribute('x', bb.x - pad); bub.setAttribute('y', bb.y - pad);
+    bub.setAttribute('width', bb.width + pad * 2); bub.setAttribute('height', bb.height + pad * 2);
+    node.parentNode.insertBefore(bub, node);
+  };
   return {
     lines, bpl, ok,
+    get index() { return cur; },
     setPos(bar, beat) {
       if (!ok) return;
       const list = byBar[bar] || [];
@@ -90,9 +131,29 @@ export async function mountScore(el, piece, parsed, opts = {}) {
         const r = node.getBoundingClientRect();
         const vh = window.innerHeight;
         // que la línea que suena quede a la vista, por encima de los botones fijos de abajo
-        if (r.top < 70 || r.bottom > vh - 170) window.scrollBy({ top: r.top - vh * 0.3, behavior: 'smooth' });
+        if (opts.scrollEl) scrollToLine(ln);
+        else if (r.top < 70 || r.bottom > vh - 170) window.scrollBy({ top: r.top - vh * 0.3, behavior: 'smooth' });
       }
+      bubble(node);
     },
-    clear() { if (cur >= 0) els[cur].classList.remove('now'); cur = -1; curLine = -1; },
+    /** Marca la nota i (orden de la partitura) como la que toca ahora; la siguiente, más suave. */
+    setIndex(i) {
+      if (!ok || i === cur) return;
+      if (cur >= 0) els[cur].classList.remove('now');
+      el.querySelectorAll('.abcjs-note.next').forEach((n) => n.classList.remove('next'));
+      cur = i;
+      if (i < 0 || i >= els.length) { bubble(null); return; }
+      const node = els[i];
+      node.classList.add('now');
+      const nx = parsed.order.findIndex((n, k) => k > i && !n.rest && !n.tiedFrom);
+      if (nx > 0) els[nx].classList.add('next');
+      const ln = lineOf(node);
+      if (ln !== curLine) { curLine = ln; if (opts.scrollEl) scrollToLine(ln); }
+      bubble(node);
+    },
+    /** Añade una clase a la nota i (p. ej. 'done' cuando la ha tocado bien). */
+    mark(i, cls) { if (ok && els[i]) els[i].classList.add(cls); },
+    clearMarks() { el.querySelectorAll('.done, .miss, .next').forEach((n) => n.classList.remove('done', 'miss', 'next')); },
+    clear() { if (cur >= 0) els[cur].classList.remove('now'); cur = -1; curLine = -1; bubble(null); if (opts.scrollEl) opts.scrollEl.scrollTo({ top: 0 }); },
   };
 }

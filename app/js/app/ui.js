@@ -4,9 +4,17 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 let toastTimer = null;
 /** Quita el aviso visible (al cambiar de pantalla, para que no aparezca fuera de contexto). */
 export function clearToast() { const t = document.getElementById('toast'); if (!t) return; clearTimeout(toastTimer); t.classList.remove('show'); t.textContent = ''; }
+/** En una tablet la app habla de «la tablet» en vez de «el móvil». */
+export const IS_TABLET = typeof screen !== 'undefined' && Math.min(screen.width, screen.height) >= 600;
+const DEV_SWAP = [['el móvil quieto', 'la tablet quieta'], ['Piano en el móvil', 'Piano en la tablet'], ['En el móvil', 'En la tablet'], ['Este móvil', 'Esta tablet'], ['este móvil', 'esta tablet'], ['del móvil', 'de la tablet'], ['el móvil', 'la tablet']];
+export function devText(t) {
+  if (!IS_TABLET || typeof t !== 'string' || !t.includes('móvil')) return t;
+  for (const [a, b] of DEV_SWAP) t = t.split(a).join(b);
+  return t;
+}
 export function toast(msg, ms = 2600) {
   const t = document.getElementById('toast');
-  t.textContent = msg;
+  t.textContent = devText(msg);
   t.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove('show'), ms);
@@ -17,7 +25,7 @@ export function modal(html, { onClose, dismissable = true } = {}) {
   const root = document.getElementById('modal-root');
   const bg = document.createElement('div');
   bg.className = 'modal-bg';
-  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true">${html}</div>`;
+  bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true">${devText(html)}</div>`;
   root.appendChild(bg);
   const close = () => { if (!bg.isConnected) return; bg.remove(); onClose?.(); };
   if (dismissable) bg.addEventListener('click', (e) => { if (e.target === bg) close(); });

@@ -866,7 +866,101 @@ async function flowBuscar() {
 
 const srv = REMOTE ? { close() {} } : await serve(PORT);
 // La sincronía mide milisegundos: va la primera, antes de los recorridos que ponen el procesador a tope (sacar notas)
-const flows = { sync: flowSync, pelicula: flowPelicula, partituras: flowPartituras, sacar: flowSacar, compartir: flowCompartir, casa: flowCasa, buscar: flowBuscar, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
+// ------------------------------------------------------------------ atril en tablet: tocar sin soltar el saxo
+async function flowAtril() {
+  const F = 'Chromium · Tablet y atril';
+  const fake = join(ROOT, 'tests', 'fixtures', 'sax_take.wav');
+  const { b, p, errors } = await newPage(chromium, devices['Galaxy Tab S4 landscape'], ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fake}`, '--autoplay-policy=no-user-gesture-required']);
+  try {
+    await p.goto(URL0);
+    await p.waitForSelector('#hello-name');
+    await p.fill('#hello-name', 'Lucía');
+    await act(p, 'hello-ok');
+    await p.waitForTimeout(300);
+    const hello = await S(p, () => ({ h1: document.querySelector('.hero-text h1')?.textContent, tiles: document.querySelectorAll('.home-big .tile').length, bg: getComputedStyle(document.body).backgroundImage.includes('fondo.svg'), mascot: !!document.querySelector('.hero-mascot svg') }));
+    const kid0 = await S(p, () => window.__mpc.db.getMeta('kid'));
+    rec(F, 'Portada para ella: la saluda por su nombre (guardado), con Corchi, fondo de dibujos y tres tarjetas', hello.h1 === '¡Hola, Lucía!' && kid0?.name === 'Lucía' && hello.tiles === 3 && hello.bg && hello.mascot, JSON.stringify(hello));
+
+    await act(p, 'go-repertorio');
+    await p.waitForSelector('.piece-card');
+    const cols = await S(p, () => { const c = [...document.querySelectorAll('.piece-card')].slice(0, 2).map((x) => x.getBoundingClientRect()); return { two: Math.abs(c[0].top - c[1].top) < 2 && c[1].left > c[0].right, words: document.querySelector('.pc-level')?.textContent }; });
+    rec(F, 'Lista de canciones en dos columnas en la tablet, con la dificultad en palabras', cols.two && cols.words === 'Fácil', JSON.stringify(cols));
+    await act(p, 'open-piece', 'luces');
+    await p.waitForSelector('#score svg');
+    await act(p, 'atril');
+    await p.waitForSelector('#atril-score svg', { timeout: 20000 });
+    await p.waitForSelector('.at-mode');
+    const at = await S(p, () => {
+      const S0 = window.__mpc.S;
+      const order = S0.pieceShowParsed.order;
+      const notes = [...document.querySelectorAll('#atril-score .abcjs-note')];
+      const colored = notes.filter((n) => getComputedStyle(n.querySelector('path') || n).fill !== 'rgb(42, 33, 80)').length;
+      const first = order.find((n) => !n.rest);
+      const lines = new Set(notes.map((n) => (n.getAttribute('class').match(/abcjs-l(\d+)/) || [])[1])).size;
+      return { drawn: document.querySelectorAll('#atril-score .abcjs-note, #atril-score .abcjs-rest').length, parsed: order.length, colored, notes: notes.length, lines,
+        side: document.querySelector('.at-note')?.textContent.trim(), firstName: first.name, fing: !!document.querySelector('.at-side .sax-fing'),
+        staffH: document.querySelector('#atril-score .abcjs-staff')?.getBoundingClientRect().height || 0 };
+    });
+    rec(F, 'Atril: partitura entera, grande (2 compases por línea), con un color por nota; al lado, la primera nota y su digitación',
+      at.drawn === at.parsed && at.colored === at.notes && at.lines >= 4 && at.side.startsWith(at.firstName) && at.fing && at.staffH > 50, JSON.stringify(at));
+
+    // «Con música»: cuenta, suena y la nota marcada avanza; la línea sube sola
+    await act(p, 'atril-go', 'tempo');
+    const played = await waitFor(p, () => window.__mpc.AT.state === 'play', 20000);
+    const i0 = await S(p, () => window.__mpc.AT.idx);
+    await p.waitForTimeout(9000);
+    const tm = await S(p, () => ({ idx: window.__mpc.AT.idx, bubble: !!document.querySelector('#atril-score .now-bubble'), scroll: document.getElementById('atril-scroll').scrollTop, side: document.querySelector('.at-note')?.textContent.trim(), ov: document.getElementById('at-ov').hidden, playing: window.__mpc.audio.transport.playing }));
+    rec(F, '«Con música»: tras la cuenta suena la canción, la burbuja avanza nota a nota y la línea siguiente sube sola (sin tocar la pantalla)',
+      played && tm.playing && tm.ov && tm.bubble && tm.idx > i0 + 4 && tm.scroll > 40, JSON.stringify({ i0, ...tm }));
+    await act(p, 'atril-stop');
+    await p.waitForTimeout(300);
+
+    // «Te espero»: escucha; con la nota equivocada no avanza; con las buenas llega al final
+    await act(p, 'atril-go', 'espera');
+    await p.waitForTimeout(500);
+    const micTxt = await S(p, () => document.querySelector('.modal')?.textContent || '');
+    if (await p.locator('.modal [data-ok]').count()) await p.click('.modal [data-ok]');
+    const listening = await waitFor(p, () => window.__mpc.AT.state === 'play' && !!window.__mpc.AT.f, 20000);
+    const wrong = await S(p, async () => {
+      const M = window.__mpc;
+      M.AT.sim = true;
+      const want = M.AT.f.current.midi;
+      for (let t = 0; t < 40; t++) { M.atrilFeed({ midi: want + 1, rms: 0.2, t: performance.now() }); await new Promise((r) => setTimeout(r, 16)); }
+      for (let t = 0; t < 4; t++) { M.atrilFeed({ midi: null, rms: 0, t: performance.now() }); await new Promise((r) => setTimeout(r, 16)); }
+      return { pos: M.AT.f.pos, status: document.getElementById('at-status').textContent };
+    });
+    rec(F, '«Te espero»: con una nota equivocada no avanza y le dice cuál ha tocado y cuál busca; el aviso del micro habla de la tablet',
+      listening && wrong.pos === 0 && /Esa es .* Busca/.test(wrong.status) && /tablet/.test(micTxt) && !/móvil/.test(micTxt), JSON.stringify({ ...wrong, micTxt: micTxt.slice(0, 90) }));
+    const fin = await S(p, async () => {
+      const M = window.__mpc;
+      const t0 = performance.now();
+      let n = 0;
+      while (M.AT.f && !M.AT.f.done && n < 200) {
+        const m = M.AT.f.current.midi;
+        for (let t = 0; t < 14; t++) { M.atrilFeed({ midi: m + 12 + 0.2, rms: 0.2, t: performance.now() }); await new Promise((r) => setTimeout(r, 16)); }
+        for (let t = 0; t < 4; t++) { M.atrilFeed({ midi: null, rms: 0, t: performance.now() }); await new Promise((r) => setTimeout(r, 16)); }
+        n++;
+      }
+      await new Promise((r) => setTimeout(r, 400));
+      const kid = await M.db.getMeta('kid');
+      return { n, sec: Math.round((performance.now() - t0) / 100) / 10, state: M.AT.state, stars: M.AT.stars, on: document.querySelectorAll('.stars-won span.on').length, saved: kid?.stars?.luces, done: document.querySelectorAll('#atril-score .abcjs-note.done').length, title: document.querySelector('.at-done h2')?.textContent };
+    });
+    rec(F, '«Te espero»: tocando cada nota (una octava más alta también vale) llega al final, celebra con estrellas y las guarda',
+      fin.state === 'done' && fin.stars >= 2 && fin.on === fin.stars && fin.saved === fin.stars && /Lucía/.test(fin.title || ''), JSON.stringify(fin));
+    await act(p, 'atril-exit');
+    await p.waitForFunction(() => window.__mpc.S.screen === 'pieza');
+    await p.goBack();
+    await p.waitForSelector('.piece-card');
+    const won = await S(p, () => document.querySelector('[data-id="luces"] .pc-won')?.textContent || '');
+    rec(F, 'Las estrellas ganadas salen en la lista de canciones', won.startsWith('★★'), won);
+    rec(F, 'Sin errores de JavaScript', errors.length === 0, errors.join(' | '));
+  } catch (e) {
+    rec(F, 'Recorrido completo', false, e.message.split('\n')[0]);
+    await p.screenshot({ path: join(ROOT, 'test-results', 'fallo_atril.png') }).catch(() => {});
+  } finally { await b.close(); }
+}
+
+const flows = { sync: flowSync, pelicula: flowPelicula, partituras: flowPartituras, sacar: flowSacar, compartir: flowCompartir, casa: flowCasa, buscar: flowBuscar, atril: flowAtril, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
 for (const [k, f] of Object.entries(flows)) if (!only || only === k) await f();
 srv.close();
 

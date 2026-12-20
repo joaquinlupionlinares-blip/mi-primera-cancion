@@ -3,20 +3,22 @@ import { STYLES, getStyle, customStyle, chordOf } from './music/styles.js';
 import { PIECES, CATEGORIES, LEVELS, getPiece } from './music/repertoire.js';
 import { transcribe } from './music/transcribe.js';
 import { forSax, transposePiece, keyAfter, ALTO_SAX } from './music/transpose.js';
-import { fingeringCard } from './app/saxfinger.js';
+import { fingeringCard, saxFingering, fingeringSvg } from './app/saxfinger.js';
+import { mascot } from './app/art.js';
+import { NoteFollower, followTargets, hzToMidi } from './app/follow.js';
 import { monoSlice, detectNotes } from './app/transcriber.js';
 import { parseShared, findLink, tidyTitle, SERVICE_NAME } from './app/songlink.js';
 import { decodePair, srvCall, sliceNotes, sungIn, bestWindow } from './app/homeserver.js';
 import { searchPieces } from './app/search.js';
 import { parseAbc, notesToAbc, keySignature } from './music/abc.js';
-import { mountScore } from './app/score.js';
+import { mountScore, noteColor } from './app/score.js';
 import { parseChord, chordNameEs, NOTE_NAMES } from './music/theory.js';
 import { MixGraph, TEMPOS, barSeconds, stateAt } from './audio/mix.js';
 import { toBuffer, prepareTracks, renderSong, bufferToWav } from './audio/render.js';
 import { audio, ensureAudio, loadStyleSounds, latencySec, runEnhance, setSession } from './app/engine.js';
 import { ensureMic, micTest, headphonesHint, measureSync, deniedHelpHtml } from './app/micflow.js';
 import { keyboardHtml, mountKeyboard } from './app/keyboard.js';
-import { esc, toast, clearToast, modal, confirmBox, askText, closeAllModals, sleep } from './app/ui.js';
+import { esc, toast, clearToast, modal, confirmBox, askText, closeAllModals, sleep, devText } from './app/ui.js';
 import * as db from './store/db.js';
 import { createSong, songStyle, barSec, fitLength, addTrack, addTake, activeTake, setPart, setRhythm, setEnergy, History, KIND } from './song/song.js';
 import { activeLoudness, findIssues, melodyNotes, yin, StableTuner } from './dsp/analysis.js';
@@ -28,7 +30,8 @@ const S = {
   p: { tempo: 'normal', loopBars: 4, part: 0, baseMode: 'base', metronome: true, energy: 0, rhythm: 0, parts: null, take: null, listened: false },
   song: null, history: null, kbLo: 60, hints: true, micChecked: false,
   piece: null, pieceParsed: null, pieceOrig: null, pieceShow: null, pieceShowParsed: null, custom: null, repCat: 'todas', myPieces: null, ed: null, tunerFrom: 'ensayo', trSong: null, srv: null, repQ: '', repWeb: null, afterPair: null,
-  scoreOpts: { names: true, fingers: true, chords: false, big: true },
+  scoreOpts: { names: true, fingers: true, chords: false, big: true, colors: true },
+  kid: { name: '', stars: {} },
 };
 let pzScore = null; // partitura montada
 let kb = null; // teclado montado
@@ -54,9 +57,10 @@ function enter(back = false) {
 }
 app.addEventListener('animationend', (e) => { if (e.target === app) app.classList.remove('enter', 'enter-back'); });
 window.addEventListener('popstate', () => { stopAll(); closeAllModals(); S.screen = backOf(S.screen); render(); enter(true); });
-const backOf = (s) => ({ instrumento: 'home', bases: S.mode === 'ensayar' ? 'instrumento' : 'home', ensayo: 'bases', cancion: 'home', canciones: 'home', afinador: S.tunerFrom, repertorio: 'home', pieza: 'repertorio', editor: 'repertorio', sacar: 'repertorio' }[s] || 'home');
+const backOf = (s) => ({ instrumento: 'home', bases: S.mode === 'ensayar' ? 'instrumento' : 'home', ensayo: 'bases', cancion: 'home', canciones: 'home', afinador: S.tunerFrom, repertorio: 'home', pieza: 'repertorio', atril: 'pieza', editor: 'repertorio', sacar: 'repertorio' }[s] || 'home');
 
 function stopAll() {
+  atrilStop(true);
   audio.transport?.stop();
   if (liveRec) cancelLiveRec();
   S.previewId = null;
@@ -68,22 +72,35 @@ function stopAll() {
 
 function render() {
   pzScore = null;
-  const f = { home, instrumento, bases, ensayo, cancion, canciones, afinador, repertorio, pieza, editor, sacar }[S.screen] || home;
-  app.innerHTML = f();
+  const f = { home, instrumento, bases, ensayo, cancion, canciones, afinador, repertorio, pieza, editor, sacar, atril }[S.screen] || home;
+  app.dataset.screen = S.screen in { home: 1, instrumento: 1, bases: 1, canciones: 1, repertorio: 1, pieza: 1, atril: 1 } ? S.screen : 'otra';
+  app.innerHTML = devText(f());
   after[S.screen]?.();
 }
 const after = {};
 
 // ============================================================ portada
+const totalStars = () => Object.values(S.kid.stars || {}).reduce((a, b) => a + b, 0);
 function home() {
-  return `<div class="home-hero"><div class="notes">🎷🎹🎤</div><h1>Mi Primera Canción</h1><p class="sub">¿Qué te apetece hoy?</p></div>
+  const nm = S.kid.name;
+  const stars = totalStars();
+  return `<div class="home-hero">
+    <div class="hero-mascot">${mascot(118, 'hola')}<span class="bubble-say">${nm ? '¡Vamos a tocar! 🎶' : '¡Hola! Soy Corchi'}</span></div>
+    <div class="hero-text">${nm ? `<button class="hello-name" data-act="hello-edit"><h1>¡Hola, ${esc(nm)}!</h1></button>` : '<h1>Mi Primera Canción</h1>'}
+      <p class="sub">${nm ? '¿Qué tocamos hoy?' : '¿Qué te apetece hoy?'}</p>
+      ${stars ? `<button class="star-chip" data-act="go-repertorio">⭐ ${stars} ${stars === 1 ? 'estrella' : 'estrellas'}</button>` : ''}</div></div>
+  ${nm ? '' : `<div class="card hello-card"><label for="hello-name"><b>¿Cómo te llamas?</b> <span class="sub">Así te saludo cada vez.</span></label>
+    <div class="hello-row"><input id="hello-name" class="textin" maxlength="20" autocomplete="off" enterkeyhint="done" placeholder="Tu nombre"><button class="btn primary" data-act="hello-ok">¡Hola!</button></div></div>`}
   <button class="search search-fake" data-act="go-buscar"><span class="search-ico" aria-hidden="true">🔍</span><span>Busca una canción</span></button>
   <div class="home-big">
-    <button class="btn primary" data-act="go-ensayar"><span class="ico">🎷</span>Ensayar<small>Toca con una base y escúchate</small></button>
-    <button class="btn" data-act="go-repertorio"><span class="ico">🎼</span>Tocar canciones<small>Con partitura y acompañamiento</small></button>
-    <button class="btn" data-act="go-crear"><span class="ico">✨</span>Crear una canción<small>Graba, añade instrumentos y guárdala</small></button>
+    <button class="tile t-play" data-act="go-repertorio"><span class="tile-art">🎼</span><b>Tocar canciones</b><small>La partitura avanza sola</small></button>
+    <button class="tile t-rehearse" data-act="go-ensayar"><span class="tile-art">🎷</span><b>Ensayar</b><small>Toca con una base y escúchate</small></button>
+    <button class="tile t-create" data-act="go-crear"><span class="tile-art">✨</span><b>Crear una canción</b><small>Graba, añade instrumentos y guárdala</small></button>
   </div>
-  <div class="home-links"><button class="btn quiet" data-act="go-canciones"><span class="ico">📁</span> Mis canciones</button></div>
+  <div class="home-links">
+    <button class="btn quiet" data-act="go-canciones"><span class="ico">📁</span> Mis canciones</button>
+    <button class="btn quiet" data-act="go-afinador"><span class="ico">🎯</span> Afinar el saxo</button>
+  </div>
   <button class="adult-link" data-act="adults">Para mayores: ajustes y ayuda</button>`;
 }
 
@@ -515,7 +532,13 @@ function pieceCardHtml(p) {
   return `<button class="piece-card" data-act="open-piece" data-id="${esc(p.id)}">
       <span class="pc-emoji">${p.mine ? '✏️' : catOf(p).emoji}</span>
       <span class="pc-main"><b>${esc(p.title)}</b><small>${esc(p.origin || p.from?.song?.artist || 'Mi melodía')}</small></span>
-      <span class="pc-level" aria-label="${LEVELS[p.level] || ''}">${'⭐'.repeat(p.level || 0)}</span></button>`;
+      ${pieceStarsHtml(p)}<span class="pc-level lv${p.level || 1}">${['', 'Fácil', 'Media', 'Reto'][p.level || 1]}</span></button>`;
+}
+
+/** Estrellas ganadas en el atril con esa canción (de 0 a 3). */
+function pieceStarsHtml(p) {
+  const n = S.kid.stars?.[p.id] || 0;
+  return n ? `<span class="pc-won" aria-label="${n} de 3 estrellas">${'★'.repeat(n)}<i>${'★'.repeat(3 - n)}</i></span>` : '';
 }
 
 /** Lista del repertorio: la categoría elegida o, si hay algo escrito, lo que se encuentra en todas. */
@@ -634,10 +657,12 @@ function pieza() {
   <p class="sub piece-sub">${esc(pc.origin)} · ${LEVELS[pc.level]}${pc.mine ? ' · <button class="linkbtn" data-act="pz-edit">✏️ Editar</button>' : ''}</p>
   ${origLink(pc)}
   ${pc.note ? `<p class="piece-note">💡 ${esc(pc.note)}</p>` : ''}
+  <button class="atril-btn" data-act="atril"><span class="ico">🎼</span><span><b>Modo atril</b><small>Partitura grande que avanza sola: toca ${S.instrument === 'saxo' ? 'sin soltar el saxo' : 'sin usar las manos'}</small></span><span class="go" aria-hidden="true">›</span></button>
   <div class="seg inst-seg">${INSTRUMENTS.map((i) => `<button class="${S.instrument === i.id ? 'sel' : ''}" data-act="pz-inst" data-id="${i.id}"><span class="ico">${i.emoji}</span>${i.id === 'teclado' ? 'En el móvil' : i.name}</button>`).join('')}</div>
   <div class="chips score-tools">
     <button class="chip ${o.names ? 'on' : 'off'}" data-act="sc-opt" data-id="names">🔤 Nombres</button>
     ${S.instrument === 'saxo' ? `<button class="chip ${o.fingers ? 'on' : 'off'}" data-act="sc-opt" data-id="fingers">🎷 Digitaciones</button>` : ''}
+    <button class="chip ${o.colors ? 'on' : 'off'}" data-act="sc-opt" data-id="colors">🌈 Colores</button>
     <button class="chip ${o.chords ? 'on' : 'off'}" data-act="sc-opt" data-id="chords">🎸 Acordes</button>
     <button class="chip ${o.big ? 'on' : 'off'}" data-act="sc-opt" data-id="big">🔍 Grande</button>
   </div>
@@ -676,6 +701,7 @@ after.pieza = async () => {
     const handle = await mountScore(el, S.pieceShow || pc, S.pieceShowParsed || S.pieceParsed, {
       ...S.scoreOpts,
       fingers: false,
+      bubble: true,
       selected: S.p.sel,
       onLine: (k, bpl) => {
         if (liveRec) return;
@@ -709,6 +735,328 @@ function pieceCursor(bar, beat) {
   if (kb && S.hints) {
     const ev = (S.pieceParsed.melody[b] || []).filter((e) => e[0] <= beat + 0.05 && beat < e[0] + e[1]).pop();
     kb.setHints(ev ? new Set([ev[2] % 12]) : null);
+  }
+}
+
+
+// ============================================================ atril: tocar sin soltar el instrumento
+// La tablet en el atril: partitura grande con dos líneas a la vista, la nota que toca resaltada,
+// su digitación al lado y la línea siguiente siempre debajo (no hay que pasar página ni tocar la pantalla).
+// «Te espero»: escucha por el micrófono y avanza cuando suena la nota buena (a su ritmo).
+// «Con música»: suena la canción con la melodía guía y las notas avanzan solas.
+const AT = { sim: false, mode: null, state: 'ready', f: null, raf: 0, an: null, wake: null, unbind: null, prepTimer: 0, size: 0, hintAt: 0, hinted: -1, muteUntil: 0, msgUntil: 0, stars: 0, again: null, idx: -1 };
+
+function kidSave(patch) {
+  S.kid = { ...S.kid, ...patch };
+  db.setMeta('kid', S.kid).catch(() => {});
+}
+
+/** Compases por línea en el atril: pocos y grandes (se lee desde el atril, a un metro). */
+function atrilBpl() {
+  const w = document.getElementById('atril-scroll')?.clientWidth || innerWidth;
+  const base = w < 1150 ? 2 : 3;
+  return base + AT.size;
+}
+
+function atril() {
+  const pc = S.piece;
+  const o = S.scoreOpts;
+  const sizeName = ['Gigante', 'Grande', 'Mediana'][AT.size];
+  return `<div class="atril" id="atril">
+  <div class="at-top">
+    <button class="back" data-act="atril-exit" aria-label="Salir del atril">✕</button>
+    <h1>${esc(pc.title)}</h1>
+    <div class="at-tools">
+      <button class="chip ${o.names ? 'on' : 'off'}" data-act="atril-opt" data-id="names">🔤 Nombres</button>
+      <button class="chip ${o.colors ? 'on' : 'off'}" data-act="atril-opt" data-id="colors">🌈 Colores</button>
+      <button class="chip on" data-act="atril-size">🔍 ${sizeName}</button>
+    </div>
+  </div>
+  <div class="at-main">
+    <div class="at-scroll" id="atril-scroll"><div class="score at-score" id="atril-score"></div></div>
+    <aside class="at-side" id="at-side"></aside>
+  </div>
+  <div class="at-bottom">
+    <div class="at-progress"><i id="at-prog"></i></div>
+    <span class="at-status" id="at-status"></span>
+    <button class="btn at-stop" data-act="atril-stop" id="at-stop" hidden><span class="ico">■</span> Parar</button>
+  </div>
+  <div class="at-ov" id="at-ov"></div>
+  </div>`;
+}
+
+after.atril = async () => {
+  const el = document.getElementById('atril-score');
+  const sc = document.getElementById('atril-scroll');
+  if (!el) return;
+  try {
+    const handle = await mountScore(el, S.pieceShow || S.piece, S.pieceShowParsed || S.pieceParsed, {
+      names: S.scoreOpts.names, colors: S.scoreOpts.colors, chords: false, fingers: false, bpl: atrilBpl(), scrollEl: sc, bubble: true,
+    });
+    if (S.screen !== 'atril') return;
+    pzScore = handle;
+  } catch (e) { el.innerHTML = `<p class="sub center">${esc(e.message)}</p>`; }
+  AT.idx = -1;
+  atrilSide(-1);
+  atrilUi();
+};
+
+/** Panel de al lado: la nota que toca, en grande, con su color y su digitación; y la siguiente. */
+function atrilSide(i) {
+  const side = document.getElementById('at-side');
+  if (!side) return;
+  const show = (S.pieceShowParsed || S.pieceParsed).order;
+  const first = show.findIndex((n) => !n.rest);
+  const k = i < 0 ? first : i;
+  const n = show[k];
+  if (!n || n.rest) return;
+  const nextK = show.findIndex((x, j) => j > k && !x.rest && !x.tiedFrom);
+  const nx = nextK >= 0 ? show[nextK] : null;
+  const sax = !!S.pieceShow;
+  const fg = sax ? saxFingering(n.midi) : null;
+  const oct = sax ? (n.midi >= 74 ? ' agudo' : n.midi < 62 ? ' grave' : '') : '';
+  side.innerHTML = `<div class="at-now-label">${i < 0 ? 'Primera nota' : 'Ahora'}</div>
+    <div class="at-note" style="color:${noteColor(n)}">${esc(n.name)}<small>${oct}</small></div>
+    ${fg ? `<div class="at-fing">${fingeringSvg(fg, { size: 1.5 })}</div>${fg.octava ? '<small class="at-extra">+ llave de octava</small>' : ''}${fg.extra.map((e) => `<small class="at-extra">+ ${esc(e)}</small>`).join('')}` : ''}
+    ${nx ? `<div class="at-next">Después: <b style="color:${noteColor(nx)}">${esc(nx.name)}</b></div>` : '<div class="at-next">¡Es la última!</div>'}`;
+}
+
+function atrilStatus(text, cls = '') {
+  const st = document.getElementById('at-status');
+  if (st) { st.textContent = text; st.className = 'at-status ' + cls; }
+}
+function atrilProgress(x) {
+  const p = document.getElementById('at-prog');
+  if (p) p.style.width = Math.round(Math.max(0, Math.min(1, x)) * 100) + '%';
+}
+
+/** La capa de encima según el momento: elegir cómo, prepararse, o la fiesta del final. */
+function atrilUi() {
+  const ov = document.getElementById('at-ov');
+  if (!ov) return;
+  const stop = document.getElementById('at-stop');
+  if (stop) stop.hidden = !(AT.state === 'play' || AT.state === 'prep');
+  const name = S.kid.name;
+  const sax = S.instrument === 'saxo';
+  if (AT.state === 'play') { ov.hidden = true; ov.innerHTML = ''; return; }
+  ov.hidden = false;
+  if (AT.state === 'ready') {
+    atrilStatus(sax ? 'Pon la tablet en el atril, a la altura de los ojos 👀' : 'Pon la tablet donde la veas bien 👀');
+    atrilProgress(0);
+    const tempoBtns = [['lento', '🐢', 'Lento'], ['normal', '🙂', 'Normal']];
+    ov.innerHTML = `<div class="at-panel">
+      <div class="at-panel-head">${mascot(92, 'hola')}<div><h2>¿Cómo quieres tocar${name ? ', ' + esc(name) : ''}?</h2>
+      <p class="sub">Elige y tendrás tiempo de coger ${sax ? 'el saxo' : 'el instrumento'}. Luego no hace falta tocar la pantalla.</p></div></div>
+      <div class="at-modes">
+        <button class="at-mode m-wait" data-act="atril-go" data-id="espera"><span class="tile-art">👂</span><b>Te espero</b><small>Escucho cada nota y avanzo cuando la toques bien. Sin prisa.</small></button>
+        <button class="at-mode m-tempo" data-act="atril-go" data-id="tempo"><span class="tile-art">🎶</span><b>Con música</b><small>Suena la canción y las notas avanzan solas.</small></button>
+      </div>
+      <div class="at-tempo"><span class="sub">Velocidad con música:</span>${tempoBtns.map(([k, e, l]) => `<button class="chip ${S.p.tempo === k ? 'on' : ''}" data-act="atril-tempo" data-id="${k}">${e} ${l}</button>`).join('')}</div>
+    </div>`;
+    return;
+  }
+  if (AT.state === 'prep') {
+    atrilStatus(AT.mode === 'espera' ? '👂 Preparada…' : '🎶 Preparada…');
+    ov.innerHTML = `<div class="at-panel at-prep">${mascot(110, 'escucha')}<h2>${sax ? '¡Coge tu saxo! 🎷' : '¡Prepárate! 🎵'}</h2><div class="at-count" id="at-count">3</div>
+      <p class="sub" id="at-prep-t">${AT.mode === 'espera' ? 'Cuando acabe la cuenta, toca la primera nota.' : 'Después oirás cuatro golpes y empieza la canción.'}</p></div>`;
+    return;
+  }
+  if (AT.state === 'done') {
+    const n = AT.stars;
+    atrilStatus('¡Canción terminada! 🎉', 'ok');
+    atrilProgress(1);
+    const conf = Array.from({ length: 36 }, (_, k) => `<i style="left:${(k * 37) % 100}%;background:${['#ff7aa2', '#ffc83d', '#5ad1b4', '#8b6bff', '#4fc3f7'][k % 5]};animation-delay:${(k % 9) * 0.12}s;animation-duration:${2.2 + (k % 5) * 0.35}s"></i>`).join('');
+    ov.innerHTML = `<div class="confetti" aria-hidden="true">${conf}</div><div class="at-panel at-done">${mascot(120, 'fiesta')}
+      <h2>${n >= 3 ? '¡Perfecta' : n === 2 ? '¡Muy bien' : '¡Lo has conseguido'}${name ? ', ' + esc(name) : ''}!</h2>
+      <div class="stars-won">${[1, 2, 3].map((k) => `<span class="${k <= n ? 'on' : ''}" style="animation-delay:${0.2 + k * 0.25}s">★</span>`).join('')}</div>
+      <p class="sub">${AT.mode === 'espera' ? (n >= 3 ? 'Casi sin fallos. ¡Eres una crack!' : n === 2 ? 'Unos pocos fallos. La próxima, tres estrellas.' : 'La has tocado entera. Cada vez saldrá mejor.') : 'Has tocado la canción entera con la música. Prueba «Te espero» para ganar más estrellas.'}</p>
+      <div class="at-modes"><button class="btn primary" data-act="atril-again"><span class="ico">🔁</span> Otra vez</button><button class="btn" data-act="atril-exit"><span class="ico">🎼</span> Elegir otra</button></div>
+      ${AT.mode === 'espera' ? '<p class="sub at-hint">…o toca una nota larga y empezamos otra vez 🎷</p>' : ''}</div>`;
+  }
+}
+
+/** Que la pantalla no se apague mientras toca. */
+async function atrilWake() {
+  try { if (!AT.wake && navigator.wakeLock) { AT.wake = await navigator.wakeLock.request('screen'); AT.wake.addEventListener?.('release', () => { AT.wake = null; }); } } catch { AT.wake = null; }
+}
+
+async function atrilStart(mode) {
+  atrilStop();
+  AT.mode = mode;
+  if (mode === 'espera' && !(await ensureMic())) { AT.state = 'ready'; atrilUi(); return; }
+  await ensureAudio();
+  atrilWake();
+  pzScore?.clear(); pzScore?.clearMarks();
+  AT.idx = -1; atrilSide(-1);
+  AT.state = 'prep'; atrilUi();
+  let n = 3;
+  AT.prepTimer = setInterval(() => {
+    n--;
+    const c = document.getElementById('at-count');
+    if (n > 0) { if (c) { c.textContent = String(n); c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; } return; }
+    clearInterval(AT.prepTimer); AT.prepTimer = 0;
+    if (S.screen !== 'atril') return;
+    if (mode === 'tempo') atrilTempoGo(); else atrilListenGo();
+  }, 1000);
+}
+
+/** «Con música»: la canción suena una vez entera, con cuenta de entrada, y la partitura la sigue. */
+async function atrilTempoGo() {
+  const t = audio.transport;
+  const style = practiceStyle();
+  await loadStyleSounds(style);
+  if (S.screen !== 'atril' || AT.state !== 'prep') return;
+  const graph = new MixGraph(audio.ctx, style);
+  graph.output.connect(audio.ctx.destination);
+  const nb = S.pieceParsed.bars.length;
+  S.p.arr = practiceArr();
+  const pt = document.getElementById('at-prep-t');
+  if (pt) pt.textContent = 'Escucha los golpes… ¡y a tocar!';
+  t.start({ graph, style, arr: S.p.arr, bpm: practiceBpm(), fromBar: 0, endBar: nb, ending: true, countIn: 1, metronome: S.p.metronome || S.p.baseMode === 'metro' });
+  AT.unbind = t.on((ev) => {
+    if (S.screen !== 'atril') return;
+    if (ev.type === 'pos' && !ev.waiting) {
+      if (ev.countIn) { const c = document.getElementById('at-count'); if (c && c.textContent !== String(ev.beat + 1)) c.textContent = String(ev.beat + 1); return; }
+      if (ev.ending) return;
+      if (AT.state !== 'play') { AT.state = 'play'; atrilUi(); atrilStatus('🎶 ¡A tocar!'); }
+      pzScore?.setPos(((ev.bar % nb) + nb) % nb, ev.beat + ev.frac);
+      const i = pzScore?.index ?? -1;
+      if (i !== AT.idx && i >= 0) { AT.idx = i; atrilSide(i); }
+      atrilProgress((ev.bar + (ev.beat + ev.frac) / (ev.meter || 4)) / nb);
+    }
+    if (ev.type === 'ended') atrilDone(1);
+  });
+}
+
+/** «Te espero»: escucha y avanza nota a nota cuando suena la buena (en cualquier octava). */
+function atrilListenGo() {
+  const order = S.pieceParsed.order;
+  AT.f = new NoteFollower(followTargets(order));
+  if (!AT.f.targets.length) return;
+  AT.state = 'play'; atrilUi();
+  atrilFocus();
+  atrilStatus('👂 Te escucho… toca la primera nota');
+  AT.hintAt = performance.now() + 7000; AT.hinted = -1;
+  atrilListen((fr) => atrilFeed(fr));
+}
+
+/** Pone el cursor en la nota que toca ahora y actualiza el panel. */
+function atrilFocus() {
+  const cur = AT.f?.current;
+  if (!cur) return;
+  pzScore?.setIndex(cur.i);
+  AT.idx = cur.i;
+  atrilSide(cur.i);
+  atrilProgress(AT.f.pos / AT.f.targets.length);
+}
+
+/** Bucle del micrófono: tono (YIN) y volumen de cada trama. */
+function atrilListen(onFrame) {
+  if (!audio.recorder?.source) return;
+  cancelAnimationFrame(AT.raf);
+  AT.an?.disconnect();
+  const an = audio.ctx.createAnalyser();
+  an.fftSize = 2048;
+  audio.recorder.source.connect(an);
+  AT.an = an;
+  const buf = new Float32Array(2048);
+  const lo = S.instrument === 'saxo' ? 120 : 75;
+  const loop = () => {
+    if (S.screen !== 'atril' || AT.an !== an) return;
+    an.getFloatTimeDomainData(buf);
+    let ss = 0;
+    for (let k = 0; k < buf.length; k++) ss += buf[k] * buf[k];
+    const rms = Math.sqrt(ss / buf.length);
+    const r = rms > 0.006 ? yin(buf, audio.ctx.sampleRate, { fmin: lo, fmax: 1400, threshold: 0.15 }) : null;
+    const midi = r && r.clarity > 0.8 ? hzToMidi(r.freq) : null;
+    if (!AT.sim) onFrame({ midi, rms, t: performance.now() }); // AT.sim: las pruebas simulan lo que se oye
+    AT.raf = requestAnimationFrame(loop);
+  };
+  loop();
+}
+
+/** Una trama de lo que se oye (también la usan las pruebas automáticas para simular que toca). */
+function atrilFeed(fr) {
+  if (S.screen !== 'atril') return null;
+  if (AT.state === 'done') { atrilAgainByNote(fr); return null; }
+  if (AT.state !== 'play' || !AT.f) return null;
+  const now = fr.t ?? performance.now();
+  if (now < AT.muteUntil) return null; // está sonando la pista de ayuda: no es ella
+  const ev = AT.f.push({ ...fr, t: now });
+  const show = (S.pieceShowParsed || S.pieceParsed).order;
+  if (fr.midi != null && now > AT.msgUntil) {
+    const heard = S.pieceShow ? fr.midi + ALTO_SAX : fr.midi;
+    atrilStatus(`👂 Oigo: ${NOTE_NAMES[((Math.round(heard) % 12) + 12) % 12]}`);
+  }
+  if (!ev) {
+    // atascada en una nota: la suena bajito y hace latir la digitación (una vez por nota)
+    if (now > AT.hintAt && AT.hinted !== AT.f.pos) { AT.hinted = AT.f.pos; atrilHint(); }
+    return null;
+  }
+  if (ev.type === 'hit') {
+    pzScore?.mark(ev.i, 'done');
+    AT.hintAt = now + 7000;
+    if (AT.f.done) { atrilDone(AT.f.stars()); return ev; }
+    atrilFocus();
+    return ev;
+  }
+  if (ev.type === 'wrong') {
+    const want = show[AT.f.current.i];
+    const heardPc = S.pieceShow ? (ev.pc + ALTO_SAX) % 12 : ev.pc;
+    atrilStatus(`Esa es ${NOTE_NAMES[heardPc]}. Busca ${want.name} 🎷`, 'warn');
+    AT.msgUntil = now + 1600;
+    document.getElementById('at-side')?.classList.add('pulse');
+    setTimeout(() => document.getElementById('at-side')?.classList.remove('pulse'), 900);
+  }
+  return ev;
+}
+
+/** Ayuda: suena la nota que toca (bajito) y se ignora el micrófono mientras suena. */
+async function atrilHint() {
+  const cur = AT.f?.current;
+  if (!cur) return;
+  const sax = S.instrument === 'saxo' && cur.midi >= 46 && cur.midi <= 82;
+  const inst = sax ? 'sax' : 'piano';
+  AT.muteUntil = performance.now() + 1800;
+  document.getElementById('at-side')?.classList.add('pulse');
+  setTimeout(() => document.getElementById('at-side')?.classList.remove('pulse'), 1600);
+  atrilStatus('🔔 Así suena. ¡Ahora tú!');
+  AT.msgUntil = performance.now() + 2200;
+  try { await audio.bank.load(audio.ctx, [inst]); audio.bank.play(audio.ctx, audio.liveOut, inst, cur.midi, audio.ctx.currentTime + 0.02, 1.1, 0.45, { release: 0.3 }); } catch { /* sin sonido de ayuda */ }
+}
+
+/** En la fiesta del final: una nota larga (más de un segundo, tras un silencio) vuelve a empezar. */
+function atrilAgainByNote(fr) {
+  const a = AT.again || (AT.again = { quiet: false, since: null });
+  if (fr.midi == null || fr.rms < 0.01) { a.quiet = true; a.since = null; return; }
+  if (!a.quiet) return;
+  a.since ??= fr.t;
+  if (fr.t - a.since > 1100) { AT.again = null; atrilStart('espera'); }
+}
+
+function atrilDone(stars) {
+  const keepMic = AT.mode === 'espera';
+  atrilStop(false, keepMic);
+  AT.stars = stars;
+  AT.again = { quiet: false, since: null };
+  const pc = S.piece;
+  const id = S.pieceOrig?.id || pc.id;
+  if (id) kidSave({ stars: { ...S.kid.stars, [id]: Math.max(S.kid.stars[id] || 0, stars) } });
+  AT.state = 'done';
+  atrilUi();
+}
+
+/** Para todo lo del atril. full: también suelta la pantalla encendida. keepMic: sigue escuchando (fiesta). */
+function atrilStop(full = false, keepMic = false) {
+  if (AT.prepTimer) { clearInterval(AT.prepTimer); AT.prepTimer = 0; }
+  AT.unbind?.(); AT.unbind = null;
+  if (audio.transport?.playing) audio.transport.stop();
+  if (!keepMic) { cancelAnimationFrame(AT.raf); AT.an?.disconnect(); AT.an = null; }
+  AT.f = null;
+  if (full) {
+    cancelAnimationFrame(AT.raf); AT.an?.disconnect(); AT.an = null;
+    AT.wake?.release?.().catch(() => {}); AT.wake = null;
+    AT.state = 'ready';
   }
 }
 
@@ -1980,7 +2328,17 @@ const A = {
   'p-metro': () => { S.p.metronome = !S.p.metronome; audio.transport?.setMetronome(S.p.metronome || S.p.baseMode === 'metro'); rerenderPractice(); },
   'p-energy': () => { S.p.energy = S.p.energy ? 0 : 1; liveArr(); rerenderPractice(); },
   'p-rhythm': () => { S.p.rhythm++; liveArr(); rerenderPractice(); },
-  'go-afinador': () => { audio.transport.stop(); S.tunerFrom = S.screen === 'pieza' ? 'pieza' : 'ensayo'; go('afinador'); },
+  'go-afinador': () => { audio.transport.stop(); S.tunerFrom = ['pieza', 'home'].includes(S.screen) ? S.screen : 'ensayo'; go('afinador'); },
+  atril: () => { AT.state = 'ready'; AT.mode = null; S.p.sel = null; document.documentElement.requestFullscreen?.().catch(() => {}); go('atril'); },
+  'atril-go': (el) => atrilStart(el.dataset.id),
+  'atril-stop': () => { atrilStop(); AT.state = 'ready'; atrilUi(); },
+  'atril-again': () => atrilStart(AT.mode || 'espera'),
+  'atril-exit': () => { atrilStop(true); if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); history.back(); },
+  'atril-tempo': (el) => { S.p.tempo = el.dataset.id; atrilUi(); },
+  'atril-opt': (el) => { if (AT.state === 'play') return; S.scoreOpts[el.dataset.id] = !S.scoreOpts[el.dataset.id]; render(); },
+  'atril-size': () => { if (AT.state === 'play') return; AT.size = (AT.size + 1) % 3; render(); },
+  'hello-ok': () => { const v = (document.getElementById('hello-name')?.value || '').trim().slice(0, 20); if (!v) { document.getElementById('hello-name')?.focus(); return; } kidSave({ name: v }); toast(`¡Encantada, ${v}! 🎶`); render(); },
+  'hello-edit': async () => { const v = await askText({ title: '¿Cómo te llamas?', value: S.kid.name, placeholder: 'Tu nombre', ok: '¡Listo!', icon: '👋' }); if (v === null || v === undefined) return; kidSave({ name: String(v).trim().slice(0, 20) }); render(); },
   'tune-ref': (el) => { tunerRef = Number(el.dataset.id); document.querySelectorAll('[data-act=tune-ref]').forEach((b) => b.classList.toggle('sel', b === el)); const f = document.querySelector('.tuner-fing'); if (f) f.innerHTML = fingeringCard(tunerRef); },
   'ref-tone': async () => { await ensureAudio(); await audio.bank.load(audio.ctx, ['sax']); audio.bank.play(audio.ctx, audio.liveOut, 'sax', tunerRef - ALTO_SAX, audio.ctx.currentTime + 0.02, 2.2, 0.75, { release: 0.4 }); },
   'kb-up': () => { S.kbLo = Math.min(72, S.kbLo + 12); remountKb(); },
@@ -2156,6 +2514,10 @@ history.replaceState({ screen: 'home' }, '');
 openShared();
 render();
 firstRun();
+db.getMeta('kid').then((v) => { if (v) { S.kid = { name: v.name || '', stars: v.stars || {} }; if (S.screen === 'home' || S.screen === 'repertorio') render(); } }).catch(() => {});
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.screen === 'atril' && AT.state !== 'ready') atrilWake(); });
+let atrilResize = 0;
+addEventListener('resize', () => { if (S.screen !== 'atril' || AT.state === 'play' || AT.state === 'prep') return; clearTimeout(atrilResize); atrilResize = setTimeout(() => { if (S.screen === 'atril') render(); }, 250); });
 db.getMeta('servidor').then((v) => {
   if (v?.u && v?.k && !S.srv) S.srv = v;
   if (S.screen !== 'sacar') return;
@@ -2206,4 +2568,4 @@ function openShared() {
   history.pushState({ screen: 'sacar' }, '');
 }
 // Ganchos para las pruebas automáticas
-window.__mpc = { S, audio, db, A, render, go, songRecord, finishSongRec, practiceRecord, openSong };
+window.__mpc = { S, audio, db, A, render, go, songRecord, finishSongRec, practiceRecord, openSong, AT, atrilFeed };

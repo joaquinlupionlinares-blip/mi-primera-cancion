@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="560" viewBox="0 0 560 560">
+  <!-- Fondo de Mi Primera Canción: garabatos de instrumentos y notas en colores suaves. Dibujo original. -->
+  <defs>
+    <g id="corchea"><ellipse cx="0" cy="0" rx="11" ry="8" transform="rotate(-22)"/><path d="M9 -3 V-46 Q 22 -38 26 -24" fill="none" stroke-width="5" stroke-linecap="round"/></g>
+    <g id="doble"><ellipse cx="0" cy="0" rx="10" ry="7.5" transform="rotate(-22)"/><ellipse cx="38" cy="-8" rx="10" ry="7.5" transform="rotate(-22 38 -8)"/>
+      <path d="M8 -3 V-44 L46 -52 V-11" fill="none" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="M8 -36 L46 -44" fill="none" stroke-width="5" stroke-linecap="round"/></g>
+    <g id="estrella"><path d="M0 -14 L4 -4.5 L14 -4.3 L6 2 L9 12 L0 6.2 L-9 12 L-6 2 L-14 -4.3 L-4 -4.5 Z" stroke-linejoin="round"/></g>
+    <g id="brillo"><path d="M0 -10 Q 1.5 -1.5 10 0 Q 1.5 1.5 0 10 Q -1.5 1.5 -10 0 Q -1.5 -1.5 0 -10 Z"/></g>
+    <g id="corazon"><path d="M0 9 C -14 0 -12 -12 -4 -11 C -1.5 -10.5 0 -8 0 -6 C 0 -8 1.5 -10.5 4 -11 C 12 -12 14 0 0 9 Z"/></g>
+  </defs>
+  <g opacity="0.62" stroke-linecap="round" stroke-linejoin="round">
+    <!-- corcheas y dobles -->
+    <g fill="#b9a7ff" stroke="#b9a7ff"><use href="#corchea" x="56" y="86"/><use href="#corchea" x="470" y="300" transform="rotate(12 470 300)"/><use href="#corchea" x="250" y="520"/></g>
+    <g fill="#ffa8bf" stroke="#ffa8bf"><use href="#doble" x="300" y="78" transform="rotate(-8 300 78)"/><use href="#doble" x="40" y="420" transform="rotate(10 40 420)"/></g>
+    <g fill="#8fdcc8" stroke="#8fdcc8"><use href="#corchea" x="170" y="300" transform="rotate(-14 170 300)"/><use href="#doble" x="420" y="520" transform="rotate(-6 420 520)"/></g>
+
+    <!-- clave de sol -->
+    <path transform="translate(110 200) scale(1.05)" fill="none" stroke="#9cc4ff" stroke-width="5"
+      d="M6 34 C -14 34 -14 6 4 4 C 26 2 30 30 10 40 C -16 52 -30 22 -12 2 C 2 -14 16 -26 14 -44 C 13 -56 2 -56 0 -44 C -2 -30 4 10 8 54 C 10 70 -6 74 -10 64"/>
+    <circle cx="99.5" cy="267" r="5" fill="#9cc4ff"/>
+
+    <!-- saxofón -->
+    <g transform="translate(370 150) rotate(14)" fill="none" stroke="#ffc861" stroke-width="5">
+      <path d="M-6 -62 L6 -66 Q 20 -68 24 -54 L24 34 Q 24 60 46 60 Q 68 60 68 38 L68 22"/>
+      <path d="M56 22 Q 68 10 82 22" />
+      <circle cx="24" cy="-30" r="4" fill="#ffc861"/><circle cx="24" cy="-14" r="4" fill="#ffc861"/><circle cx="24" cy="2" r="4" fill="#ffc861"/><circle cx="24" cy="18" r="4" fill="#ffc861"/>
+    </g>
+
+    <!-- piano -->
+    <g transform="translate(400 380) rotate(-10)" stroke="#c3b4ff" stroke-width="4">
+      <rect x="0" y="0" width="96" height="54" rx="8" fill="#ffffff" fill-opacity=".6"/>
+      <path d="M24 0 V54 M48 0 V54 M72 0 V54" fill="none"/>
+      <rect x="17" y="0" width="12" height="30" rx="3" fill="#c3b4ff"/><rect x="41" y="0" width="12" height="30" rx="3" fill="#c3b4ff"/><rect x="65" y="0" width="12" height="30" rx="3" fill="#c3b4ff"/>
+    </g>
+
+    <!-- auriculares -->
+    <g transform="translate(230 186) rotate(8)" fill="none" stroke="#ffa8bf" stroke-width="5">
+      <path d="M-30 10 C -30 -32 30 -32 30 10"/>
+      <rect x="-38" y="4" width="14" height="24" rx="6" fill="#ffa8bf"/><rect x="24" y="4" width="14" height="24" rx="6" fill="#ffa8bf"/>
+    </g>
+
+    <!-- tambor -->
+    <g transform="translate(320 300) rotate(-6)" fill="none" stroke="#8fdcc8" stroke-width="4.5">
+      <ellipse cx="0" cy="0" rx="34" ry="11"/><path d="M-34 0 V30 Q 0 46 34 30 V0"/>
+      <path d="M-34 8 L-16 34 L0 10 L16 36 L34 8"/>
+      <path d="M-46 -34 L-10 -6 M44 -36 L12 -6"/>
+    </g>
+
+    <!-- micrófono -->
+    <g transform="translate(120 520) rotate(-24)" stroke="#9cc4ff" stroke-width="4.5">
+      <circle cx="0" cy="-20" r="14" fill="#9cc4ff" fill-opacity=".45"/><path d="M0 -6 V30" fill="none"/><path d="M-10 30 H10" fill="none"/>
+    </g>
+
+    <!-- pentagrama ondulado con notas -->
+    <g fill="none" stroke="#e8c4ff" stroke-width="2.4" transform="translate(0 0)">
+      <path d="M150 400 Q 210 380 270 400 T 390 400"/><path d="M150 410 Q 210 390 270 410 T 390 410"/><path d="M150 420 Q 210 400 270 420 T 390 420"/><path d="M150 430 Q 210 410 270 430 T 390 430"/><path d="M150 440 Q 210 420 270 440 T 390 440"/>
+    </g>
+    <g fill="#d7a8ff"><ellipse cx="190" cy="405" rx="7" ry="5.5" transform="rotate(-20 190 405)"/><ellipse cx="240" cy="402" rx="7" ry="5.5" transform="rotate(-20 240 402)"/><ellipse cx="300" cy="420" rx="7" ry="5.5" transform="rotate(-20 300 420)"/><ellipse cx="350" cy="426" rx="7" ry="5.5" transform="rotate(-20 350 426)"/></g>
+
+    <!-- estrellas, brillos y corazones -->
+    <g fill="#ffd27a" stroke="#ffd27a" stroke-width="2"><use href="#estrella" x="200" y="64"/><use href="#estrella" x="510" y="420" transform="scale(1)"/><use href="#estrella" x="40" y="250"/></g>
+    <g fill="#ffb3c7"><use href="#brillo" x="128" y="36"/><use href="#brillo" x="520" y="64"/><use href="#brillo" x="280" y="246"/><use href="#brillo" x="70" y="340"/></g>
+    <g fill="#b9e6ff"><use href="#brillo" x="470" y="230"/><use href="#brillo" x="190" y="470"/><use href="#brillo" x="360" y="476"/></g>
+    <g fill="#ffa8bf"><use href="#corazon" x="440" y="70"/><use href="#corazon" x="260" y="350"/></g>
+    <g fill="#c3b4ff"><circle cx="90" cy="150" r="4"/><circle cx="330" cy="200" r="3.5"/><circle cx="520" cy="160" r="4"/><circle cx="180" cy="370" r="3.5"/><circle cx="500" cy="500" r="4"/><circle cx="20" cy="520" r="3.5"/></g>
+  </g>
+</svg>
