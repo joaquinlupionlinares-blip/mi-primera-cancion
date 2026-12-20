@@ -13,7 +13,7 @@ const songs = await p.evaluate(async () => (await window.__mpc.db.listSongs()).m
 console.log('songs', songs);
 await p.click('[data-act=go-ensayar]');
 await p.screenshot({ path: 'test-results/instrumento.png' });
-await p.click('[data-act=pick-inst][data-id=violin]');
+await p.click('[data-act=pick-inst][data-id=saxo]');
 await p.click('[data-act=preview][data-id=pelicula]');
 await p.waitForTimeout(4000);
 console.log('playing', await p.evaluate(() => window.__mpc.audio.transport.playing));

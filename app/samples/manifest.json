@@ -707,6 +707,142 @@
      }
     ]
    }
+  },
+  "sax": {
+   "layers": {
+    "f": [
+     {
+      "midi": 49,
+      "file": "sax/f_49.mp3"
+     },
+     {
+      "midi": 51,
+      "file": "sax/f_51.mp3"
+     },
+     {
+      "midi": 53,
+      "file": "sax/f_53.mp3"
+     },
+     {
+      "midi": 55,
+      "file": "sax/f_55.mp3"
+     },
+     {
+      "midi": 57,
+      "file": "sax/f_57.mp3"
+     },
+     {
+      "midi": 59,
+      "file": "sax/f_59.mp3"
+     },
+     {
+      "midi": 61,
+      "file": "sax/f_61.mp3"
+     },
+     {
+      "midi": 63,
+      "file": "sax/f_63.mp3"
+     },
+     {
+      "midi": 65,
+      "file": "sax/f_65.mp3"
+     },
+     {
+      "midi": 67,
+      "file": "sax/f_67.mp3"
+     },
+     {
+      "midi": 69,
+      "file": "sax/f_69.mp3"
+     },
+     {
+      "midi": 71,
+      "file": "sax/f_71.mp3"
+     },
+     {
+      "midi": 73,
+      "file": "sax/f_73.mp3"
+     },
+     {
+      "midi": 75,
+      "file": "sax/f_75.mp3"
+     },
+     {
+      "midi": 77,
+      "file": "sax/f_77.mp3"
+     },
+     {
+      "midi": 79,
+      "file": "sax/f_79.mp3"
+     }
+    ],
+    "p": [
+     {
+      "midi": 49,
+      "file": "sax/p_49.mp3"
+     },
+     {
+      "midi": 51,
+      "file": "sax/p_51.mp3"
+     },
+     {
+      "midi": 53,
+      "file": "sax/p_53.mp3"
+     },
+     {
+      "midi": 55,
+      "file": "sax/p_55.mp3"
+     },
+     {
+      "midi": 57,
+      "file": "sax/p_57.mp3"
+     },
+     {
+      "midi": 59,
+      "file": "sax/p_59.mp3"
+     },
+     {
+      "midi": 61,
+      "file": "sax/p_61.mp3"
+     },
+     {
+      "midi": 63,
+      "file": "sax/p_63.mp3"
+     },
+     {
+      "midi": 65,
+      "file": "sax/p_65.mp3"
+     },
+     {
+      "midi": 67,
+      "file": "sax/p_67.mp3"
+     },
+     {
+      "midi": 69,
+      "file": "sax/p_69.mp3"
+     },
+     {
+      "midi": 71,
+      "file": "sax/p_71.mp3"
+     },
+     {
+      "midi": 73,
+      "file": "sax/p_73.mp3"
+     },
+     {
+      "midi": 75,
+      "file": "sax/p_75.mp3"
+     },
+     {
+      "midi": 77,
+      "file": "sax/p_77.mp3"
+     },
+     {
+      "midi": 79,
+      "file": "sax/p_79.mp3"
+     }
+    ]
+   }
   }
  },
  "perc": {

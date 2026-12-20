@@ -1,8 +1,10 @@
-"""Genera la toma de violín de la canción de ejemplo con muestras reales de VSCO 2 CE (CC0).
-
+"""Genera la toma de la canción de ejemplo con muestras reales.
+Saxofón alto (por defecto): muestras de la Universidad de Iowa ya preparadas en app/samples/sax (tools/prepare_sax.py).
+Violín (--violin): VSCO 2 CE (CC0), como la primera versión.
 Melodía original (la misma que la «Melodía de ejemplo» de De película), dos vueltas de 8 compases a 76 ppm.
-Uso: .venv/Scripts/python tools/make_example.py
+Uso: server/.venv/Scripts/python tools/make_example.py [--violin]
 """
+import sys
 import json, os, glob, re, subprocess
 import numpy as np
 from scipy.io import wavfile
@@ -35,13 +37,27 @@ def name_midi(n):
     m = re.match(r"([A-G])(#?)(\d)", n)
     return 12 * (int(m.group(3)) + 1) + {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}[m.group(1)] + (1 if m.group(2) else 0)
 
+def load_mp3(path):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, dtype=np.float32).astype(np.float64)
+    pk = np.abs(x).max() + 1e-12
+    on = int(np.argmax(np.abs(x) > pk * 0.01))
+    return x[max(0, on - 64):] / pk
+
 def main():
+    violin = "--violin" in sys.argv
     samples = {}
-    for f in glob.glob(os.path.join(ROOT, "raw", "vsco2", "violin_solo", "*.wav")):
-        b = os.path.basename(f)
-        m = re.search(r"ArcoVib_([A-G]#?\d)_(p|f)", b)
-        if m and not (m.group(1) == "G3" and m.group(2) == "p"):
-            samples.setdefault(m.group(2), {})[name_midi(m.group(1))] = load(f)
+    if violin:
+        for f in glob.glob(os.path.join(ROOT, "raw", "vsco2", "violin_solo", "*.wav")):
+            b = os.path.basename(f)
+            m = re.search(r"ArcoVib_([A-G]#?\d)_(p|f)", b)
+            if m and not (m.group(1) == "G3" and m.group(2) == "p"):
+                samples.setdefault(m.group(2), {})[name_midi(m.group(1))] = load(f)
+    else:
+        for f in glob.glob(os.path.join(ROOT, "app", "samples", "sax", "*.mp3")):
+            m = re.match(r"(p|f)_(\d+)\.mp3", os.path.basename(f))
+            if m:
+                samples.setdefault(m.group(1), {})[int(m.group(2))] = load_mp3(f)
     beat = 60 / BPM
     notes = []
     for rep, mel in enumerate([MEL, MEL2]):
@@ -63,7 +79,7 @@ def main():
         idx = idx[idx < len(x) - 1]
         seg = np.interp(idx, np.arange(len(x)), x)
         env = np.ones(len(seg))
-        a = int(0.03 * SR); r = int(0.14 * SR)
+        a = int((0.03 if violin else 0.04) * SR); r = int(0.14 * SR)
         env[:a] = np.linspace(0, 1, a)
         env[-r:] *= np.linspace(1, 0, r) ** 1.5
         # fraseo: crescendo/diminuendo suave dentro de la nota
@@ -75,11 +91,13 @@ def main():
     out *= 10 ** (-6 / 20) / np.abs(out).max()
     os.makedirs(os.path.join(ROOT, "app", "example"), exist_ok=True)
     pcm = (out * 32767).astype(np.int16).tobytes()
-    dest = os.path.join(ROOT, "app", "example", "violin.mp3")
+    audio_name = "violin.mp3" if violin else "saxo.mp3"
+    dest = os.path.join(ROOT, "app", "example", audio_name)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-", "-codec:a", "libmp3lame", "-b:a", "128k", dest], input=pcm, check=True)
-    meta = {"title": "Canción de ejemplo 🎻", "styleId": "pelicula", "parts": ["piano", "chelo", "cuerdas", "ritmo"], "bars": 16,
-            "audio": "violin.mp3", "lead": LEAD, "startSec": -LEAD, "bpm": BPM,
-            "nota": "Melodía original; violín montado con muestras de VSCO 2 CE (CC0)."}
+    meta = {"title": "Canción de ejemplo " + ("🎻" if violin else "🎷"), "styleId": "pelicula", "parts": ["piano", "chelo", "cuerdas", "ritmo"], "bars": 16,
+            "audio": audio_name, "kind": "violin" if violin else "saxo", "lead": LEAD, "startSec": -LEAD, "bpm": BPM,
+            "nota": ("Melodía original; violín montado con muestras de VSCO 2 CE (CC0)." if violin else
+                     "Melodía original; saxofón alto montado con muestras de la Universidad de Iowa (uso sin restricciones).")}
     json.dump(meta, open(os.path.join(ROOT, "app", "example", "ejemplo.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("ok", round(len(out) / SR, 1), "s", os.path.getsize(dest) // 1024, "KB")
 

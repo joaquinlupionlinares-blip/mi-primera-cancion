@@ -10,6 +10,8 @@ import { activeLoudness } from './analysis.js';
 export const PRESETS = {
   voz: { hp: 80, hpOrder: 2, nfft: 1024, over: 1.4, floorDb: -15, releaseMs: 80, level: true, presence: true },
   violin: { hp: 110, hpOrder: 2, nfft: 2048, over: 1.25, floorDb: -12, releaseMs: 150, level: false, presence: false },
+  // saxo alto: la nota más grave real es Re♭3 (139 Hz)
+  saxo: { hp: 100, hpOrder: 2, nfft: 2048, over: 1.25, floorDb: -12, releaseMs: 150, level: false, presence: false },
   piano: { hp: 30, hpOrder: 2, nfft: 4096, over: 1.15, floorDb: -11, releaseMs: 350, level: false, presence: false },
 };
 
@@ -218,7 +220,7 @@ export function softLimit(x, sr, ceil = 0.89) {
  * Tratamiento completo.
  * @param {Float32Array} x  toma original (no se modifica)
  * @param {number} sr
- * @param {'voz'|'violin'|'piano'} kind
+ * @param {'voz'|'saxo'|'violin'|'piano'} kind
  * @returns {{ y: Float32Array, report: object }}
  */
 export function enhance(x, sr, kind, { cleanOnly = false } = {}) {

@@ -1,22 +1,22 @@
 # Pruebas de punta a punta (navegadores de escritorio con perfil de móvil)
 
-Generado: 2026-12-19T10:59:22.410Z · `node tests/e2e/run.mjs`
+Generado: 2026-12-20T06:50:37.134Z · `node tests/e2e/run.mjs`
 
-**87 de 87 comprobaciones superadas.** Chromium emula un Pixel 7 (motor de Chrome para Android); WebKit emula un iPhone 13 (motor de Safari). No sustituyen a los móviles reales.
+**89 de 89 comprobaciones superadas.** Chromium emula un Pixel 7 (motor de Chrome para Android); WebKit emula un iPhone 13 (motor de Safari). No sustituyen a los móviles reales.
 
 | Recorrido | Comprobación | Resultado | Detalle |
 |---|---|---|---|
-| Chromium · Sincronía | Cada golpe del intérprete perfecto cae en su pulso (desvío constante = latencia interna del bucle de prueba) | ✅ | 16 golpes, desvío medio 10.8 ms, dispersión 0.9 ms |
+| Chromium · Sincronía | Cada golpe del intérprete perfecto cae en su pulso (desvío constante = latencia interna del bucle de prueba) | ✅ | 16 golpes, desvío medio 10.9 ms, dispersión 0.8 ms |
 | Chromium · Sincronía | Sin errores de JavaScript | ✅ |  |
 | Chromium · De película | Portada con Ensayar, Crear una canción y Mis canciones | ✅ |  |
-| Chromium · De película | Canción de ejemplo editable creada al primer uso | ✅ | Canción de ejemplo 🎻, 53.5 s de violín |
+| Chromium · De película | Canción de ejemplo editable creada al primer uso, con saxofón | ✅ | Canción de ejemplo 🎷, 53.5 s de saxo |
 | Chromium · De película | Preescucha de la base con un toque | ✅ |  |
 | Chromium · De película | Más lento baja el tempo sin cambiar el tono (secuenciado) | ✅ | Compases 1–4 · 🐢 Más lento |
 | Chromium · De película | Ensaya 4 compases en bucle con cuenta de entrada | ✅ | {"playing":true,"bpm":57,"loop":{"start":0,"end":4},"countIn":true} |
 | Chromium · De película | Cambio de velocidad en marcha aplicado en el compás siguiente | ✅ |  |
 | Chromium · De película | Prueba de micro completada y procesado real consultado | ✅ | eco=false ruido=false ganancia=false sr=44100 |
 | Chromium · De película | Sugiere auriculares y permite escuchar una prueba | ✅ |  |
-| Chromium · De película | Escucharme graba una vuelta (cuenta de entrada fuera) | ✅ | {"startSec":-0.3,"dur":17.203145833333334,"bpm":57,"loop":{"start":0,"end":4},"sr":48000} |
+| Chromium · De película | Escucharme graba una vuelta (cuenta de entrada fuera) | ✅ | {"startSec":-0.3,"dur":17.187479166666666,"bpm":57,"loop":{"start":0,"end":4},"sr":48000} |
 | Chromium · De película | Se escucha la toma con la base | ✅ |  |
 | Chromium · De película | Usar en mi canción conserva toma, base, velocidad y punto de inicio | ✅ | {"bpm":57,"style":"pelicula","tracks":1,"start":-0.3,"bars":8} |
 | Chromium · De película | Añadir coros entra en el siguiente compás | ✅ | {"bar":2,"part":"coros","on":true} siguiente=2 |
@@ -25,28 +25,30 @@ Generado: 2026-12-19T10:59:22.410Z · `node tests/e2e/run.mjs`
 | Chromium · De película | Probar otra versión conserva la toma anterior | ✅ | Versión 1 / Versión 2 |
 | Chromium · De película | Deshacer vuelve a la versión anterior | ✅ |  |
 | Chromium · De película | Rehacer | ✅ |  |
-| Chromium · De película | Mejorar sonido: compara original/mejorado y conserva el original | ✅ | filtro de graves 110 Hz, reducción de ruido 100 % (contraste 38 dB) |
-| Chromium · De película | Descarga un único WAV estéreo reproducible y sin saturar | ✅ | Mi primera prueba.wav, 41.6 s, pico -2.9 dBFS (antes de ajustar: -2.9) |
-| Chromium · De película | Tras recargar, la canción sigue en Mis canciones | ✅ | Mi primera prueba / Canción de ejemplo 🎻 |
-| Chromium · De película | Continúa el proyecto: pistas, versiones, tomas originales y capas | ✅ | {"tracks":2,"takes":2,"audio":825751,"coros":true} |
+| Chromium · De película | Mejorar sonido: compara original/mejorado y conserva el original | ✅ | filtro de graves 100 Hz, reducción de ruido 100 % (contraste 43 dB) |
+| Chromium · De película | Descarga un único WAV estéreo reproducible y sin saturar | ✅ | Mi primera prueba.wav, 41.6 s, pico -3.4 dBFS (antes de ajustar: -3.4) |
+| Chromium · De película | Tras recargar, la canción sigue en Mis canciones | ✅ | Mi primera prueba / Canción de ejemplo 🎷 |
+| Chromium · De película | Continúa el proyecto: pistas, versiones, tomas originales y capas | ✅ | {"tracks":2,"takes":2,"audio":824999,"coros":true} |
 | Chromium · De película | Sin errores de JavaScript | ✅ |  |
 | Chromium · Partituras | Repertorio grande con canciones de estilo actual | ✅ | 40 canciones, 13 de estilo actual |
-| Chromium · Partituras | Partitura dibujada con todas las notas, nombres y dedos | ✅ | {"drawn":49,"parsed":49,"fingers":49,"names":49} |
+| Chromium · Partituras | Partitura para saxo alto: todas las notas con su nombre, escritas 9 semitonos por encima de lo que suena, en tono fácil y en su registro | ✅ | {"drawn":49,"parsed":49,"names":49,"plus9":true,"key":"G","sounds":"Bb","lo":62,"hi":88,"keyTxt":"🎷 Escrita para saxofón alto · en tu saxo, Sol mayor"} |
+| Chromium · Partituras | Digitaciones de saxofón de las notas de la canción | ✅ | Re · Fa♯ · Sol · La · Si · Do · Re agudo · Mi agudo · Fa♯ agudo · Sol agudo · La agudo · Si agudo · Do agudo · Re agudo · Mi agudo |
 | Chromium · Partituras | Suena con base y melodía guía, y la nota que suena se marca en la partitura | ✅ | {"playing":true,"parts":["piano","chelo","cuerdas","ritmo","guia"],"bpm":66,"meter":4} |
 | Chromium · Partituras | Más lento también en las partituras | ✅ |  |
 | Chromium · Partituras | Tocar una línea la elige para repetirla | ✅ | {"start":2,"end":4} |
 | Chromium · Partituras | Grabarse con la partitura a la vista | ✅ |  |
 | Chromium · Partituras | Usar en mi canción conserva la canción, sus acordes y su melodía (apagada) | ✅ | {"title":"Canon de Pachelbel (tema)","piece":"canon","bars":13,"guia":false,"melody":true,"tracks":1} |
-| Chromium · Partituras | Escribir mi melodía: partitura al momento, acordes automáticos y se puede tocar | ✅ | {"edDrawn":7,"n":1,"title":"Mi canción del cole","notes":7,"screen":"pieza","chords":2} |
+| Chromium · Partituras | Afinador del saxofón: dice la nota que oye, con notas de referencia y su digitación | ✅ | {"title":"🎯 Afinar el saxofón","note":"Do♯","refs":5,"fing":true} |
+| Chromium · Partituras | Escribir mi melodía en notas de saxo: partitura al momento, acordes automáticos, se guarda sin cambiar de tono y se puede tocar | ✅ | {"edDrawn":7,"n":1,"title":"Mi canción del cole","notes":7,"for":"saxo","key":"Eb","shown":"C","screen":"pieza","chords":2} |
 | Chromium · Partituras | Mis melodías siguen ahí tras cerrar y abrir | ✅ |  |
 | Chromium · Partituras | Sin errores de JavaScript | ✅ |  |
 | Chromium · Sacar la partitura | Explica cómo traer una canción de Spotify o YouTube Music y que nada sale del móvil | ✅ |  |
 | Chromium · Sacar la partitura | Abre un archivo de audio y deja elegir el trozo | ✅ | {"step":"trim","len":12,"mode":"mix"} |
-| Chromium · Sacar la partitura | Saca la melodía, la pasa a una tonalidad fácil y la abre en el editor con aviso de borrador | ✅ | 12 s · 14/14 notas iguales · 14 notas · D · 100 bpm · de Do mayor a Re mayor |
-| Chromium · Sacar la partitura | Tocar una nota de la partitura la elige; el teclado y la duración la cambian | ✅ | elegida 2 · {"midi":69,"d":1} → {"midi":60,"d":2} |
+| Chromium · Sacar la partitura | Saca la melodía, la pasa a una tonalidad fácil y la abre en el editor con aviso de borrador | ✅ | 13 s · 14/14 notas iguales · 14 notas · C · 100 bpm · de Do mayor a Mi♭ mayor |
+| Chromium · Sacar la partitura | Tocar una nota de la partitura la elige; el teclado y la duración la cambian | ✅ | elegida 2 · {"midi":79,"d":1} → {"midi":60,"d":2} |
 | Chromium · Sacar la partitura | Borrar una nota y mover las rayas de compás | ✅ | 14 → 13 notas · primera: {"midi":null,"d":1} |
 | Chromium · Sacar la partitura | Se guarda en Mis melodías con acordes y se puede tocar | ✅ | {"n":1,"title":"Estrellita sacada","origin":"Sacada de una canción · solo en este móvil","from":true,"chords":4} |
-| Chromium · Sacar la partitura | Cantarla con el micro: graba, deja elegir el trozo y saca notas | ✅ | {"mode":"solo","len":9,"screen":"editor","notes":19} |
+| Chromium · Sacar la partitura | Cantarla con el micro: graba, deja elegir el trozo y saca notas | ✅ | {"mode":"solo","len":9,"screen":"editor","notes":8} |
 | Chromium · Sacar la partitura | Cantarla encima: suena el trozo, se graba la voz y se saca como voz sola | ✅ | {"kind":"encima","mode":"solo","len":13} |
 | Chromium · Sacar la partitura | Sin errores de JavaScript | ✅ |  |
 | Chromium · Compartir desde Spotify o YouTube Music | El manifiesto se ofrece para «Compartir» en Android (title, text y url) | ✅ | {"title":"st","text":"sx","url":"su"} |
@@ -58,7 +60,7 @@ Generado: 2026-12-19T10:59:22.410Z · `node tests/e2e/run.mjs`
 | Chromium · Compartir desde Spotify o YouTube Music | Sin errores de JavaScript | ✅ |  |
 | Chromium · El ordenador de casa | El QR del ordenador empareja el móvil y la clave desaparece de la barra de direcciones | ✅ | {"hash":"","u":"http://127.0.0.1:41995"} |
 | Chromium · El ordenador de casa | Al compartir, el ordenador de casa empieza solo (sin tocar nada ni abrir YouTube), enseña el progreso y propone el trozo donde más se canta | ✅ | {"start":40,"len":30,"sent":{"url":"https://open.spotify.com/track/0yLdNVWF3Srea0uzk55zFn?si=prueba","titulo":"Flowers","artista":"Miley Cyrus"}} |
-| Chromium · El ordenador de casa | Escribe la partitura con las notas del ordenador, el nombre y el enlace de la canción | ✅ | 14/14 notas · 100 bpm · D · desde 40 s |
+| Chromium · El ordenador de casa | Escribe la partitura con las notas del ordenador, el nombre y el enlace de la canción | ✅ | 14/14 notas · 100 bpm · C · desde 40 s |
 | Chromium · El ordenador de casa | Si la clave no vale pide volver a conectar; si el ordenador está apagado lo dice y deja reintentar | ✅ | El ordenador de casa no reconoce este móvil. Vuelv / El ordenador de casa no responde. Puede que esté apagado o d |
 | Chromium · El ordenador de casa | Desconectar y conectar pegando el código: sigue sola con la canción que esperaba | ✅ | {"gone":null,"badCode":"Ese código no vale. Cópialo ot","sent":"https://open.spotify.com/track/0yLdNVWF3Srea0uzk55zFn?si=prueba"} |
 | Chromium · El ordenador de casa | Con un enlace de YouTube esperando, conectar con el QR saca su partitura sin más pasos (app recién abierta o ya abierta) | ✅ | {"screen":"sacar","hash":"","sentQr":"https://www.youtube.com/watch?v=AbCdEfGhIjK","qr2":true,"sent2":"https://youtu.be/ZyXwVuTsRqP"} |
@@ -89,7 +91,7 @@ Generado: 2026-12-19T10:59:22.410Z · `node tests/e2e/run.mjs`
 | Chromium · Seis bases | latina suave: se mezcla sin saturar | ✅ | pico -2.6 dBFS, RMS -19.9 dBFS, 24.2 s |
 | Chromium · Seis bases | latina con más energía: se mezcla sin saturar | ✅ | pico -1.6 dBFS, RMS -18.1 dBFS, 24.2 s |
 | Chromium · Seis bases | Sin errores de JavaScript | ✅ |  |
-| Chromium · Mezcla y ejemplo | El violín destaca sobre la base (auriculares) | ✅ | 4.4 dB por encima de la base |
-| Chromium · Mezcla y ejemplo | El violín destaca sobre la base (altavoz de móvil simulado) | ✅ | 6.5 dB |
-| Chromium · Mezcla y ejemplo | Canción de ejemplo exportada sin saturar | ✅ | entrega/Cancion_de_ejemplo.wav · 56.8 s · pico -2.4 dBFS (render -2.4) · RMS -18.0 dBFS |
+| Chromium · Mezcla y ejemplo | El saxofón destaca sobre la base (auriculares) | ✅ | 4.7 dB por encima de la base |
+| Chromium · Mezcla y ejemplo | El saxofón destaca sobre la base (altavoz de móvil simulado) | ✅ | 6.8 dB |
+| Chromium · Mezcla y ejemplo | Canción de ejemplo exportada sin saturar | ✅ | entrega/Cancion_de_ejemplo.wav · 56.8 s · pico -2.9 dBFS (render -2.9) · RMS -17.7 dBFS |
 | Chromium · Mezcla y ejemplo | Sin errores de JavaScript | ✅ |  |

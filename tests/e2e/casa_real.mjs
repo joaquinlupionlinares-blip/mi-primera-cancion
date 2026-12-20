@@ -41,13 +41,13 @@ try {
   await act('tr-srv-go');
   await p.waitForFunction(() => window.__mpc.S.screen === 'editor' && !!document.querySelector('#score svg'), null, { timeout: 30000 });
   await shot('borrador', false);
-  const ed = await p.evaluate(() => { const e = window.__mpc.S.ed; return { title: e.title, key: e.key, bpm: e.bpm, n: e.notes.filter((x) => x.midi !== null).length, bars: Math.ceil(e.notes.reduce((a, x) => a + x.d, 0) / e.meter), from: e.from }; });
+  const ed = await p.evaluate(() => { const e = window.__mpc.S.ed; return { title: e.title, key: e.key, bpm: e.bpm, n: e.notes.filter((x) => x.midi !== null).length, bars: Math.ceil(e.notes.reduce((a, x) => a + x.d, 0) / e.meter), from: e.from, sax: !!e.sax, written: e.sax ? e.key : null, rango: (() => { const m = e.notes.filter((x) => x.midi !== null).map((x) => x.midi); return [Math.min(...m), Math.max(...m)]; })() }; });
   // guardarla y abrirla para tocar: partitura con el nombre de cada nota
   await act('ed-save');
   await p.waitForFunction(() => window.__mpc.S.screen === 'pieza' && !!document.querySelector('#score svg'), null, { timeout: 30000 });
   await shot('para_tocar', false);
   const names = await p.evaluate(() => [...document.querySelectorAll('#score svg text')].map((x) => x.textContent.trim()).filter((t) => /^(Do|Re|Mi|Fa|Sol|La|Si)[#b♯♭]?$/.test(t)).length);
-  console.log(JSON.stringify({ seg: Math.round((Date.now() - t0) / 1000), trozo: [tr.start, tr.len], ...ed, from: { kind: ed.from.kind, fromKey: ed.from.fromKey, toKey: ed.from.toKey }, nombresDeNotas: names }));
+  console.log(JSON.stringify({ seg: Math.round((Date.now() - t0) / 1000), trozo: [tr.start, tr.len], ...ed, from: { kind: ed.from.kind, fromKey: ed.from.fromKey, toKey: ed.from.toKey }, nombresDeNotas: names, guardada: await p.evaluate(() => { const pc = window.__mpc.S.piece; return { writtenFor: pc?.writtenFor || null, key: pc?.key, showKey: window.__mpc.S.pieceShowParsed?.key || null, saxLine: document.querySelector('.sax-key')?.textContent.trim() || null }; }) }));
 } catch (e) {
   console.log('FALLO:', e.message);
 } finally {

@@ -1,5 +1,5 @@
 {
- "title": "Canción de ejemplo 🎻",
+ "title": "Canción de ejemplo 🎷",
  "styleId": "pelicula",
  "parts": [
   "piano",
@@ -8,9 +8,10 @@
   "ritmo"
  ],
  "bars": 16,
- "audio": "violin.mp3",
+ "audio": "saxo.mp3",
+ "kind": "saxo",
  "lead": 0.5,
  "startSec": -0.5,
  "bpm": 76,
- "nota": "Melodía original; violín montado con muestras de VSCO 2 CE (CC0)."
+ "nota": "Melodía original; saxofón alto montado con muestras de la Universidad de Iowa (uso sin restricciones)."
 }

@@ -9,7 +9,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = join(ROOT, 'test-results', 'partituras');
 mkdirSync(OUT, { recursive: true });
 const srv = await serve(41873);
-const fake = join(ROOT, 'tests', 'fixtures', 'violin_take.wav');
+const fake = join(ROOT, 'tests', 'fixtures', 'sax_take.wav');
 const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fake}`, '--autoplay-policy=no-user-gesture-required'] });
 const ctx = await b.newContext({ ...devices['Pixel 7'], permissions: ['microphone'] });
 const p = await ctx.newPage();

@@ -1,6 +1,6 @@
 # Pruebas de Mi Primera Canción
 
-Estado a 18-12-2026. Marcas: **VERIFICADO** = se ejecutó y pasó · **PENDIENTE** = no se ha podido probar aquí.
+Estado a 20-12-2026. Marcas: **VERIFICADO** = se ejecutó y pasó · **PENDIENTE** = no se ha podido probar aquí.
 
 ## Resumen por dispositivo
 
@@ -18,8 +18,8 @@ Los navegadores de escritorio con perfil de móvil **no sustituyen** a los móvi
 
 | Prueba | Orden | Resultado |
 |---|---|---|
-| Unitarias (teoría musical, análisis, mejora, guardado, deshacer, acompañamiento, repertorio, partituras, «Sacar la partitura», enlaces de Spotify/YouTube, el ordenador de casa, el buscador y el nombre limpio de un vídeo) | `node --test tests/unit/*.test.mjs` | 83/83 |
-| De punta a punta | `node tests/e2e/run.mjs` | 87/87 (incluye el buscador; con el ordenador conectado, una canción compartida o elegida empieza sola; sin conectar, pide conectarlo y sigue sola con la canción o la búsqueda que esperaba, pegando el código o con el QR) · detalle en [pruebas/e2e.md](pruebas/e2e.md) |
+| Unitarias (teoría musical, análisis, mejora, guardado, deshacer, acompañamiento, repertorio, partituras, «Sacar la partitura», enlaces de Spotify/YouTube, el ordenador de casa, el buscador, el nombre limpio de un vídeo y el saxofón alto: transporte de las 40 piezas y de lo que se saca de una canción) | `node --test tests/unit/*.test.mjs` | 90/90 |
+| De punta a punta | `node tests/e2e/run.mjs` | 89/89 en local, Chromium y WebKit (incluye el saxofón: partitura escrita para saxo alto, digitaciones, afinador y editor; el micrófono falso es una toma de saxo con muestras reales; incluye el buscador; con el ordenador conectado, una canción compartida o elegida empieza sola; sin conectar, pide conectarlo y sigue sola con la canción o la búsqueda que esperaba, pegando el código o con el QR) · detalle en [pruebas/e2e.md](pruebas/e2e.md) |
 | Calidad de «Mejorar sonido» con grabaciones reales | `node tests/quality/enhance_quality.mjs` | [pruebas/calidad_mejorar_sonido.md](pruebas/calidad_mejorar_sonido.md) |
 | «Acompaña mi melodía» con melodías reales | `node tests/quality/accompany_real.mjs` | [pruebas/acompanar_melodia.md](pruebas/acompanar_melodia.md) |
 | Capturas del recorrido | `node tests/e2e/screens.mjs` | 20 pantallas en `test-results/flow/` |
@@ -32,6 +32,7 @@ Los navegadores de escritorio con perfil de móvil **no sustituyen** a los móvi
 | Servidor de casa: búsqueda real en YouTube | `GET /api/buscar?q=Frozen: Suéltalo` con la clave | 6 resultados en 3,7 s; el primero, la canción oficial |
 | La app contra el servidor de casa real (vídeo de dominio público) | `node tests/e2e/casa_real.mjs` | Funciona: 61 notas, 11 compases, sin errores; capturas en `test-results/casa/` |
 | Canción actual de YouTube, de punta a punta, por la dirección pública del ordenador de casa | `SRV_PUBLICO=1 node tests/e2e/casa_real.mjs https://www.youtube.com/watch?v=50vRlmr04iU` («¡Suéltalo!», Frozen) | Empieza sola al llegar el enlace; 245 s; 60 notas en 13 compases, pasada de La♭ a Sol mayor; guardada y abierta para tocar con el nombre de las 60 notas; sin errores. Repetida con el audio ya procesado: 7 s, título «¡Suéltalo!» |
+| Saxofón alto con una canción real de YouTube, por la dirección pública del ordenador de casa | `SRV_PUBLICO=1 node tests/e2e/casa_real.mjs` («Let The Good Times Roll», dominio público) | 7 s (audio ya procesado); 61 notas en 11 compases; de Sol menor a Do menor real, que en el saxo alto se lee en **La menor** (sin alteraciones); notas escritas entre La4 y Do♯6; guardada como pieza para saxo y abierta con «en tu saxo, La menor»; sin errores |
 | Capturas del buscador y de las pantallas simplificadas | `node tests/e2e/screens_buscar.mjs` | 10 pantallas en `test-results/buscar/` |
 | Capturas de «Sacar la partitura» | `node tests/e2e/screens_sacar.mjs` | 15 pantallas en `test-results/sacar/` (también compartir y pegar un enlace) |
 
@@ -49,7 +50,8 @@ Los navegadores de escritorio con perfil de móvil **no sustituyen** a los móvi
   - *Canción entera con instrumentos* (banco sintético, 12 canciones): el tempo sale bien en 11 de 12, pero solo acierta el 52 % de las notas: es un borrador.
   - *Grabaciones reales* (dominio público): con un coro y piano reconoce 16 notas seguidas de la melodía, frente a 7 por casualidad. Con voz solista y banda pop **no supera a la casualidad** (31 frente a 27). Por eso la app recomienda cantarla, y para un archivo ofrece «Cantarla encima» (suena por auriculares y solo se transcribe la voz).
   - **No probado:** voz real cantando (solo se ha probado con instrumentos que hacen de voz) ni ningún móvil.
-- **Canción de ejemplo exportada:** `entrega/Cancion_de_ejemplo.wav`, 56,8 s, pico −2,4 dBFS.
+- **Saxofón alto (instrumento principal desde el 20-12-2026):** las piezas se guardan en notas reales y se dibujan escritas para saxo alto (una sexta mayor más agudas). En las 40 piezas, cada nota escrita es exactamente la real + 9 semitonos, los acordes se mueven igual, los compases no cambian y todo cae entre Si♭3 y Fa6 escritos; las 40 quedan en un tono fácil de leer (31 en Do, 2 en Sol, 7 en La menor; la prueba exige al menos 38). La «Estrellita» se lee en Do y suena en Mi♭. Lo que se escribe en el editor con el saxo se guarda tal cual, sin volver a cambiarle el tono. Al sacar la partitura de una canción, se pasa a un tono que en el saxo se lee fácil y el aviso dice si ya no coincide con el tono de la original. Muestras de saxo alto de la Universidad de Iowa: 16 notas fuertes y 16 suaves, de Re♭3 a Sol5 reales, afinadas a ±2 cents. **No comprobado:** cómo suenan a oído ni en el móvil real de la niña; las digitaciones son las estándar del saxo alto y no las ha revisado su profesor.
+- **Canción de ejemplo exportada:** `entrega/Cancion_de_ejemplo.wav`, con la toma de saxo: 56,8 s, pico −2,9 dBFS; el saxo queda 4,7 dB por encima de la base (6,8 dB en un altavoz de móvil simulado).
 
 ## Facilidad de uso
 

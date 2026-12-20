@@ -12,7 +12,7 @@ const wav = join(ROOT, 'test-results', 'estrellita_prueba.wav');
 if (!existsSync(wav)) { console.log('Falta test-results/estrellita_prueba.wav: ejecuta antes node tests/e2e/run.mjs sacar'); process.exit(1); }
 mkdirSync(OUT, { recursive: true });
 const srv = await serve(41874);
-const fake = join(ROOT, 'tests', 'fixtures', 'violin_take.wav');
+const fake = join(ROOT, 'tests', 'fixtures', 'sax_take.wav');
 const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fake}`, '--autoplay-policy=no-user-gesture-required'] });
 const ctx = await b.newContext({ ...devices['Pixel 7'], permissions: ['microphone'] });
 const p = await ctx.newPage();

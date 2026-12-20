@@ -37,10 +37,12 @@ function chorusPart({ chord, energy, meter, bar }) {
   return ev;
 }
 
+// La melodía guía suena con el saxofón alto (su registro real: Re♭3–La♭5); lo que se sale, con el piano.
+const guideInst = (n) => (n >= 46 && n <= 82 ? 'sax' : 'piano');
 function guidePart(melody) {
   return ({ barInLoop, bar }) => {
     const h = hum(bar + 303);
-    return (melody[barInLoop % melody.length] || []).map(([t, d, n]) => ({ t: t + h.t(0.01), d, n, v: h.v(0.62, 0.06), i: 'violin' }));
+    return (melody[barInLoop % melody.length] || []).map(([t, d, n]) => ({ t: t + h.t(0.01), d, n, v: h.v(0.62, 0.06), i: guideInst(n) }));
   };
 }
 

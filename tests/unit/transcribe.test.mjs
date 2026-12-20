@@ -1,7 +1,7 @@
 // «Sacar la partitura»: limpieza, línea melódica, tempo, cuadrícula y tonalidad fácil.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanNotes, extractMelody, estimateBeat, quantize, fitViolin, transcribe } from '../../app/js/music/transcribe.js';
+import { cleanNotes, extractMelody, estimateBeat, quantize, fitViolin, fitSax, transcribe } from '../../app/js/music/transcribe.js';
 import { getPiece } from '../../app/js/music/repertoire.js';
 import { parseAbc, notesToAbc } from '../../app/js/music/abc.js';
 
@@ -76,4 +76,26 @@ test('transcribe de punta a punta: melodía conocida con armónicos y acompañam
 test('transcribe sin melodía clara devuelve vacío, no se inventa notas', () => {
   const res = transcribe([N(0, 0.2, 60, 0.3), N(3, 0.1, 64, 0.25)]);
   assert.equal(res.notes.length, 0);
+});
+
+test('fitSax: una melodía en Re mayor pasa a Mi♭ (Do en el saxo alto) dentro de su registro', () => {
+  const d = [62, 64, 66, 67, 69, 71, 73, 74, 69, 66, 62].map((m) => ({ midi: m + 12, d: 1 }));
+  const f = fitSax(d);
+  assert.equal(f.key, 'Eb');
+  assert.equal(f.written, 'C');
+  assert.equal(((f.shift % 12) + 12) % 12, 1); // un semitono arriba
+  for (const n of f.notes) assert.ok(n.midi + 9 >= 60 && n.midi + 9 <= 86, `escrita ${n.midi + 9}`);
+  assert.match(f.from, /Re mayor/);
+  assert.match(f.to, /Mi♭ mayor/);
+});
+
+test('transcribe con inst saxo devuelve notas reales en tono de saxo alto', () => {
+  const pc = getPiece('oda');
+  const r = parseAbc(pc);
+  const beat = 60 / pc.bpm;
+  const raw = [];
+  r.melody.forEach((evs, bar) => evs.forEach(([t, d, m]) => { raw[raw.length] = N(0.2 + (bar * 4 + t) * beat, d * beat * 0.9, m, 0.8); }));
+  const res = transcribe(raw, { mode: 'solo', inst: 'saxo' });
+  assert.ok(['C', 'G', 'F'].includes(res.written), res.written);
+  for (const n of res.notes) if (n.midi !== null) assert.ok(n.midi >= 51 && n.midi <= 77);
 });

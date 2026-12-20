@@ -1,5 +1,5 @@
 // Pruebas de punta a punta en Chromium (Android) y WebKit (motor de Safari) con Playwright.
-// Micrófono: Chromium usa un archivo real de violín como micrófono falso; la prueba de sincronía usa
+// Micrófono: Chromium usa una toma de saxofón alto (muestras reales) como micrófono falso; la prueba de sincronía usa
 // un "intérprete perfecto" sintético dentro de la página. Escribe docs/pruebas/e2e.md.
 import { chromium, webkit, devices } from 'playwright';
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -47,17 +47,17 @@ async function waitFor(p, fn, ms = 30000, arg) {
 // ------------------------------------------------------------------ A+B: De película en Chromium
 async function flowPelicula() {
   const F = 'Chromium · De película';
-  const fake = join(ROOT, 'tests', 'fixtures', 'violin_take.wav');
+  const fake = join(ROOT, 'tests', 'fixtures', 'sax_take.wav');
   const { b, p, errors } = await newPage(chromium, devices['Pixel 7'], ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fake}`, '--autoplay-policy=no-user-gesture-required']);
   try {
     await p.goto(URL0);
     rec(F, 'Portada con Ensayar, Crear una canción y Mis canciones', await p.locator('[data-act=go-ensayar]').isVisible() && await p.locator('[data-act=go-crear]').isVisible() && await p.locator('[data-act=go-canciones]').isVisible());
     await waitFor(p, async () => (await window.__mpc.db.listSongs()).length > 0, 15000);
-    const ex = await S(p, async () => { const s = (await window.__mpc.db.listSongs())[0]; const a = await window.__mpc.db.getAudio(s.tracks[0].takes[0].audioId); return { title: s.title, len: a?.data.length, sr: a?.sr }; });
-    rec(F, 'Canción de ejemplo editable creada al primer uso', ex.len > 40 * ex.sr, `${ex.title}, ${(ex.len / ex.sr).toFixed(1)} s de violín`);
+    const ex = await S(p, async () => { const s = (await window.__mpc.db.listSongs())[0]; const a = await window.__mpc.db.getAudio(s.tracks[0].takes[0].audioId); return { title: s.title, kind: s.tracks[0].kind, len: a?.data.length, sr: a?.sr }; });
+    rec(F, 'Canción de ejemplo editable creada al primer uso, con saxofón', ex.len > 40 * ex.sr && ex.kind === 'saxo' && /🎷/.test(ex.title), `${ex.title}, ${(ex.len / ex.sr).toFixed(1)} s de ${ex.kind}`);
 
     await act(p, 'go-ensayar');
-    await act(p, 'pick-inst', 'violin');
+    await act(p, 'pick-inst', 'saxo');
     await act(p, 'preview', 'pelicula');
     const prev = await waitFor(p, () => window.__mpc.audio.transport?.playing, 20000);
     rec(F, 'Preescucha de la base con un toque', prev);
@@ -121,7 +121,7 @@ async function flowPelicula() {
     await p.waitForTimeout(9000);
     await p.click('[data-stop]');
     await waitFor(p, () => window.__mpc.S.song.tracks.length === 2, 10000);
-    rec(F, 'Canta encima: pista de voz separada', await S(p, () => window.__mpc.S.song.tracks.map((t) => t.kind).join(',')) === 'violin,voz');
+    rec(F, 'Canta encima: pista de voz separada', await S(p, () => window.__mpc.S.song.tracks.map((t) => t.kind).join(',')) === 'saxo,voz');
 
     // otra versión conservando la anterior
     await p.click('[data-act=t-again]');
@@ -231,7 +231,7 @@ async function flowSync() {
       return { ok: true };
     });
     // la sugerencia de auriculares aparece: aceptar
-    await S(p, () => { window.__mpc.songRecord('violin'); return true; });
+    await S(p, () => { window.__mpc.songRecord('saxo'); return true; });
     await p.waitForSelector('[data-go]', { timeout: 10000 }).then(() => p.click('[data-go]')).catch(() => {});
     await p.waitForSelector('[data-stop]', { timeout: 10000 });
     await p.waitForTimeout(16000);
@@ -317,7 +317,7 @@ async function flowBases() {
         const song = createSong({ styleId: s.id, energy });
         song.bars = 8;
         song.arr.parts = [...song.arr.parts, 'coros', 'chelo'].filter((v, i, a) => a.indexOf(v) === i);
-        // una "voz/violín" de referencia a la sonoridad objetivo para medir si se entiende
+        // una "voz/saxo" de referencia a la sonoridad objetivo para medir si se entiende
         const sr = 44100, len = Math.round((song.bars * s.meter * 60 / s.bpm) * sr);
         const tone = new Float32Array(len);
         for (let i = 0; i < len; i++) tone[i] = 0.16 * Math.sin(2 * Math.PI * 659.26 * i / sr) * (0.6 + 0.4 * Math.sin(2 * Math.PI * 5 * i / sr));
@@ -380,8 +380,8 @@ async function flowMix() {
     const wav = decodeWav(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
     let pk = 0;
     for (const c of wav.channels) for (const v of c) pk = Math.max(pk, Math.abs(v));
-    rec(F, 'El violín destaca sobre la base (auriculares)', r.leadVsBase >= 3, `${r.leadVsBase.toFixed(1)} dB por encima de la base`);
-    rec(F, 'El violín destaca sobre la base (altavoz de móvil simulado)', r.leadVsBasePhone >= 3, `${r.leadVsBasePhone.toFixed(1)} dB`);
+    rec(F, 'El saxofón destaca sobre la base (auriculares)', r.leadVsBase >= 3, `${r.leadVsBase.toFixed(1)} dB por encima de la base`);
+    rec(F, 'El saxofón destaca sobre la base (altavoz de móvil simulado)', r.leadVsBasePhone >= 3, `${r.leadVsBasePhone.toFixed(1)} dB`);
     rec(F, 'Canción de ejemplo exportada sin saturar', pk <= 0.9, `entrega/Cancion_de_ejemplo.wav · ${r.sec.toFixed(1)} s · pico ${(20 * Math.log10(pk)).toFixed(1)} dBFS (render ${(20 * Math.log10(r.peak)).toFixed(1)}) · RMS ${r.fullRms.toFixed(1)} dBFS`);
     rec(F, 'Sin errores de JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
   } catch (e) {
@@ -392,7 +392,7 @@ async function flowMix() {
 // ------------------------------------------------------------------ Partituras: repertorio, pieza, grabar, escribir mi melodía
 async function flowPartituras() {
   const F = 'Chromium · Partituras';
-  const fake = join(ROOT, 'tests', 'fixtures', 'violin_take.wav');
+  const fake = join(ROOT, 'tests', 'fixtures', 'sax_take.wav');
   const { b, p, errors } = await newPage(chromium, devices['Pixel 7'], ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fake}`, '--autoplay-policy=no-user-gesture-required']);
   try {
     await p.goto(URL0);
@@ -406,8 +406,22 @@ async function flowPartituras() {
     await act(p, 'rep-cat', 'todas');
     await act(p, 'open-piece', 'canon');
     await p.waitForSelector('#score svg', { timeout: 20000 });
-    const sc = await S(p, () => ({ drawn: document.querySelectorAll('#score .abcjs-note, #score .abcjs-rest').length, parsed: window.__mpc.S.pieceParsed.order.length, fingers: [...document.querySelectorAll('#score .abcjs-annotation')].filter((t) => /^[0-4]$/.test(t.textContent)).length, names: [...document.querySelectorAll('#score .abcjs-annotation')].filter((t) => /^(Do|Re|Mi|Fa|Sol|La|Si)/.test(t.textContent)).length }));
-    rec(F, 'Partitura dibujada con todas las notas, nombres y dedos', sc.drawn === sc.parsed && sc.fingers > 0 && sc.names > 0, JSON.stringify(sc));
+    const sc = await S(p, () => {
+      const S0 = window.__mpc.S;
+      const real = S0.pieceParsed.order.filter((n) => !n.rest).map((n) => n.midi);
+      const written = S0.pieceShowParsed.order.filter((n) => !n.rest).map((n) => n.midi);
+      return { drawn: document.querySelectorAll('#score .abcjs-note, #score .abcjs-rest').length, parsed: S0.pieceShowParsed.order.length,
+        names: [...document.querySelectorAll('#score .abcjs-annotation')].filter((t) => /^(Do|Re|Mi|Fa|Sol|La|Si)/.test(t.textContent)).length,
+        plus9: written.length === real.length && written.every((m, i) => m === real[i] + 9), key: S0.pieceShow.key, sounds: S0.piece.key,
+        lo: Math.min(...written), hi: Math.max(...written), keyTxt: document.querySelector('.sax-key')?.textContent || '' };
+    });
+    rec(F, 'Partitura para saxo alto: todas las notas con su nombre, escritas 9 semitonos por encima de lo que suena, en tono fácil y en su registro',
+      sc.drawn === sc.parsed && sc.names > 0 && sc.plus9 && ['C', 'G', 'F', 'Am'].includes(sc.key) && sc.lo >= 58 && sc.hi <= 89 && /saxofón alto/.test(sc.keyTxt), JSON.stringify(sc));
+    await act(p, 'sc-opt', 'fingers');
+    const fing = await S(p, () => ({ on: window.__mpc.S.scoreOpts.fingers, cards: [...document.querySelectorAll('.fing-strip .fing-card')].map((c) => c.querySelector('b').textContent), filled: document.querySelectorAll('.fing-strip svg .on').length }));
+    if (!fing.on) await act(p, 'sc-opt', 'fingers');
+    const fing2 = fing.on ? fing : await S(p, () => ({ on: window.__mpc.S.scoreOpts.fingers, cards: [...document.querySelectorAll('.fing-strip .fing-card')].map((c) => c.querySelector('b').textContent), filled: document.querySelectorAll('.fing-strip svg .on').length }));
+    rec(F, 'Digitaciones de saxofón de las notas de la canción', fing2.cards.length >= 5 && fing2.filled > 10, fing2.cards.join(' · '));
 
     await act(p, 'p-play');
     const moving = await waitFor(p, () => !!document.querySelector('#score .abcjs-note.now'), 15000);
@@ -439,6 +453,11 @@ async function flowPartituras() {
     await p.waitForSelector('[data-act=song-play]');
     const song = await S(p, () => { const s = window.__mpc.S.song; return { title: s.title, piece: s.custom?.pieceId, bars: s.bars, guia: s.arr.parts.includes('guia'), melody: !!s.custom?.melody, tracks: s.tracks.length }; });
     rec(F, 'Usar en mi canción conserva la canción, sus acordes y su melodía (apagada)', song.piece === 'canon' && song.bars === 13 && !song.guia && song.melody && song.tracks === 1, JSON.stringify(song));
+    // afinador cromático (el micrófono de prueba toca notas)
+    await S(p, () => window.__mpc.A['go-afinador']());
+    const heard = await waitFor(p, () => /^(Do|Re|Mi|Fa|Sol|La|Si)/.test(document.getElementById('tn')?.textContent || ''), 15000);
+    const tun = await S(p, () => ({ title: document.querySelector('h1, .top h2, .top b')?.textContent || '', note: document.getElementById('tn')?.textContent, refs: document.querySelectorAll('[data-act=tune-ref]').length, fing: !!document.querySelector('.tuner-fing svg') }));
+    rec(F, 'Afinador del saxofón: dice la nota que oye, con notas de referencia y su digitación', heard && tun.refs === 5 && tun.fing, JSON.stringify(tun));
 
     // escribir una melodía propia con el piano
     await p.goto(URL0);
@@ -455,8 +474,8 @@ async function flowPartituras() {
     const edDrawn = await S(p, () => document.querySelectorAll('#score .abcjs-note').length);
     await act(p, 'ed-save');
     await waitFor(p, () => window.__mpc.S.screen === 'pieza' && !!document.querySelector('#score svg'), 15000);
-    const mine = await S(p, async () => { const l = await window.__mpc.db.getMeta('myPieces'); return { n: l.length, title: l[0].title, notes: l[0].notes.length, screen: window.__mpc.S.screen, chords: window.__mpc.S.pieceParsed.chords.filter(Boolean).length }; });
-    rec(F, 'Escribir mi melodía: partitura al momento, acordes automáticos y se puede tocar', edDrawn === 7 && mine.n === 1 && mine.notes === 7 && mine.screen === 'pieza' && mine.chords >= 2, JSON.stringify({ edDrawn, ...mine }));
+    const mine = await S(p, async () => { const l = await window.__mpc.db.getMeta('myPieces'); const S0 = window.__mpc.S; return { n: l.length, title: l[0].title, notes: l[0].notes.length, for: l[0].writtenFor, key: l[0].key, shown: S0.pieceShow?.key, screen: S0.screen, chords: S0.pieceParsed.chords.filter(Boolean).length }; });
+    rec(F, 'Escribir mi melodía en notas de saxo: partitura al momento, acordes automáticos, se guarda sin cambiar de tono y se puede tocar', edDrawn === 7 && mine.n === 1 && mine.notes === 7 && mine.for === 'saxo' && mine.key === 'Eb' && mine.shown === 'C' && mine.screen === 'pieza' && mine.chords >= 2, JSON.stringify({ edDrawn, ...mine }));
     await p.reload();
     const kept = await S(p, async () => ((await window.__mpc.db.getMeta('myPieces')) || []).length);
     rec(F, 'Mis melodías siguen ahí tras cerrar y abrir', kept === 1);
@@ -492,7 +511,7 @@ function melodyWav(file, midis, beats, bpm = 100, sr = 22050) {
 
 async function flowSacar() {
   const F = 'Chromium · Sacar la partitura';
-  const fake = join(ROOT, 'tests', 'fixtures', 'violin_take.wav');
+  const fake = join(ROOT, 'tests', 'fixtures', 'sax_take.wav');
   const { b, p, errors } = await newPage(chromium, devices['Pixel 7'], ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fake}`, '--autoplay-policy=no-user-gesture-required']);
   // «Estrellita» en Do a 100 pulsos por minuto
   const truth = [60, 60, 67, 67, 69, 69, 67, 65, 65, 64, 64, 62, 62, 60];
@@ -551,7 +570,7 @@ async function flowSacar() {
     const saved = await S(p, async () => { const l = await window.__mpc.db.getMeta('myPieces'); return { n: l.length, title: l[0].title, origin: l[0].origin, from: !!l[0].from, chords: window.__mpc.S.pieceParsed.chords.filter(Boolean).length }; });
     rec(F, 'Se guarda en Mis melodías con acordes y se puede tocar', saved.n === 1 && saved.from && /Sacada/.test(saved.origin) && saved.chords >= 2, JSON.stringify(saved));
 
-    // cantarla con el micrófono (aquí, el micro falso es un violín)
+    // cantarla con el micrófono (aquí, el micro falso es un saxo)
     await p.goto(URL0);
     await act(p, 'go-repertorio');
     await act(p, 'go-sacar');
@@ -588,7 +607,7 @@ async function flowSacar() {
 
 async function flowCompartir() {
   const F = 'Chromium · Compartir desde Spotify o YouTube Music';
-  const fake = join(ROOT, 'tests', 'fixtures', 'violin_take.wav');
+  const fake = join(ROOT, 'tests', 'fixtures', 'sax_take.wav');
   const { b, ctx, p, errors } = await newPage(chromium, devices['Pixel 7'], ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fake}`, '--autoplay-policy=no-user-gesture-required']);
   const SPOT = 'https://open.spotify.com/track/0yLdNVWF3Srea0uzk55zFn?si=prueba';
   const YTM = 'https://music.youtube.com/watch?v=prueba123';
@@ -607,7 +626,7 @@ async function flowCompartir() {
     rec(F, 'Al compartir sin el ordenador conectado: nombre y artista, «Conectar y sacar la partitura» primero y, aparte, cantarla mientras suena',
       card.screen === 'sacar' && card.search === '' && /Flowers/.test(card.name) && /Miley Cyrus/.test(card.name) && /Conectar y sacar la partitura/.test(card.pair) && card.href === SPOT && card.target === '_blank' && /cántala tú mientras suena/.test(card.first) && card.pend === SPOT, JSON.stringify(card));
 
-    // cantarla mientras suena (el micro falso es un violín)
+    // cantarla mientras suena (el micro falso es un saxo)
     await act(p, 'tr-start', 'canto');
     const ok = await p.waitForSelector('[data-ok]', { timeout: 5000 }).then(() => true, () => false);
     if (ok) await p.click('[data-ok]');
