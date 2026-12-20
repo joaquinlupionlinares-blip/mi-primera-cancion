@@ -909,7 +909,8 @@ after.atril = async () => {
   if (!el) return;
   try {
     const handle = await mountScore(el, S.pieceShow || S.piece, S.pieceShowParsed || S.pieceParsed, {
-      names: S.scoreOpts.names, colors: S.scoreOpts.colors, chords: false, fingers: false, bpl: atrilBpl(), scrollEl: sc, bubble: true,
+      // con la guitarra, los acordes encima (se rasguean mientras se lee); sin tablatura: el panel de al lado ya dice cuerda y traste
+      names: S.scoreOpts.names, colors: S.scoreOpts.colors, chords: S.instrument === 'guitarra' && !!S.pieceShow, fingers: false, bpl: atrilBpl(), scrollEl: sc, bubble: true,
     });
     if (S.screen !== 'atril') return;
     pzScore = handle;
