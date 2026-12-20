@@ -1,12 +1,12 @@
 # Pruebas de punta a punta (navegadores de escritorio con perfil de móvil)
 
-Generado: 2026-12-20T14:20:00.050Z · `E2E_URL=https://joaquinlupionlinares-blip.github.io/mi-primera-cancion/ node tests/e2e/run.mjs`
+Generado: 2026-12-20T15:28:23.471Z · `E2E_URL=https://joaquinlupionlinares-blip.github.io/mi-primera-cancion/ node tests/e2e/run.mjs`
 
-**99 de 99 comprobaciones superadas.** Chromium emula un Pixel 7 (motor de Chrome para Android); WebKit emula un iPhone 13 (motor de Safari). No sustituyen a los móviles reales.
+**105 de 105 comprobaciones superadas.** Chromium emula un Pixel 7 (motor de Chrome para Android); WebKit emula un iPhone 13 (motor de Safari). No sustituyen a los móviles reales.
 
 | Recorrido | Comprobación | Resultado | Detalle |
 |---|---|---|---|
-| Chromium · Sincronía | Cada golpe del intérprete perfecto cae en su pulso (desvío constante = latencia interna del bucle de prueba) | ✅ | 16 golpes, desvío medio 21.0 ms, dispersión 0.9 ms |
+| Chromium · Sincronía | Cada golpe del intérprete perfecto cae en su pulso (desvío constante = latencia interna del bucle de prueba) | ✅ | 16 golpes, desvío medio 10.1 ms, dispersión 0.9 ms |
 | Chromium · Sincronía | Sin errores de JavaScript | ✅ |  |
 | Chromium · De película | Portada con Ensayar, Crear una canción y Mis canciones | ✅ |  |
 | Chromium · De película | Canción de ejemplo editable creada al primer uso, con saxofón | ✅ | Canción de ejemplo 🎷, 53.5 s de saxo |
@@ -16,7 +16,7 @@ Generado: 2026-12-20T14:20:00.050Z · `E2E_URL=https://joaquinlupionlinares-blip
 | Chromium · De película | Cambio de velocidad en marcha aplicado en el compás siguiente | ✅ |  |
 | Chromium · De película | Prueba de micro completada y procesado real consultado | ✅ | eco=false ruido=false ganancia=false sr=44100 |
 | Chromium · De película | Sugiere auriculares y permite escuchar una prueba | ✅ |  |
-| Chromium · De película | Escucharme graba una vuelta (cuenta de entrada fuera) | ✅ | {"startSec":-0.3,"dur":17.187479166666666,"bpm":57,"loop":{"start":0,"end":4},"sr":48000} |
+| Chromium · De película | Escucharme graba una vuelta (cuenta de entrada fuera) | ✅ | {"startSec":-0.3,"dur":17.188479166666667,"bpm":57,"loop":{"start":0,"end":4},"sr":48000} |
 | Chromium · De película | Se escucha la toma con la base | ✅ |  |
 | Chromium · De película | Usar en mi canción conserva toma, base, velocidad y punto de inicio | ✅ | {"bpm":57,"style":"pelicula","tracks":1,"start":-0.3,"bars":8} |
 | Chromium · De película | Añadir coros entra en el siguiente compás | ✅ | {"bar":2,"part":"coros","on":true} siguiente=2 |
@@ -26,9 +26,9 @@ Generado: 2026-12-20T14:20:00.050Z · `E2E_URL=https://joaquinlupionlinares-blip
 | Chromium · De película | Deshacer vuelve a la versión anterior | ✅ |  |
 | Chromium · De película | Rehacer | ✅ |  |
 | Chromium · De película | Mejorar sonido: compara original/mejorado y conserva el original | ✅ | filtro de graves 100 Hz, reducción de ruido 100 % (contraste 42 dB) |
-| Chromium · De película | Descarga un único WAV estéreo reproducible y sin saturar | ✅ | Mi primera prueba.wav, 41.6 s, pico -2.8 dBFS (antes de ajustar: -2.8) |
+| Chromium · De película | Descarga un único WAV estéreo reproducible y sin saturar | ✅ | Mi primera prueba.wav, 41.6 s, pico -2.9 dBFS (antes de ajustar: -2.9) |
 | Chromium · De película | Tras recargar, la canción sigue en Mis canciones | ✅ | Mi primera prueba / Canción de ejemplo 🎷 |
-| Chromium · De película | Continúa el proyecto: pistas, versiones, tomas originales y capas | ✅ | {"tracks":2,"takes":2,"audio":824999,"coros":true} |
+| Chromium · De película | Continúa el proyecto: pistas, versiones, tomas originales y capas | ✅ | {"tracks":2,"takes":2,"audio":825047,"coros":true} |
 | Chromium · De película | Sin errores de JavaScript | ✅ |  |
 | Chromium · Partituras | Repertorio grande con canciones de estilo actual | ✅ | 40 canciones, 13 de estilo actual |
 | Chromium · Partituras | Partitura para saxo alto: todas las notas con su nombre, escritas 9 semitonos por encima de lo que suena, en tono fácil y en su registro | ✅ | {"drawn":49,"parsed":49,"names":49,"plus9":true,"key":"G","sounds":"Bb","lo":62,"hi":88,"keyTxt":"🎷 Escrita para saxofón alto · en tu saxo, Sol mayor"} |
@@ -44,7 +44,7 @@ Generado: 2026-12-20T14:20:00.050Z · `E2E_URL=https://joaquinlupionlinares-blip
 | Chromium · Partituras | Sin errores de JavaScript | ✅ |  |
 | Chromium · Sacar la partitura | Explica cómo traer una canción de Spotify o YouTube Music y que nada sale del móvil | ✅ |  |
 | Chromium · Sacar la partitura | Abre un archivo de audio y deja elegir el trozo | ✅ | {"step":"trim","len":12,"mode":"mix"} |
-| Chromium · Sacar la partitura | Saca la melodía, la pasa a una tonalidad fácil y la abre en el editor con aviso de borrador | ✅ | 14 s · 14/14 notas iguales · 14 notas · C · 100 bpm · de Do mayor a Mi♭ mayor |
+| Chromium · Sacar la partitura | Saca la melodía, la pasa a una tonalidad fácil y la abre en el editor con aviso de borrador | ✅ | 13 s · 14/14 notas iguales · 14 notas · C · 100 bpm · de Do mayor a Mi♭ mayor |
 | Chromium · Sacar la partitura | Tocar una nota de la partitura la elige; el teclado y la duración la cambian | ✅ | elegida 2 · {"midi":79,"d":1} → {"midi":60,"d":2} |
 | Chromium · Sacar la partitura | Borrar una nota y mover las rayas de compás | ✅ | 14 → 13 notas · primera: {"midi":null,"d":1} |
 | Chromium · Sacar la partitura | Se guarda en Mis melodías con acordes y se puede tocar | ✅ | {"n":1,"title":"Estrellita sacada","origin":"Sacada de una canción · solo en este móvil","from":true,"chords":4} |
@@ -59,20 +59,26 @@ Generado: 2026-12-20T14:20:00.050Z · `E2E_URL=https://joaquinlupionlinares-blip
 | Chromium · Compartir desde Spotify o YouTube Music | Casilla para pegar a mano: avisa con enlaces que no valen y acepta uno de Spotify | ✅ | {"err":"Ese enlace no es de Spotify ni de YouTub","good":{"url":"https://open.spotify.com/track/0yLdNVWF3Srea0uzk55zFn?si=prueba","service":"spotify","title":"Hijo de la luna","artist":"Mecano"},"bad":"No he reconocido esa canción. "} |
 | Chromium · Compartir desde Spotify o YouTube Music | Sin errores de JavaScript | ✅ |  |
 | Chromium · El ordenador de casa | El QR del ordenador empareja el móvil y la clave desaparece de la barra de direcciones | ✅ | {"hash":"","u":"http://127.0.0.1:41995"} |
-| Chromium · El ordenador de casa | Al compartir, el ordenador de casa empieza solo (sin tocar nada ni abrir YouTube), enseña el progreso y propone el trozo donde más se canta | ✅ | {"start":40,"len":30,"sent":{"url":"https://open.spotify.com/track/0yLdNVWF3Srea0uzk55zFn?si=prueba","titulo":"Flowers","artista":"Miley Cyrus"}} |
-| Chromium · El ordenador de casa | Escribe la partitura con las notas del ordenador, el nombre y el enlace de la canción | ✅ | 14/14 notas · 100 bpm · C · desde 40 s |
+| Chromium · El ordenador de casa | Al compartir, el ordenador de casa empieza solo (sin tocar nada ni abrir YouTube), coge el trozo donde más se canta y abre la partitura ya guardada | ✅ | {"start":40,"len":30,"saved":1,"toast":"✨ ¡Lista! He escrito «Flowers». ¡A tocarla!","sent":{"url":"https://open.spotify.com/track/0yLdNVWF3Srea0uzk55zFn?si=prueba","titulo":"Flowers","artista":"Miley Cyrus"}} |
+| Chromium · El ordenador de casa | Escribe la partitura con las notas del ordenador, el nombre y el enlace de la canción | ✅ | 14/14 notas · 100 bpm · Eb · desde 40 s |
 | Chromium · El ordenador de casa | Si la clave no vale pide volver a conectar; si el ordenador está apagado lo dice y deja reintentar | ✅ | El ordenador de casa no reconoce este móvil. Vuelv / El ordenador de casa no responde. Puede que esté apagado o d |
 | Chromium · El ordenador de casa | Desconectar y conectar pegando el código: sigue sola con la canción que esperaba | ✅ | {"gone":null,"badCode":"Ese código no vale. Cópialo ot","sent":"https://open.spotify.com/track/0yLdNVWF3Srea0uzk55zFn?si=prueba"} |
-| Chromium · El ordenador de casa | Con un enlace de YouTube esperando, conectar con el QR saca su partitura sin más pasos (app recién abierta o ya abierta) | ✅ | {"screen":"sacar","hash":"","sentQr":"https://www.youtube.com/watch?v=AbCdEfGhIjK","qr2":true,"sent2":"https://youtu.be/ZyXwVuTsRqP"} |
+| Chromium · El ordenador de casa | Con un enlace de YouTube esperando, conectar con el QR saca su partitura sin más pasos (app recién abierta o ya abierta) | ✅ | {"screen":"pieza","hash":"","sentQr":"https://www.youtube.com/watch?v=AbCdEfGhIjK","qr2":true,"sent2":"https://youtu.be/ZyXwVuTsRqP"} |
 | Chromium · El ordenador de casa | Sin errores de JavaScript | ✅ |  |
 | Chromium · Buscador | La búsqueda de la portada abre Tocar canciones con el cursor en el buscador | ✅ |  |
 | Chromium · Buscador | Busca mientras escribe, sin cerrar el teclado, y pone primero lo que empieza igual | ✅ | Estrellita, ¿dónde estás? / Estrellita con ritmo (ta-ta) |
 | Chromium · Buscador | Encuentra sin tildes ni mayúsculas y por el nombre original | ✅ | Campanero (Martinillo) |
-| Chromium · Buscador | Si no está, lo dice y ofrece buscarla en YouTube u otras formas de sacarle la partitura | ✅ | {"txt":"No tengo «cancion que no existe zzq» todavía.","sacar":true,"web":"🔎 Buscar «cancion que no existe zzq» en YouTube"} |
+| Chromium · Buscador | Si no está, lo dice y ofrece buscarla en YouTube u otras formas de sacarle la partitura | ✅ | {"txt":"No tengo «cancion que no existe zzq» todavía.","sacar":true,"web":"🔎 Buscar «cancion que no existe zzq» en YouTube Music"} |
 | Chromium · Buscador | Borrar la búsqueda vuelve a la lista completa | ✅ | {"n":40,"chips":true,"q":""} |
 | Chromium · Buscador | Sin conectar, «Buscar en YouTube» pide conectar el ordenador y luego busca solo | ✅ | ✔ Conectar y buscarla |
-| Chromium · Buscador | Con el ordenador de casa busca la canción en YouTube | ✅ | Mi canción favorita (vídeo oficial) / Mi canción favorita · letra |
-| Chromium · Buscador | Al elegir una, el ordenador de casa saca su partitura sin más pasos | ✅ | {"url":"https://www.youtube.com/watch?v=AbCdEfGhIjK","titulo":"Mi canción favorita","artista":"Canal de prueba"} |
+| Chromium · Buscador | Con el ordenador de casa busca la canción en YouTube | ✅ | Mi canción favorita / Mi canción favorita · letra |
+| Chromium · Buscador | Los resultados salen con portada y artista, como en YouTube Music | ✅ | {"src":"https://lh3.googleusercontent.com/prueba=w120-h120","ref":"no-referrer","artist":"Artista de prueba · 3:35"} |
+| Chromium · Buscador | Al elegir una, espera con Corchi y la partitura sale sola: guardada en Mis canciones y abierta para tocar (sin elegir trozo ni pasar por el editor) | ✅ | {"sent":{"url":"https://www.youtube.com/watch?v=AbCdEfGhIjK","titulo":"Mi canción favorita","artista":"Artista de prueba"},"title":"Mi canción favorita","id":"mine-mmxw01do7468mk0","start":40,"artist":"Artista de prueba","retrim":true} |
+| Chromium · Buscador | Al volver, la búsqueda sigue ahí y marca la que ya tiene | ✅ | {"have":"✓ Ya la tienes"} |
+| Chromium · Buscador | Si ya la tiene, la abre al momento (no la vuelve a sacar ni la repite) | ✅ | {"id":"mine-mmxw01do7468mk0","n":1} |
+| Chromium · Buscador | «Otro trozo» vuelve a la canción, deja elegir dónde empieza y cambia esa misma partitura | ✅ | {"st0":40,"id":"mine-mmxw01do7468mk0","n":1,"start":0} |
+| Chromium · Buscador | Escribiendo, busca sola al dejar de escribir: una sola búsqueda y sin tocar ningún botón | ✅ | {"busquedas":1,"q":"Canción para luego"} |
+| Chromium · Buscador | Si se va a tocar otra cosa mientras espera, la canción se guarda sola en Mis canciones y avisa | ✅ | {"screen":"home","toast":"✨ «Canción para luego» ya está en Mis canciones"} |
 | Chromium · Buscador | Sin errores de JavaScript | ✅ |  |
 | Chromium · Tablet y atril | Portada para ella: la saluda por su nombre (guardado), con Corchi, fondo de dibujos y tres tarjetas | ✅ | {"h1":"¡Hola, Lucía!","tiles":3,"bg":true,"mascot":true} |
 | Chromium · Tablet y atril | Lista de canciones en dos columnas en la tablet, con la dificultad en palabras | ✅ | {"two":true,"words":"Fácil"} |
