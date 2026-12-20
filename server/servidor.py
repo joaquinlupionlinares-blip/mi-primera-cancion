@@ -1,8 +1,9 @@
 """Servidor de «Mi Primera Canción» (este ordenador).
 
 Recibe el enlace de una canción (YouTube, YouTube Music o Spotify), descarga su audio de YouTube,
-separa la voz y devuelve SOLO sus notas. El audio se borra al terminar; las notas se guardan
-en una caché para no repetir el trabajo. La partitura la escribe la app en el móvil.
+separa la voz y devuelve sus notas y sus golpes. Las notas se guardan en una caché para no repetir el trabajo;
+la canción (original y sin voz) se guarda en datos/audio para tocar encima, y solo se entrega con la clave.
+La partitura la escribe la app en el móvil.
 
 Dos puertos, los dos solo en 127.0.0.1:
   - API (MPC_PORT, 8841): es lo único que se publica con Tailscale Funnel. Pide la clave en cada petición.
@@ -41,6 +42,7 @@ MAX_SECONDS = 15 * 60
 MAX_QUEUE = 3
 JOB_TTL = 3600
 
+import cancion_audio  # noqa: E402
 from enlaces import YT_ID, clean_search, parse_link, resolve_short, search_query, spotify_info, youtube_url  # noqa: E402
 
 
@@ -83,6 +85,9 @@ def job_public(j):
     out = {k: j[k] for k in ("id", "estado", "fase", "progreso", "titulo", "artista", "segundos", "error", "dispositivo") if k in j}
     if j.get("estado") == "listo":
         out["notas"] = j["notas"]
+        for k in ("pulsos", "tempo", "audio"):
+            if j.get(k) is not None:
+                out[k] = j[k]
     return out
 
 
@@ -151,6 +156,7 @@ def download(target, workdir, j, search=False):
 
 
 SEARCH_LOCK = threading.Lock()  # una búsqueda a la vez
+CLIP_LOCK = threading.Semaphore(2)  # trozos de audio preparándose a la vez
 SEARCH_CACHE = {}  # texto → (hora, resultados)
 
 
@@ -201,9 +207,20 @@ def search_youtube(q):
     return out
 
 
+def ready(cached, ckey):
+    """Lo guardado sirve si tiene las notas y el audio para tocar encima; los golpes antiguos se recalculan con ese audio."""
+    if not (cached and "pulsos" in cached and cancion_audio.has_audio(ckey)):
+        return None
+    if cached.get("pulsos_v") != cancion_audio.PULSOS_V:
+        cached["pulsos"], cached["tempo"] = cancion_audio.beats_from_saved(ckey)
+        cached["pulsos_v"] = cancion_audio.PULSOS_V
+        cache_put(ckey, cached)
+    return cached
+
+
 def process(j):
     from notas import detect_notes
-    from separar import separate_vocals
+    from separar import separate_full
 
     kind, ident = j["link"]
     if kind == "spotify-corto":
@@ -214,7 +231,7 @@ def process(j):
     title, artist = j.get("titulo") or "", j.get("artista") or ""
     if kind == "spotify":
         set_job(j, fase="Buscando la canción…", progreso=0.02)
-        cached = cache_get(f"sp_{ident}")
+        cached = ready(cache_get(f"sp_{ident}"), f"sp_{ident}")
         if cached:
             return cached
         info = spotify_info(ident)
@@ -224,7 +241,7 @@ def process(j):
             raise RuntimeError("No he podido leer el nombre de esa canción en Spotify.")
         target, search, ckey = q, True, f"sp_{ident}"
     else:
-        cached = cache_get(f"yt_{ident}")
+        cached = ready(cache_get(f"yt_{ident}"), f"yt_{ident}")
         if cached:
             return cached
         target, search, ckey = youtube_url(ident), False, f"yt_{ident}"
@@ -237,12 +254,16 @@ def process(j):
             title = (info.get("track") or info.get("title") or "")[:120]
             artist = artist or (info.get("artist") or info.get("uploader") or "")[:120]
         set_job(j, fase="Separando la voz…", progreso=0.35, titulo=title, artista=artist)
-        voz, dev, secs = separate_vocals(path, max_seconds=MAX_SECONDS)
+        voz, inst, mix, dev, secs = separate_full(path, max_seconds=MAX_SECONDS)
         set_job(j, fase="Escuchando la voz…", progreso=0.75, dispositivo=dev, segundos=round(secs, 1))
         notes = detect_notes(voz, 22050)
+        set_job(j, fase="Preparando la música para tocar encima…", progreso=0.9)
+        pulsos, tempo = cancion_audio.beats(mix)
+        cancion_audio.save(ckey, mix, inst)  # la original y sin voz, para tocar encima (solo aquí y con la clave)
     finally:
-        shutil.rmtree(workdir, ignore_errors=True)  # el audio no se guarda
-    res = {"titulo": title, "artista": artist, "segundos": round(secs, 1), "notas": notes, "dispositivo": dev}
+        shutil.rmtree(workdir, ignore_errors=True)  # la descarga original no se guarda
+    res = {"titulo": title, "artista": artist, "segundos": round(secs, 1), "notas": notes, "dispositivo": dev,
+           "pulsos": pulsos, "tempo": tempo, "pulsos_v": cancion_audio.PULSOS_V, "audio": ckey}
     cache_put(ckey, res)
     return res
 
@@ -258,7 +279,8 @@ def worker():
         try:
             res = process(j)
             set_job(j, estado="listo", fase="Listo", progreso=1, titulo=res["titulo"], artista=res["artista"],
-                    segundos=res["segundos"], notas=res["notas"], dispositivo=res.get("dispositivo"))
+                    segundos=res["segundos"], notas=res["notas"], dispositivo=res.get("dispositivo"),
+                    pulsos=res.get("pulsos"), tempo=res.get("tempo"), audio=res.get("audio"))
             log(f"listo: «{res['titulo']}» · {len(res['notas'])} notas · {time.time() - t0:.0f} s")
         except Exception as e:  # noqa: BLE001
             msg = str(e) if isinstance(e, RuntimeError) else "No he podido sacar esa canción. Prueba con otro enlace."
@@ -339,7 +361,39 @@ class Api(BaseHTTPRequestHandler):
                 SEARCH_LOCK.release()
             log(f"búsqueda: {len(res)} resultados")
             return self._send(200, {"resultados": res})
+        if p.startswith("/api/audio/"):
+            return self._audio(p.rsplit("/", 1)[1])
         return self._send(404, {"error": "No existe."})
+
+    def _audio(self, key):
+        """El trozo de la canción (original o sin voz) en el tono de la partitura, para tocar encima."""
+        from urllib.parse import parse_qs, urlsplit
+
+        req = cancion_audio.parse_clip(key, parse_qs(urlsplit(self.path).query))
+        if not req:
+            return self._send(400, {"error": "Petición no válida."})
+        if not cancion_audio.has_audio(req[0]):
+            return self._send(404, {"error": "No tengo guardada esa canción. Sácala otra vez."})
+        if not CLIP_LOCK.acquire(timeout=60):
+            return self._send(429, {"error": "Estoy preparando otra canción. Prueba en un momento."})
+        try:
+            body = cancion_audio.clip(*req)
+        except Exception as e:  # noqa: BLE001
+            log("error al cortar el audio:", type(e).__name__, str(e)[:200])
+            return self._send(500, {"error": "No he podido preparar la música."})
+        finally:
+            CLIP_LOCK.release()
+        if body is None:
+            return self._send(404, {"error": "No tengo guardada esa canción. Sácala otra vez."})
+        self.send_response(200)
+        self._cors()
+        self.send_header("Content-Type", "audio/mp4")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+        log(f"audio: {req[1]} {req[3]:.0f} s, {req[4]:+d} semitonos, {len(body) // 1024} KB")
 
     def do_POST(self):
         p = self.path.split("?")[0]

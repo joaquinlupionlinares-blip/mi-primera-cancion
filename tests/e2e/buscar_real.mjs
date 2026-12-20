@@ -48,10 +48,36 @@ try {
   console.log(`terminado (${secs()} s):`, JSON.stringify(st));
   await shot(st.screen === 'pieza' ? 'partitura' : 'sin_partitura');
   if (st.screen === 'pieza') {
+    // la grabación guardada con la pieza (la original y sin voz), que Chrome sabe decodificar, y sus golpes
+    // (que los golpes caen sobre la batería lo comprueba server/test_audio.py; que Chrome decodifica el AAC sin retraso, docs/PRUEBAS.md)
+    const au = await p.evaluate(async () => {
+      const pc = window.__mpc.S.pieceOrig, f = pc.from;
+      const rec = await window.__mpc.db.getMeta('pzAudio:' + pc.id);
+      if (!rec) return { ok: false, beats: f.beats?.length || 0, semis: f.semis, clip: f.clip || null };
+      const ctx = new OfflineAudioContext(1, 44100, 44100);
+      const [m, i] = [await ctx.decodeAudioData(rec.mix.slice(0)), await ctx.decodeAudioData(rec.inst.slice(0))];
+      return { ok: Math.abs(m.duration - f.clip.dur) < 0.1 && Math.abs(i.duration - f.clip.dur) < 0.1, beats: f.beats.length, semis: f.semis, clip: f.clip,
+        mixSecs: +m.duration.toFixed(2), instSecs: +i.duration.toFixed(2), mixKB: Math.round(rec.mix.byteLength / 1024), instKB: Math.round(rec.inst.byteLength / 1024) };
+    });
+    console.log('grabación para tocar encima:', JSON.stringify(au));
     await p.click('[data-act=atril]');
     await p.waitForSelector('#atril-score svg', { timeout: 20000 });
     await shot('atril');
-    ok = st.pc.notes >= 8;
+    let moved = false;
+    if (au.ok) {
+      await p.waitForSelector('[data-act=atril-src]', { timeout: 10000 });
+      await shot('atril_elegir');
+      await p.click('[data-act=atril-go][data-id=tempo]');
+      await p.waitForFunction(() => window.__mpc.AT.state === 'play', null, { timeout: 20000 });
+      const a = await p.evaluate(() => ({ t: window.__mpc.AT.el.currentTime, idx: window.__mpc.AT.idx }));
+      await p.waitForTimeout(4000);
+      const c = await p.evaluate(() => ({ t: window.__mpc.AT.el.currentTime, idx: window.__mpc.AT.idx }));
+      await shot('atril_con_la_cancion');
+      moved = c.idx > a.idx && c.t - a.t > 3.5;
+      console.log('atril con la canción:', JSON.stringify({ a, c }));
+      await p.click('[data-act=atril-stop]');
+    }
+    ok = st.pc.notes >= 8 && au.ok && moved;
   }
 } catch (e) {
   console.log('ERROR', e.message.split('\n')[0]);

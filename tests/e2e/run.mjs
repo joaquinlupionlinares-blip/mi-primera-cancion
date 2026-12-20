@@ -690,6 +690,20 @@ function fakeHomeServer(port, key) {
   const jobs = new Map();
   const seen = [];
   const searches = [];
+  const audio = []; // trozos de la grabación pedidos
+  const pulsos = Array.from({ length: 158 }, (_, k) => +(0.4 + k * 0.6).toFixed(3)); // golpes reales: 100 bpm, con la melodía encima
+  // la grabación del trozo: un tono (distinto con y sin voz) y un golpe en cada pulso de la canción
+  const wav = (inicio, dur, sr, f) => {
+    const n = Math.round(dur * sr), b = Buffer.alloc(44 + n * 2);
+    b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+    b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+    for (let i = 0; i < n; i++) {
+      const t = inicio + i / sr;
+      const near = pulsos.some((p) => t >= p && t < p + 0.012);
+      b.writeInt16LE(Math.round(32767 * (near ? 0.8 : 0.15 * Math.sin(2 * Math.PI * f * i / sr))), 44 + i * 2);
+    }
+    return b;
+  };
   const s = createServer((q, r) => {
     const cors = { 'Access-Control-Allow-Origin': q.headers.origin || '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Private-Network': 'true', 'Content-Type': 'application/json' };
     const send = (code, o) => { r.writeHead(code, cors); r.end(JSON.stringify(o)); };
@@ -714,11 +728,21 @@ function fakeHomeServer(port, key) {
     if (m && jobs.has(m[1])) {
       const j = jobs.get(m[1]); j.n++;
       if (j.n < 2) return send(200, { id: m[1], estado: 'trabajando', fase: 'Separando la voz…', progreso: 0.5 });
-      return send(200, { id: m[1], estado: 'listo', fase: 'Listo', progreso: 1, titulo: 'Estrellita (prueba)', artista: 'Banda de prueba', segundos: 95, notas });
+      const vid = (j.body.url.match(/v=([\w-]{11})/) || [])[1] || 'TESTprueba1';
+      return send(200, { id: m[1], estado: 'listo', fase: 'Listo', progreso: 1, titulo: 'Estrellita (prueba)', artista: 'Banda de prueba', segundos: 95, notas, pulsos, tempo: 100, audio: 'yt_' + vid });
+    }
+    const am = q.url.match(/^\/api\/audio\/(yt_[\w-]{11})\?(.*)$/);
+    if (q.method === 'GET' && am) {
+      const p = Object.fromEntries(new URLSearchParams(am[2]));
+      audio.push({ key: am[1], ...p });
+      const body = p.tipo === 'inst' ? wav(+p.inicio, +p.dur, 11025, 330) : wav(+p.inicio, +p.dur, 8000, 220);
+      r.writeHead(200, { ...cors, 'Content-Type': 'audio/wav', 'Content-Length': body.length });
+      r.end(body);
+      return;
     }
     send(404, { error: 'No existe.' });
   }).listen(port, '127.0.0.1');
-  return { close: () => s.close(), seen, searches };
+  return { close: () => s.close(), seen, searches, audio };
 }
 
 async function flowCasa() {
@@ -867,6 +891,43 @@ async function flowBuscar() {
     rec(F, 'Al elegir una, espera con Corchi y la partitura sale sola: guardada en Mis canciones y abierta para tocar (sin elegir trozo ni pasar por el editor)',
       wait && auto && sent.url === 'https://www.youtube.com/watch?v=AbCdEfGhIjK' && sent.titulo === 'Mi canción favorita' && pc1.title === 'Mi canción favorita' && pc1.artist === 'Artista de prueba' && pc1.retrim, JSON.stringify({ sent, ...pc1 }));
 
+    // tocar encima de la grabación: el trozo (la original y sin voz) se guarda con la pieza y el atril va con él
+    const au = await S(p, async () => {
+      const pc = window.__mpc.S.pieceOrig; const r = await window.__mpc.db.getMeta('pzAudio:' + pc.id);
+      return { beats: pc.from.beats?.length || 0, audio: pc.from.audio, semis: pc.from.semis, clip: pc.from.clip, bpm: pc.bpm, mix: r?.mix?.byteLength || 0, inst: r?.inst?.byteLength || 0 };
+    });
+    const reqs = casa.audio.slice();
+    rec(F, 'Guarda con la pieza el trozo de la grabación (la original y sin voz) en el tono de la partitura y con sus golpes reales',
+      au.beats >= 8 && au.audio === 'yt_AbCdEfGhIjK' && !!au.clip && au.mix > 1000 && au.inst > 1000 && au.mix !== au.inst && reqs.length === 2 && reqs.some((x) => x.tipo === 'mix') && reqs.some((x) => x.tipo === 'inst')
+        && reqs.every((x) => +x.inicio === au.clip.start && +x.dur === au.clip.dur && +x.semitonos === au.semis) && Math.abs(au.bpm - 100) <= 1, JSON.stringify({ ...au, reqs }));
+    await act(p, 'atril');
+    await p.waitForSelector('#atril-score svg', { timeout: 20000 });
+    await p.waitForSelector('[data-act=atril-src]', { timeout: 5000 });
+    const srcs = await S(p, () => [...document.querySelectorAll('[data-act=atril-src]')].map((x) => x.dataset.id + (x.classList.contains('on') ? '*' : '')));
+    await act(p, 'atril-src', 'inst');
+    await act(p, 'atril-tempo', 'lento');
+    await act(p, 'atril-go', 'tempo');
+    const playing = await waitFor(p, () => window.__mpc.AT.state === 'play' && window.__mpc.AT.el?.currentTime > 0, 15000);
+    const used = await S(p, async () => (await (await fetch(window.__mpc.AT.url)).arrayBuffer()).byteLength);
+    const s1 = await S(p, () => ({ t: window.__mpc.AT.el?.currentTime, idx: window.__mpc.AT.idx, rate: window.__mpc.AT.el?.playbackRate, pitch: window.__mpc.AT.el?.preservesPitch }));
+    await p.waitForTimeout(2500);
+    const s2 = await S(p, () => ({ t: window.__mpc.AT.el?.currentTime, idx: window.__mpc.AT.idx }));
+    await act(p, 'atril-stop');
+    const stopped = await S(p, () => ({ el: window.__mpc.AT.el, url: window.__mpc.AT.url }));
+    const adv = s2.t - s1.t;
+    rec(F, 'En el atril elige qué suena; «Sin voz» en «Lento» suena la grabación sin voz al 75 % sin cambiar el tono y la partitura avanza con ella',
+      srcs.join() === 'mix*,inst,base' && playing && used === au.inst && s1.rate === 0.75 && s1.pitch === true && adv > 1.4 && adv < 2.3 && s2.idx > s1.idx && stopped.el === null && stopped.url === '',
+      JSON.stringify({ srcs, used, s1, s2, adv: +adv.toFixed(2) }));
+    await p.waitForSelector('[data-act=atril-go][data-id=tempo]', { timeout: 5000 });
+    await act(p, 'atril-src', 'mix');
+    await act(p, 'atril-tempo', 'normal');
+    await act(p, 'atril-go', 'tempo');
+    const fin = await waitFor(p, () => window.__mpc.AT.state === 'done', 30000);
+    const end = await S(p, () => ({ state: window.__mpc.AT.state, el: window.__mpc.AT.el, prog: document.getElementById('at-prog')?.style.width }));
+    rec(F, '«La canción» a velocidad normal: suena entera con la partitura y al acabar sale la fiesta', fin && end.el === null && end.prog === '100%', JSON.stringify(end));
+    await act(p, 'atril-exit');
+    await p.waitForFunction(() => window.__mpc.S.screen === 'pieza', null, { timeout: 5000 });
+
     // escribir sin tocar ningún botón: busca solo, una vez, al dejar de escribir
     await p.goBack();
     await p.waitForSelector('#rep-q');
@@ -878,6 +939,21 @@ async function flowBuscar() {
     await waitFor(p, () => window.__mpc.S.screen === 'pieza', 5000);
     const again = await S(p, async () => ({ id: window.__mpc.S.pieceOrig.id, n: ((await window.__mpc.db.getMeta('myPieces')) || []).length }));
     rec(F, 'Si ya la tiene, la abre al momento (no la vuelve a sacar ni la repite)', again.id === pc1.id && casa.seen.length === nSeen && again.n === 1, JSON.stringify(again));
+
+    // una canción sacada antes de poder tocar encima (sin la grabación): ofrece rehacerla y la sustituye
+    await S(p, async () => {
+      const db = window.__mpc.db, l = await db.getMeta('myPieces');
+      const { clip, beats, audio, semis, ...old } = l[0].from; l[0] = { ...l[0], from: old };
+      await db.setMeta('myPieces', l); await db.setMeta('pzAudio:' + l[0].id, null); window.__mpc.S.myPieces = l;
+      window.__mpc.S.piece = window.__mpc.S.pieceOrig = l[0]; window.__mpc.render();
+    });
+    await p.waitForSelector('[data-act=pz-upgrade]', { timeout: 5000 });
+    const nUp = casa.seen.length, nAu = casa.audio.length;
+    await act(p, 'pz-upgrade');
+    const up = await waitFor(p, () => window.__mpc.S.screen === 'pieza' && !!window.__mpc.S.pieceOrig?.from?.clip, 20000);
+    const upd = await S(p, async () => ({ id: window.__mpc.S.pieceOrig.id, n: ((await window.__mpc.db.getMeta('myPieces')) || []).length, audio: !!(await window.__mpc.db.getMeta('pzAudio:' + window.__mpc.S.pieceOrig.id))?.mix, link: !!document.querySelector('[data-act=pz-upgrade]') }));
+    rec(F, 'Una canción de antes (sin la grabación) ofrece «Con la canción de verdad» y se rehace en su sitio, sin repetirse',
+      up && upd.id === pc1.id && upd.n === 1 && upd.audio && !upd.link && casa.seen.length === nUp + 1 && casa.audio.length === nAu + 2, JSON.stringify(upd));
 
     // «Otro trozo»: elige dónde empieza y se cambia esa misma canción
     await act(p, 'pz-retrim');

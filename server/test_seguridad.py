@@ -46,6 +46,12 @@ checks += [
     ("buscar sin clave → 401", raw("/api/buscar?q=hola")[0] == 401),
     ("buscar vacío → 400", raw("/api/buscar?q=%20", headers={"Authorization": f"Bearer {KEY}"})[0] == 400),
     ("trabajo inexistente → 404", raw("/api/canciones/noexiste", headers={"Authorization": f"Bearer {KEY}"})[0] == 404),
+    ("audio sin clave → 401", raw("/api/audio/yt_l1T1fvkMEoc?tipo=mix&inicio=0&dur=5")[0] == 401),
+    ("audio con nombre trampa → 400", raw("/api/audio/..%2Fclave?tipo=mix", headers={"Authorization": f"Bearer {KEY}"})[0] == 400),
+    ("audio con tipo trampa → 400", raw("/api/audio/yt_l1T1fvkMEoc?tipo=..%2F..%2Fclave", headers={"Authorization": f"Bearer {KEY}"})[0] == 400),
+    ("audio con trozo enorme → 400", raw("/api/audio/yt_l1T1fvkMEoc?tipo=mix&inicio=0&dur=9999", headers={"Authorization": f"Bearer {KEY}"})[0] == 400),
+    ("audio con tono imposible → 400", raw("/api/audio/yt_l1T1fvkMEoc?tipo=mix&semitonos=12", headers={"Authorization": f"Bearer {KEY}"})[0] == 400),
+    ("audio de una canción que no está → 404", raw("/api/audio/yt_nonononono0?tipo=mix&inicio=0&dur=5", headers={"Authorization": f"Bearer {KEY}"})[0] == 404),
     ("emparejar desde este ordenador → 200", raw("/", at=PAIR)[0] == 200),
     ("emparejar con un Host de fuera → 403", raw("/", at=PAIR, headers={"Host": "casa.example.ts.net"})[0] == 403),
 ]

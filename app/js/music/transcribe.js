@@ -201,6 +201,98 @@ export function quantize(melody, { bpm, phase, bar = 0, meter = 4, maxBars = 32 
   return out;
 }
 
+// ---------------------------------------------------------------- sobre los golpes reales de la canción
+/**
+ * Reloj de la canción: segundos ↔ pulsos (con decimales) siguiendo sus golpes reales.
+ * Antes del primero y después del último, al ritmo del golpe más cercano.
+ */
+export function beatClock(beats) {
+  const n = beats.length;
+  if (n < 2) throw new Error('Hacen falta al menos dos golpes');
+  const first = beats[1] - beats[0], last = beats[n - 1] - beats[n - 2];
+  const toBeat = (t) => {
+    if (t <= beats[0]) return (t - beats[0]) / first;
+    if (t >= beats[n - 1]) return n - 1 + (t - beats[n - 1]) / last;
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (beats[mid] <= t) lo = mid; else hi = mid; }
+    return lo + (t - beats[lo]) / (beats[lo + 1] - beats[lo]);
+  };
+  const toTime = (b) => {
+    if (b <= 0) return beats[0] + b * first;
+    if (b >= n - 1) return beats[n - 1] + (b - (n - 1)) * last;
+    const i = Math.floor(b);
+    return beats[i] + (b - i) * (beats[i + 1] - beats[i]);
+  };
+  return { toBeat, toTime };
+}
+
+/**
+ * La melodía tal como se canta, sobre los golpes reales: cuadrícula de semicorcheas (step 0.25),
+ * en cada casilla la nota que más tiempo suena en ella, y un ataque nuevo donde empieza una nota.
+ * Sin quitar notas: solo se rellenan los huecos de una casilla (no se leen bien).
+ * @returns { notes: [{ midi|null, d }], origin, beatTimes } beatTimes[k] = segundo del pulso k de la partitura
+ */
+export function quantizeOnBeats(melody, beats, { meter = 4, step = 0.25, maxBars = 32, fill = 0.35 } = {}) {
+  if (!melody.length) return { notes: [], origin: 0, beatTimes: [] };
+  const { toBeat, toTime } = beatClock(beats);
+  const origin = Math.floor(toBeat(melody[0].s) + 0.25); // el compás empieza en el pulso de la primera nota
+  const endB = Math.min(origin + maxBars * meter, Math.ceil(toBeat(Math.max(...melody.map((n) => n.s + n.d))) / step) * step);
+  const cells = [];
+  for (let b = origin; b < endB - 1e-9; b += step) {
+    const c0 = toTime(b), c1 = toTime(b + step), len = c1 - c0;
+    const w = new Map();
+    let onset = null;
+    for (const n of melody) {
+      const ov = Math.min(c1, n.s + n.d) - Math.max(c0, n.s);
+      if (ov > 0) w.set(n.m, (w.get(n.m) || 0) + ov);
+      // el ataque va a la casilla más cercana a donde empieza la nota
+      if (n.s >= c0 - len / 2 && n.s < c1 - len / 2) onset = onset === null ? n.m : onset;
+    }
+    let best = null, bv = fill * len;
+    for (const [m, v] of w) if (v > bv) { bv = v; best = m; }
+    if (best === null && onset !== null) best = onset; // nota muy corta que empieza aquí: se oye, se escribe
+    cells[cells.length] = { m: best, onset: onset !== null };
+  }
+  const out = [];
+  for (const c of cells) {
+    const last = out[out.length - 1];
+    if (last && last.midi === c.m && (c.m === null || !c.onset)) last.d += step;
+    else out[out.length] = { midi: c.m, d: step };
+  }
+  // un silencio de una sola casilla entre dos notas alarga la anterior
+  for (let i = 1; i < out.length - 1; i++) {
+    if (out[i].midi === null && out[i].d <= step + 1e-9 && out[i - 1].midi !== null) { out[i - 1].d += out[i].d; out.splice(i, 1); i--; }
+  }
+  while (out.length && out[out.length - 1].midi === null) out.length -= 1;
+  const total = out.reduce((a, n) => a + n.d, 0);
+  const beatTimes = [];
+  for (let k = 0; k <= Math.ceil(total / meter) * meter; k++) beatTimes[beatTimes.length] = Math.round(toTime(origin + k) * 1000) / 1000;
+  return { notes: out, origin, beatTimes };
+}
+
+/**
+ * Una canción para tocar encima de su grabación: notas sobre los golpes reales y un tono fácil
+ * que esté a pocos semitonos del original (la grabación se mueve esos semitonos, no más de maxShift).
+ * raw y beats en segundos desde el principio del trozo.
+ */
+export function transcribeSong(raw, beats, { meter = 4, inst = 'saxo', maxShift = 3 } = {}) {
+  const clean = cleanNotes(raw);
+  const melody = extractMelody(clean, { mode: 'solo' });
+  const empty = { notes: [], bpm: 90, meter, key: 'D', shift: 0, keyShift: 0, beatTimes: [], stats: { raw: raw.length, clean: clean.length, melody: melody.length } };
+  if (melody.length < 4 || beats.length < 4) return empty;
+  const q = quantizeOnBeats(melody, beats, { meter });
+  if (q.notes.filter((n) => n.midi !== null).length < 4) return empty;
+  const opts = { keep: false, maxShift, shiftCost: 0.2 };
+  const fit = inst === 'saxo' ? fitSax(q.notes, opts) : fitViolin(q.notes, opts);
+  const ibis = q.beatTimes.slice(1).map((t, i) => t - q.beatTimes[i]).sort((a, b) => a - b);
+  const bpm = Math.round(60 / ibis[Math.floor(ibis.length / 2)]);
+  return {
+    notes: fit.notes, bpm, meter, key: fit.key, shift: fit.shift, keyShift: fit.keyShift, from: fit.from, to: fit.to, written: fit.written || null,
+    beatTimes: q.beatTimes,
+    stats: { raw: raw.length, clean: clean.length, melody: melody.length, notes: fit.notes.filter((n) => n.midi !== null).length, folded: fit.folded },
+  };
+}
+
 // ---------------------------------------------------------------- tonalidad fácil para el violín
 /** Tonalidades del editor con su tónica y modo, y lo fácil que es cada una en primera posición. */
 export const EASY_KEYS = [
@@ -244,7 +336,7 @@ export function fitSax(notes, opts = {}) {
 }
 
 /** Lo común: tonalidad fácil más cercana (de `keys`) y la octava donde más notas caben entre lo y hi. */
-export function fitMelody(notes, { lo, hi, center, keys, keep = false }) {
+export function fitMelody(notes, { lo, hi, center, keys, keep = false, maxShift = 6, shiftCost = 0.02 }) {
   const sung = notes.filter((n) => n.midi !== null);
   if (!sung.length) return { notes, key: keys[0].k, shift: 0, from: null };
   const kn = [];
@@ -256,9 +348,10 @@ export function fitMelody(notes, { lo, hi, center, keys, keep = false }) {
     if (c.minor !== key.minor) continue;
     let sh = ((c.pc - key.tonic) % 12 + 12) % 12;
     if (sh > 6) sh -= 12;
-    if (keep && sh !== 0) continue;
-    const cost = c.cost + 0.02 * Math.abs(sh);
-    if (!pick || cost < pick.cost) pick = { ...c, sh, cost };
+    if ((keep && sh !== 0) || Math.abs(sh) > maxShift) continue;
+    const cost = c.cost + shiftCost * Math.abs(sh);
+    // a igualdad, el que menos mueve (con la grabación debajo, mejor sin tocarla)
+    if (!pick || cost < pick.cost - 1e-9 || (cost < pick.cost + 1e-9 && Math.abs(sh) < Math.abs(pick.sh))) pick = { ...c, sh, cost };
   }
   if (!pick) pick = { ...keys.find((c) => c.minor === key.minor), sh: 0 }; // tono original sin equivalente en el editor
   let bestOct = 0, bestScore = -Infinity;
@@ -278,7 +371,7 @@ export function fitMelody(notes, { lo, hi, center, keys, keep = false }) {
     while (m > hi) { m -= 12; folded++; }
     return { midi: m, d: n.d };
   });
-  return { notes: out, key: pick.k, shift, folded, from: keyLabel(key.tonic, key.minor), to: keyLabel(keys.find((c) => c.k === pick.k)?.pc ?? key.tonic, key.minor) };
+  return { notes: out, key: pick.k, shift, keyShift: pick.sh, folded, from: keyLabel(key.tonic, key.minor), to: keyLabel(keys.find((c) => c.k === pick.k)?.pc ?? key.tonic, key.minor) };
 }
 
 /**

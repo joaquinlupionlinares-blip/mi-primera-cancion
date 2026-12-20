@@ -85,8 +85,15 @@ def separate_vocals(path, max_seconds=None, device=None):
     return separate_mix(load_audio(path, max_seconds=max_seconds), device)
 
 
-def separate_mix(mix, device=None):
-    """mix: float32 (2, muestras) a 44 100 Hz."""
+def separate_full(path, max_seconds=None, device=None):
+    """Para tocar encima: (voz mono 22 050 Hz, música sin voz y canción entera en estéreo 44 100 Hz, dispositivo, segundos)."""
+    mix = load_audio(path, max_seconds=max_seconds)
+    voz, dev, secs, inst = separate_mix(mix, device, keep_inst=True)
+    return voz, inst, mix, dev, secs
+
+
+def separate_mix(mix, device=None, keep_inst=False):
+    """mix: float32 (2, muestras) a 44 100 Hz. Con keep_inst, también la música sin voz (44 100 Hz, estéreo)."""
     dev = device or pick_device()
     m = model()
     wav = torch.from_numpy(mix)
@@ -95,10 +102,13 @@ def separate_mix(mix, device=None):
     with torch.no_grad():
         out = apply_model(m, ((wav - mean) / std)[None], device=dev, shifts=0, split=True, overlap=0.25, progress=False)[0]
     out = out * std + mean
-    vocals = out[m.sources.index("vocals")].cpu().numpy()
+    vi = m.sources.index("vocals")
+    vocals = out[vi].cpu().numpy()
+    inst = (out.sum(0) - out[vi]).cpu().numpy() if keep_inst else None
     if dev == "cuda":
         torch.cuda.empty_cache()
-    return resample_mono(vocals, SR_MODEL, SR_OUT), dev, mix.shape[1] / SR_MODEL
+    res = (resample_mono(vocals, SR_MODEL, SR_OUT), dev, mix.shape[1] / SR_MODEL)
+    return (*res, inst) if keep_inst else res
 
 
 def write_wav(path, data, sr=SR_OUT):

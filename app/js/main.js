@@ -1,14 +1,14 @@
 // Mi Primera Canción · controlador de pantallas.
 import { STYLES, getStyle, customStyle, chordOf } from './music/styles.js';
 import { PIECES, CATEGORIES, LEVELS, getPiece } from './music/repertoire.js';
-import { transcribe } from './music/transcribe.js';
+import { transcribe, transcribeSong, beatClock } from './music/transcribe.js';
 import { forSax, transposePiece, keyAfter, ALTO_SAX } from './music/transpose.js';
 import { fingeringCard, saxFingering, fingeringSvg } from './app/saxfinger.js';
 import { mascot } from './app/art.js';
 import { NoteFollower, followTargets, hzToMidi } from './app/follow.js';
 import { monoSlice, detectNotes } from './app/transcriber.js';
 import { parseShared, findLink, tidyTitle, SERVICE_NAME } from './app/songlink.js';
-import { decodePair, srvCall, sliceNotes, sungIn, bestWindow } from './app/homeserver.js';
+import { decodePair, srvCall, srvBlob, clipRange, sliceNotes, sungIn, bestWindow } from './app/homeserver.js';
 import { searchPieces } from './app/search.js';
 import { parseAbc, notesToAbc, keySignature } from './music/abc.js';
 import { mountScore, noteColor } from './app/score.js';
@@ -674,10 +674,10 @@ function pieza() {
     return `<button class="chip ${on ? 'on' : 'off'}" data-act="p-part" data-id="${id}" aria-pressed="${on}">${pt.emoji} ${pt.label}</button>`;
   }).join('');
   return `${top(pc.title, S.instrument === 'saxo' ? '<button class="iconbtn" data-act="go-afinador">🎯 Afinar</button>' : '')}
-  <p class="sub piece-sub">${esc(pc.origin)} · ${LEVELS[pc.level]}${pc.mine ? ' · <button class="linkbtn" data-act="pz-edit">✏️ Editar</button>' : ''}${pc.from?.kind === 'servidor' && pc.from.song?.url && S.srv ? ' · <button class="linkbtn" data-act="pz-retrim">✂️ Otro trozo</button>' : ''}</p>
+  <p class="sub piece-sub">${esc(pc.origin)} · ${LEVELS[pc.level]}${pc.mine ? ' · <button class="linkbtn" data-act="pz-edit">✏️ Editar</button>' : ''}${pc.from?.kind === 'servidor' && pc.from.song?.url && S.srv ? ' · <button class="linkbtn" data-act="pz-retrim">✂️ Otro trozo</button>' : ''}${pc.from?.kind === 'servidor' && pc.from.song?.url && S.srv && !pc.from.clip ? ' · <button class="linkbtn" data-act="pz-upgrade">🎤 Con la canción de verdad</button>' : ''}</p>
   ${origLink(pc)}
   ${pc.note ? `<p class="piece-note">💡 ${esc(pc.note)}</p>` : ''}
-  <button class="atril-btn" data-act="atril"><span class="ico">🎼</span><span><b>Modo atril</b><small>Partitura grande que avanza sola: toca ${S.instrument === 'saxo' ? 'sin soltar el saxo' : 'sin usar las manos'}</small></span><span class="go" aria-hidden="true">›</span></button>
+  <button class="atril-btn" data-act="atril"><span class="ico">🎼</span><span><b>Modo atril</b><small>${pc.from?.clip ? `Toca encima de la canción de verdad, ${S.instrument === 'saxo' ? 'sin soltar el saxo' : 'sin usar las manos'} 🎤` : `Partitura grande que avanza sola: toca ${S.instrument === 'saxo' ? 'sin soltar el saxo' : 'sin usar las manos'}`}</small></span><span class="go" aria-hidden="true">›</span></button>
   <div class="seg inst-seg">${INSTRUMENTS.map((i) => `<button class="${S.instrument === i.id ? 'sel' : ''}" data-act="pz-inst" data-id="${i.id}"><span class="ico">${i.emoji}</span>${i.id === 'teclado' ? 'En el móvil' : i.name}</button>`).join('')}</div>
   <div class="chips score-tools">
     <button class="chip ${o.names ? 'on' : 'off'}" data-act="sc-opt" data-id="names">🔤 Nombres</button>
@@ -764,7 +764,9 @@ function pieceCursor(bar, beat) {
 // su digitación al lado y la línea siguiente siempre debajo (no hay que pasar página ni tocar la pantalla).
 // «Te espero»: escucha por el micrófono y avanza cuando suena la nota buena (a su ritmo).
 // «Con música»: suena la canción con la melodía guía y las notas avanzan solas.
-const AT = { sim: false, mode: null, state: 'ready', f: null, raf: 0, an: null, wake: null, unbind: null, prepTimer: 0, size: 0, hintAt: 0, hinted: -1, muteUntil: 0, msgUntil: 0, stars: 0, again: null, idx: -1 };
+const AT = { sim: false, mode: null, state: 'ready', f: null, raf: 0, an: null, wake: null, unbind: null, prepTimer: 0, size: 0, hintAt: 0, hinted: -1, muteUntil: 0, msgUntil: 0, stars: 0, again: null, idx: -1, song: null, el: null, url: '' };
+// Qué suena en «Con música» si la pieza tiene su grabación guardada: la canción, sin voz o la base de la app
+const AT_SRC = [['mix', '🎤', 'La canción'], ['inst', '🎷', 'Sin voz: tú cantas'], ['base', '🥁', 'Base de la app']];
 
 function kidSave(patch) {
   S.kid = { ...S.kid, ...patch };
@@ -816,6 +818,11 @@ after.atril = async () => {
     if (S.screen !== 'atril') return;
     pzScore = handle;
   } catch (e) { el.innerHTML = `<p class="sub center">${esc(e.message)}</p>`; }
+  // la grabación de la canción, si se guardó al sacarla (para tocar encima)
+  const pc = S.piece;
+  AT.song = pc?.from?.clip && pc.from.beats?.length ? await db.getMeta('pzAudio:' + pc.id).catch(() => null) : null;
+  if (S.screen !== 'atril') return;
+  if (AT.song && !S.p.src) S.p.src = 'mix';
   AT.idx = -1;
   atrilSide(-1);
   atrilUi();
@@ -869,8 +876,9 @@ function atrilUi() {
       <p class="sub">Elige y tendrás tiempo de coger ${sax ? 'el saxo' : 'el instrumento'}. Luego no hace falta tocar la pantalla.</p></div></div>
       <div class="at-modes">
         <button class="at-mode m-wait" data-act="atril-go" data-id="espera"><span class="tile-art">👂</span><b>Te espero</b><small>Escucho cada nota y avanzo cuando la toques bien. Sin prisa.</small></button>
-        <button class="at-mode m-tempo" data-act="atril-go" data-id="tempo"><span class="tile-art">🎶</span><b>Con música</b><small>Suena la canción y las notas avanzan solas.</small></button>
+        <button class="at-mode m-tempo" data-act="atril-go" data-id="tempo"><span class="tile-art">🎶</span><b>Con música</b><small>${AT.song && S.p.src !== 'base' ? (S.p.src === 'inst' ? 'Suena la canción de verdad sin la voz: ¡la voz eres tú!' : 'Suena la canción de verdad y las notas van con ella.') : 'Suena la canción y las notas avanzan solas.'}</small></button>
       </div>
+      ${AT.song ? `<div class="at-tempo at-src"><span class="sub">Con música suena:</span>${AT_SRC.map(([k, e, l]) => `<button class="chip ${S.p.src === k ? 'on' : ''}" data-act="atril-src" data-id="${k}">${e} ${l}</button>`).join('')}</div>` : ''}
       <div class="at-tempo"><span class="sub">Velocidad con música:</span>${tempoBtns.map(([k, e, l]) => `<button class="chip ${S.p.tempo === k ? 'on' : ''}" data-act="atril-tempo" data-id="${k}">${e} ${l}</button>`).join('')}</div>
     </div>`;
     return;
@@ -878,7 +886,7 @@ function atrilUi() {
   if (AT.state === 'prep') {
     atrilStatus(AT.mode === 'espera' ? '👂 Preparada…' : '🎶 Preparada…');
     ov.innerHTML = `<div class="at-panel at-prep">${mascot(110, 'escucha')}<h2>${sax ? '¡Coge tu saxo! 🎷' : '¡Prepárate! 🎵'}</h2><div class="at-count" id="at-count">3</div>
-      <p class="sub" id="at-prep-t">${AT.mode === 'espera' ? 'Cuando acabe la cuenta, toca la primera nota.' : 'Después oirás cuatro golpes y empieza la canción.'}</p></div>`;
+      <p class="sub" id="at-prep-t">${AT.mode === 'espera' ? 'Cuando acabe la cuenta, toca la primera nota.' : atrilSongOn() ? 'Empieza la canción: cuenta los cuatro golpes y entra tú.' : 'Después oirás cuatro golpes y empieza la canción.'}</p></div>`;
     return;
   }
   if (AT.state === 'done') {
@@ -920,8 +928,60 @@ async function atrilStart(mode) {
   }, 1000);
 }
 
+/** ¿«Con música» con la grabación de verdad? */
+const atrilSongOn = () => !!(AT.song && S.p.src !== 'base' && S.piece?.from?.beats?.length);
+
+/**
+ * «Con música» con la grabación: suena el trozo de la canción (original o sin voz) y la partitura va con ella.
+ * La burbuja se mueve con el segundo en que va la canción y sus golpes reales: lleva exactamente su ritmo.
+ * «Lento» frena la grabación sin cambiarle el tono.
+ */
+async function atrilSongGo() {
+  const f = S.piece.from, rec = AT.song;
+  const clock = beatClock(f.beats);
+  const meter = parseInt(S.piece.meter, 10) || 4;
+  const total = f.beats.length - 1;
+  const nb = S.pieceParsed.bars.length;
+  const el = new Audio();
+  AT.url = URL.createObjectURL(new Blob([S.p.src === 'inst' ? rec.inst : rec.mix], { type: rec.type || 'audio/mp4' }));
+  el.src = AT.url;
+  el.preservesPitch = true;
+  el.playbackRate = S.p.tempo === 'lento' ? TEMPOS.lento : 1;
+  AT.el = el;
+  const pt = document.getElementById('at-prep-t');
+  if (pt) pt.textContent = 'Escucha la canción… ¡y entra en el golpe 4!';
+  try { await el.play(); } catch {
+    if (AT.el !== el) return;
+    atrilStop(); AT.state = 'ready'; atrilUi(); toast('No he podido poner la canción. Prueba con la base de la app.');
+    return;
+  }
+  if (AT.el !== el) return;
+  el.playbackRate = S.p.tempo === 'lento' ? TEMPOS.lento : 1; // algunos navegadores lo olvidan al empezar
+  const finish = () => { if (AT.el === el && S.screen === 'atril') { atrilStop(); atrilDone(1); } };
+  el.onended = finish;
+  const tick = () => {
+    if (AT.el !== el || S.screen !== 'atril') return;
+    const b = clock.toBeat(rec.start + el.currentTime); // pulso de la partitura (0 = primera nota del primer compás)
+    if (b < 0) {
+      const c = document.getElementById('at-count');
+      const k = String(Math.max(1, Math.min(meter, Math.floor(b + meter) + 1)));
+      if (c && c.textContent !== k) c.textContent = k;
+    } else if (b >= total) { finish(); return; } else {
+      if (AT.state !== 'play') { AT.state = 'play'; atrilUi(); atrilStatus(S.p.src === 'inst' ? '🎷 ¡La voz eres tú!' : '🎶 ¡A tocar con la canción!'); }
+      const bar = Math.floor(b / meter);
+      pzScore?.setPos(Math.min(bar, nb - 1), b - bar * meter);
+      const i = pzScore?.index ?? -1;
+      if (i !== AT.idx && i >= 0) { AT.idx = i; atrilSide(i); }
+      atrilProgress(b / total);
+    }
+    AT.raf = requestAnimationFrame(tick);
+  };
+  AT.raf = requestAnimationFrame(tick);
+}
+
 /** «Con música»: la canción suena una vez entera, con cuenta de entrada, y la partitura la sigue. */
 async function atrilTempoGo() {
+  if (atrilSongOn()) return atrilSongGo();
   const t = audio.transport;
   const style = practiceStyle();
   try { await loadStyleSounds(style); } catch {
@@ -1077,6 +1137,8 @@ function atrilStop(full = false, keepMic = false) {
   if (AT.prepTimer) { clearInterval(AT.prepTimer); AT.prepTimer = 0; }
   AT.unbind?.(); AT.unbind = null;
   if (audio.transport?.playing) audio.transport.stop();
+  if (AT.el) { const el = AT.el; AT.el = null; el.onended = null; el.pause(); el.removeAttribute('src'); el.load(); cancelAnimationFrame(AT.raf); }
+  if (AT.url) { URL.revokeObjectURL(AT.url); AT.url = ''; }
   if (!keepMic) { cancelAnimationFrame(AT.raf); AT.an?.disconnect(); AT.an = null; }
   AT.f = null;
   if (full) {
@@ -1335,6 +1397,7 @@ async function edDelete() {
   if (!(await confirmBox({ icon: '🗑️', title: `¿Borrar «${e.title || 'Mi melodía'}»?`, text: 'No se puede deshacer.', yes: 'Borrar', no: 'No', danger: true }))) return;
   const list = ((await db.getMeta('myPieces')) || []).filter((x) => x.id !== e.id);
   await db.setMeta('myPieces', list);
+  await db.setMeta('pzAudio:' + e.id, null).catch(() => {}); // su música para tocar encima, si la tenía
   S.myPieces = list;
   S.piece = null;
   go('repertorio');
@@ -1500,6 +1563,7 @@ function trPairCard(label) {
 }
 // ---------------------------------------------------------------- el ordenador de casa
 let srvNotes = null; // notas de la voz que devolvió el servidor
+let srvSong = null; // { pulsos, audio }: los golpes reales de la canción y su audio guardado en el ordenador de casa
 
 let srvJob = 0; // trabajos del ordenador de casa: siguen aunque se cambie de pantalla (solo los para «Cancelar»)
 const onSrvScreen = (job) => S.screen === 'sacar' && S.tr?.job === job;
@@ -1533,6 +1597,7 @@ async function trSrvStart() {
     if (j.estado === 'error') throw Object.assign(new Error(j.error || 'No he podido sacar esa canción.'), { status: 500 });
     const notes = j.notas || [];
     srvNotes = notes;
+    srvSong = j.pulsos?.length > 8 ? { pulsos: j.pulsos, audio: j.audio || null } : null;
     const secs = j.segundos || 0;
     const len = sg.retrim?.len || (secs <= 46 ? Math.ceil(secs) : 30);
     if (!sg.title && !sg.typed && j.titulo) {
@@ -1569,16 +1634,47 @@ async function trSrvStart() {
 }
 
 /** Editor (sin abrirlo) con la partitura de un trozo de las notas del ordenador de casa, o null si no hay melodía clara. */
-function srvEd(notes, t, sg) {
+function srvEd(notes, t, sg, sv = srvSong) {
   const sax = (S.instrument || 'saxo') === 'saxo';
-  const res = transcribe(sliceNotes(notes || [], t.start, t.len), { mode: 'solo', inst: sax ? 'saxo' : 'violin' });
+  const inst = sax ? 'saxo' : 'violin';
+  const slice = sliceNotes(notes || [], t.start, t.len);
+  // con los golpes reales de la canción: la melodía tal como se canta y a su ritmo, para tocar encima de la grabación
+  const beats = sv?.pulsos ? sv.pulsos.map((x) => x - t.start).filter((x) => x > -8 && x < t.len + 8) : [];
+  const res = beats.length > 8 ? transcribeSong(slice, beats, { inst }) : transcribe(slice, { mode: 'solo', inst });
   if (res.notes.filter((n) => n.midi !== null).length < 4) return null;
   const bpm = Math.max(50, Math.min(140, res.bpm));
   const song = sg ? { title: (sg.title || sg.typed || t.title || '').trim(), artist: sg.artist || t.artist || '', url: sg.url || null, service: sg.service || null } : null;
+  const real = res.beatTimes?.length ? { beats: res.beatTimes.map((x) => Math.round((t.start + x) * 1000) / 1000), audio: sv.audio || null, semis: res.keyShift || 0 } : {};
   return {
     ...edFromTranscription(res, sax), id: sg?.replaceId || null, title: song?.title || t.title || '', bpm,
-    from: { kind: 'servidor', mode: 'solo', origBpm: bpm, fromKey: res.from, toKey: res.to, written: sax ? res.written : null, shift: res.shift, song, start: t.start, len: t.len },
+    from: { kind: 'servidor', mode: 'solo', origBpm: bpm, fromKey: res.from, toKey: res.to, written: sax ? res.written : null, shift: res.shift, song, start: t.start, len: t.len, ...real },
   };
+}
+
+/**
+ * Baja del ordenador de casa el trozo de la grabación (la original y sin voz, en el tono de la partitura)
+ * y lo guarda en la tablet con la pieza, para tocar encima sin internet. Si falla, la pieza se queda con la base de siempre.
+ */
+async function srvAudioFetch(e, job) {
+  const f = e.from;
+  if (!f?.audio || !f.beats?.length || !S.srv) return false;
+  if (!e.id) e.id = 'mine-' + db.uid('m');
+  const { start, dur } = clipRange(f.beats, e.meter || 4);
+  if (job && onSrvScreen(job)) {
+    S.tr.fase = 'Preparando la música para tocar encima…';
+    const ph = document.getElementById('tr-phase'); if (ph) ph.textContent = S.tr.fase;
+  }
+  const q = (tipo) => `/api/audio/${encodeURIComponent(f.audio)}?tipo=${tipo}&inicio=${start}&dur=${dur}&semitonos=${f.semis || 0}`;
+  try {
+    const [mix, inst] = await Promise.all([srvBlob(S.srv, q('mix')), srvBlob(S.srv, q('inst'))]);
+    await db.setMeta('pzAudio:' + e.id, { mix: mix.data, inst: inst.data, type: mix.type, start, dur, semis: f.semis || 0 });
+    f.clip = { start, dur };
+    return true;
+  } catch (err) {
+    console.warn('audio de la canción:', err.message);
+    delete f.clip;
+    return false;
+  }
 }
 
 /** Sola: prueba el trozo donde más se canta (30 s, luego 45 s y entera si es corta) y guarda la primera con melodía clara. */
@@ -1592,7 +1688,9 @@ async function trSrvAuto(notes, base, sg, { open }) {
       const mine = (await db.getMeta('myPieces')) || [];
       e.id = mine.find((p) => p.from?.song?.url === sg.url && p.from?.start === t.start)?.id || null; // la misma: se reemplaza
     }
-    if (open) { srvNotes = null; S.trSong = null; S.tr = { step: 'pick' }; history.replaceState({ screen: 'repertorio' }, ''); }
+    await srvAudioFetch(e, base.job);
+    open = open && onSrvScreen(base.job); // si mientras tanto se fue a otra pantalla, se guarda sin abrirla
+    if (open) { srvNotes = null; srvSong = null; S.trSong = null; S.tr = { step: 'pick' }; history.replaceState({ screen: 'repertorio' }, ''); }
     await edSave(e, { open, msg: open ? `✨ ¡Lista! He escrito «${e.title || 'tu canción'}». ¡A tocarla!` : `✨ «${e.title || 'Tu canción'}» ya está en Mis canciones` });
     return true;
   }
@@ -1609,11 +1707,17 @@ async function trSrvGo() {
     render();
     return;
   }
+  S.tr = { ...t, step: 'srv', fase: 'Preparando la música para tocar encima…', progreso: 1 };
+  render();
+  await srvAudioFetch(e, t.job);
+  if (S.tr?.job !== t.job) return; // «Cancelar» mientras se preparaba la música
+  const open = onSrvScreen(t.job);
   srvNotes = null;
+  srvSong = null;
   S.trSong = null;
   S.tr = { step: 'pick' };
-  history.replaceState({ screen: 'repertorio' }, '');
-  await edSave(e, { msg: `✨ ¡Lista! «${e.title || 'Tu canción'}» con el trozo que has elegido.` });
+  if (open) history.replaceState({ screen: 'repertorio' }, '');
+  await edSave(e, { open, msg: open ? `✨ ¡Lista! «${e.title || 'Tu canción'}» con el trozo que has elegido.` : `✨ «${e.title || 'Tu canción'}» ya está en Mis canciones` });
 }
 
 /** Recién conectado: sigue con la canción o la búsqueda que esperaban. */
@@ -2284,10 +2388,11 @@ const A = {
     const r = S.repWeb?.items?.find((x) => x.id === el.dataset.id);
     if (!r || !S.srv) return;
     const have = havePiece(ytUrl(r.id));
-    if (have) { toast('¡Esta ya la tienes! 🎷'); return openPiece(have); }
+    // ya la tiene: se abre; si es de antes (sin la grabación para tocar encima), se vuelve a sacar en su lugar
+    if (have && have.from?.clip) { toast('¡Esta ya la tienes! 🎷'); return openPiece(have); }
     // el catálogo de YouTube Music ya trae el nombre y el artista limpios; de un vídeo suelto se arreglan
     const tt = r.fuente === 'ytmusic' ? { title: r.titulo, artist: r.artista || '' } : tidyTitle(r.titulo, (r.canal || '').replace(/VEVO$|\s*-\s*Topic$/i, ''));
-    S.trSong = { url: ytUrl(r.id), service: 'youtube', title: tt.title, artist: tt.artist, cover: safeCover(r.portada) ? r.portada : '' };
+    S.trSong = { url: ytUrl(r.id), service: 'youtube', title: tt.title, artist: tt.artist, cover: safeCover(r.portada) ? r.portada : '', ...(have ? { replaceId: have.id } : {}) };
     S.tr = { step: 'pick' };
     go('sacar');
     return trSrvStart();
@@ -2327,6 +2432,15 @@ const A = {
   'tr-preview': () => trPreview(),
   'tr-reset': () => { trStopPreview(); trBuf = null; srvJob++; S.tr = { step: 'pick' }; render(); },
   'go-home': () => go('home'),
+  'pz-upgrade': () => {
+    // una canción sacada antes de poder tocar encima de la grabación: se vuelve a sacar y la sustituye
+    const pc = S.pieceOrig, f = pc?.from;
+    if (!f?.song?.url || !S.srv) return;
+    S.trSong = { ...f.song, replaceId: pc.id };
+    S.tr = { step: 'pick' };
+    go('sacar');
+    trSrvStart();
+  },
   'pz-retrim': () => {
     const pc = S.pieceOrig, f = pc?.from;
     if (!f?.song?.url || !S.srv) return;
@@ -2419,6 +2533,7 @@ const A = {
   'atril-again': () => atrilStart(AT.mode || 'espera'),
   'atril-exit': () => { atrilStop(true); if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); history.back(); },
   'atril-tempo': (el) => { S.p.tempo = el.dataset.id; atrilUi(); },
+  'atril-src': (el) => { S.p.src = el.dataset.id; atrilUi(); },
   'atril-opt': (el) => { if (AT.state === 'play') return; S.scoreOpts[el.dataset.id] = !S.scoreOpts[el.dataset.id]; render(); },
   'atril-size': () => { if (AT.state === 'play') return; AT.size = (AT.size + 1) % 3; render(); },
   'hello-ok': () => { const v = (document.getElementById('hello-name')?.value || '').trim().slice(0, 20); if (!v) { document.getElementById('hello-name')?.focus(); return; } kidSave({ name: v }); toast(`¡Encantada, ${v}! 🎶`); render(); },

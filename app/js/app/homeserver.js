@@ -52,6 +52,40 @@ export async function srvCall(srv, path, { method = 'GET', body, timeout = 15000
   return data;
 }
 
+/** Descarga del servidor algo que no es JSON (el audio de un trozo). Devuelve { data: ArrayBuffer, type }. */
+export async function srvBlob(srv, path, { timeout = 90000 } = {}) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), timeout);
+  try {
+    const r = await fetch(srv.u + path, { headers: { Authorization: 'Bearer ' + srv.k }, signal: ctl.signal, cache: 'no-store', credentials: 'omit' });
+    if (!r.ok) {
+      const data = await r.json().catch(() => ({}));
+      const e = new Error(data.error || `Error ${r.status}`);
+      e.status = r.status;
+      throw e;
+    }
+    return { data: await r.arrayBuffer(), type: r.headers.get('Content-Type') || 'audio/mp4' };
+  } catch (e) {
+    if (e.status) throw e;
+    const err = new Error('El ordenador de casa no responde. Puede que esté apagado o dormido.');
+    err.status = 0;
+    throw err;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/**
+ * Qué trozo de la grabación hace falta para tocar encima: un compás antes de la primera nota
+ * (para entrar a tiempo) hasta un segundo después del final. beats: segundos de la canción.
+ */
+export function clipRange(beats, meter = 4) {
+  const ibi = beats[1] - beats[0];
+  const start = Math.max(0, beats[0] - meter * ibi);
+  const end = beats[beats.length - 1] + 1;
+  return { start: Math.round(start * 1000) / 1000, dur: Math.round(Math.min(120, end - start) * 1000) / 1000 };
+}
+
 /** Notas dentro del trozo [start, start+len), con el tiempo contado desde el principio del trozo. */
 export function sliceNotes(notes, start, len) {
   return notes

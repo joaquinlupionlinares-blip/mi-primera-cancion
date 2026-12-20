@@ -1,11 +1,11 @@
 # El ordenador de casa · servidor de «Mi Primera Canción»
 
 Recibe el enlace de una canción (YouTube, YouTube Music o Spotify), descarga su audio de YouTube,
-separa la voz (Demucs) y devuelve **solo las notas** de esa voz (Basic Pitch). La partitura la escribe la app en el móvil.
+separa la voz (Demucs) y devuelve las notas de esa voz (Basic Pitch) y los golpes del ritmo de la canción. La partitura la escribe la app en el móvil, colocando cada nota sobre los golpes de verdad.
 
-- **Audio:** se borra en cuanto se sacan las notas. Solo se guardan las notas, en `datos/cache/`, para no repetir el trabajo.
+- **Audio:** la descarga se borra en cuanto se sacan las notas. Se guardan las notas y los golpes en `datos/cache/` y, para tocar encima, la canción y la canción sin voz en `datos/audio/` (AAC, unos 4 MB por canción; se quedan las 150 últimas). La app pide solo el trozo de la partitura (unos 35 s) y lo guarda con la pieza para tocar sin internet.
 - **Spotify:** solo se lee el nombre y el artista de su página pública. La canción se busca y se descarga de YouTube.
-- **Uso privado:** descargar de YouTube va contra sus condiciones de uso. Este servidor es para una sola persona y no reparte audio.
+- **Uso privado:** descargar de YouTube va contra sus condiciones de uso. Este servidor es para una sola persona: el trozo de audio solo se entrega con la clave, a la tablet emparejada.
 
 ## Seguridad
 
@@ -16,6 +16,7 @@ separa la voz (Demucs) y devuelve **solo las notas** de esa voz (Basic Pitch). L
 | Emparejar | Página en 127.0.0.1:8842, que **nunca** se publica. Rechaza cualquier petición que no venga de este ordenador. |
 | Enlaces | Solo vídeos de YouTube y canciones de Spotify. A yt-dlp nunca le llega el texto recibido: el enlace se reconstruye. |
 | Buscador | `GET /api/buscar?q=…` con la clave. El texto se limpia (sin «:», comillas ni signos de control, como mucho 80 caracteres). Busca primero en el catálogo público de **YouTube Music** (ytmusicapi, sin cuenta): canciones de estudio con artista, álbum y portada; quita karaoke, instrumentales y versiones deformadas (sin voz no sale melodía) y las marcadas como explícitas. Si falla, busca en YouTube con yt-dlp. Devuelve hasta 6 resultados. Una búsqueda a la vez. |
+| Tocar encima | `GET /api/audio/<clave de canción>?tipo=mix|inst&inicio=&dur=&semitonos=` con la clave. El nombre solo puede ser `yt_` + 11 caracteres o `sp_` + 22 (nada de rutas); `tipo` solo `mix` (la canción) o `inst` (sin voz); trozo de 1 a 120 s empezando antes de 15 min; de −4 a +4 semitonos (rubberband, conserva el timbre de la voz). Devuelve AAC m4a hecho con ffmpeg. Dos trozos a la vez como mucho (si no, 429). |
 | Límites | Una canción a la vez, como mucho 3 en cola, 15 minutos y 80 MB por canción, peticiones de 4 KB como mucho. |
 | Otras webs | El navegador solo deja llamar al servidor desde la app publicada (CORS). |
 | Gráfica | La usa solo si ningún otro programa (Nexaris, Tutor-IA…) está en ella. Si no, usa el procesador. |
