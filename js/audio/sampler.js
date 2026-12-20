@@ -4,6 +4,7 @@
 const ENV = {
   piano: { a: 0.002, r: 0.45, rate: 1 },
   violin: { a: 0.05, r: 0.25 },
+  sax: { a: 0.04, r: 0.2 },
   cello: { a: 0.09, r: 0.4 },
   violins: { a: 0.18, r: 0.6 },
   violas: { a: 0.16, r: 0.6 },

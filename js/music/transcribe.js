@@ -217,15 +217,42 @@ export const keyLabel = (pc, minor) => `${PC[((pc % 12) + 12) % 12]} ${minor ? '
  * Sube o baja la melodía a la tonalidad fácil más cercana y a la octava donde más notas caben
  * entre Sol3 (55) y Si5 (83). Las que aún se salen se pasan de octava una a una.
  */
-export function fitViolin(notes, { lo = 55, hi = 83, keep = false } = {}) {
+export function fitViolin(notes, opts = {}) {
+  return fitMelody(notes, { lo: 55, hi: 83, center: 69, keys: EASY_KEYS, ...opts });
+}
+
+// Saxofón alto: lo escrito suena 9 semitonos más grave. Tonos fáciles escritos (Do, Sol, Fa, Re, Si♭
+// y sus menores) pasados a notas reales; registro cómodo escrito Do4–Re6 (real 51–77).
+const ALTO_T = 9;
+const SAX_WRITTEN = [
+  { k: 'C', cost: 0 }, { k: 'G', cost: 0.05 }, { k: 'F', cost: 0.1 }, { k: 'D', cost: 0.3 }, { k: 'Bb', cost: 0.4 },
+  { k: 'Am', cost: 0 }, { k: 'Em', cost: 0.1 }, { k: 'Dm', cost: 0.1 },
+];
+const KEY_PC = { C: 0, G: 7, F: 5, D: 2, Bb: 10, Am: 9, Em: 4, Dm: 2 };
+const CONCERT_NAME = { 3: 'Eb', 10: 'Bb', 8: 'Ab', 5: 'F', 1: 'Db', '0m': 'Cm', '7m': 'Gm', '5m': 'Fm' };
+export const SAX_KEYS = SAX_WRITTEN.map(({ k, cost }) => {
+  const minor = k.endsWith('m');
+  const pc = (KEY_PC[k] - ALTO_T + 12) % 12;
+  return { k: CONCERT_NAME[minor ? `${pc}m` : pc], written: k, pc, minor, cost };
+});
+
+/** Melodía en notas reales, en un tono que en el saxo alto se lee fácil y dentro de su registro. */
+export function fitSax(notes, opts = {}) {
+  const r = fitMelody(notes, { lo: 51, hi: 77, center: 63, keys: SAX_KEYS, ...opts });
+  const k = SAX_KEYS.find((x) => x.k === r.key);
+  return { ...r, written: k?.written || null };
+}
+
+/** Lo común: tonalidad fácil más cercana (de `keys`) y la octava donde más notas caben entre lo y hi. */
+export function fitMelody(notes, { lo, hi, center, keys, keep = false }) {
   const sung = notes.filter((n) => n.midi !== null);
-  if (!sung.length) return { notes, key: 'D', shift: 0, from: null };
+  if (!sung.length) return { notes, key: keys[0].k, shift: 0, from: null };
   const kn = [];
   let acc = 0;
   for (const n of notes) { if (n.midi !== null) kn[kn.length] = { t: acc, d: n.d, midi: n.midi }; acc += n.d; }
   const key = detectKey(kn);
   let pick = null;
-  for (const c of EASY_KEYS) {
+  for (const c of keys) {
     if (c.minor !== key.minor) continue;
     let sh = ((c.pc - key.tonic) % 12 + 12) % 12;
     if (sh > 6) sh -= 12;
@@ -233,13 +260,13 @@ export function fitViolin(notes, { lo = 55, hi = 83, keep = false } = {}) {
     const cost = c.cost + 0.02 * Math.abs(sh);
     if (!pick || cost < pick.cost) pick = { ...c, sh, cost };
   }
-  if (!pick) pick = { k: key.minor ? 'Am' : 'C', sh: 0 }; // tono original sin equivalente en el editor
+  if (!pick) pick = { ...keys.find((c) => c.minor === key.minor), sh: 0 }; // tono original sin equivalente en el editor
   let bestOct = 0, bestScore = -Infinity;
   for (let o = -3; o <= 3; o++) {
     const ms = sung.map((n) => n.midi + pick.sh + 12 * o);
     const inside = ms.filter((m) => m >= lo && m <= hi).length;
     const med = ms.slice().sort((a, b) => a - b)[Math.floor(ms.length / 2)];
-    const score = inside - Math.abs(med - 69) / 24;
+    const score = inside - Math.abs(med - center) / 24;
     if (score > bestScore) { bestScore = score; bestOct = o; }
   }
   const shift = pick.sh + 12 * bestOct;
@@ -251,14 +278,14 @@ export function fitViolin(notes, { lo = 55, hi = 83, keep = false } = {}) {
     while (m > hi) { m -= 12; folded++; }
     return { midi: m, d: n.d };
   });
-  return { notes: out, key: pick.k, shift, folded, from: keyLabel(key.tonic, key.minor), to: keyLabel(EASY_KEYS.find((c) => c.k === pick.k)?.pc ?? key.tonic, key.minor) };
+  return { notes: out, key: pick.k, shift, folded, from: keyLabel(key.tonic, key.minor), to: keyLabel(keys.find((c) => c.k === pick.k)?.pc ?? key.tonic, key.minor) };
 }
 
 /**
  * Todo el proceso. raw: notas del modelo en segundos.
  * @returns { notes, bpm, meter, key, shift, from, to, stats }
  */
-export function transcribe(raw, { mode = 'mix', meter = 4, keepKey = false, tune = {} } = {}) {
+export function transcribe(raw, { mode = 'mix', meter = 4, keepKey = false, tune = {}, inst = 'violin' } = {}) {
   const clean = cleanNotes(raw, tune);
   const melody = extractMelody(clean, { mode, ...tune });
   if (melody.length < 4) return { notes: [], bpm: 90, meter, key: 'D', shift: 0, stats: { raw: raw.length, clean: clean.length, melody: melody.length } };
@@ -266,9 +293,9 @@ export function transcribe(raw, { mode = 'mix', meter = 4, keepKey = false, tune
   const { bpm, phase } = beat;
   const bar = barPhase(clean, melody, { bpm, phase, meter });
   const q = quantize(melody, { bpm, phase, bar, meter });
-  const fit = fitViolin(q, { keep: keepKey });
+  const fit = inst === 'saxo' ? fitSax(q, { keep: keepKey }) : fitViolin(q, { keep: keepKey });
   return {
-    notes: fit.notes, bpm: Math.round(bpm), meter, key: fit.key, shift: fit.shift, from: fit.from, to: fit.to,
+    notes: fit.notes, bpm: Math.round(bpm), meter, key: fit.key, shift: fit.shift, from: fit.from, to: fit.to, written: fit.written || null,
     stats: { raw: raw.length, clean: clean.length, melody: melody.length, notes: fit.notes.filter((n) => n.midi !== null).length, folded: fit.folded, beatConfidence: Math.round(beat.confidence * 100) / 100 },
   };
 }

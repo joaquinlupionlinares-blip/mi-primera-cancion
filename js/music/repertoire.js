@@ -1,6 +1,7 @@
 // Repertorio con partitura. Todo es de dominio público (melodías tradicionales o de autores
 // fallecidos hace más de 80 años) o compuesto para esta app («Estilo actual», CC0).
-// Las melodías están transcritas en tonalidades cómodas para violín en primera posición.
+// Las melodías están en notas reales (las que suenan). Para el saxofón alto, music/transpose.js elige
+// un tono cómodo y la partitura se dibuja en notas escritas de saxo alto.
 //
 // Campos: id, title, origin, cat, level (1 fácil · 2 media · 3 reto), meter, unit, key, bpm,
 //         bases (la primera es la recomendada), abc (cuerpo ABC con acordes entre comillas), note.

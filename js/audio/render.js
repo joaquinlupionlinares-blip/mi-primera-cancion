@@ -23,7 +23,7 @@ export async function prepareTracks(ctx, song, graph, loadAudio, { solo = null }
     const a = await loadAudio(id);
     if (!a) continue;
     tracks.push({ buffer: toBuffer(ctx, a), startSec: k.startSec, node });
-    if (t.kind === 'voz' || t.kind === 'violin') vocals = true;
+    if (t.kind === 'voz' || t.kind === 'violin' || t.kind === 'saxo') vocals = true;
   }
   graph.setVocalsPresent(vocals);
   return { tracks, noteTracks };

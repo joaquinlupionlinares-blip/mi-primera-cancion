@@ -59,6 +59,7 @@ export function setSession(type) {
 
 export async function loadStyleSounds(style, onProgress) {
   const insts = new Set(['piano', 'perc']);
+  if (style.parts.guia) insts.add('sax'); // la melodía guía usa saxo o piano según la nota
   for (const p of Object.values(style.parts)) for (const i of sampleInsts(p)) insts.add(i);
   await audio.bank.load(audio.ctx, [...insts], onProgress);
 }
