@@ -1,12 +1,12 @@
 # Pruebas de punta a punta (navegadores de escritorio con perfil de móvil)
 
-Generado: 2026-12-20T20:19:28.346Z · `node tests/e2e/run.mjs`
+Generado: 2026-12-20T20:43:30.816Z · `node tests/e2e/run.mjs`
 
 **125 de 125 comprobaciones superadas.** Chromium emula un Pixel 7 (motor de Chrome para Android); WebKit emula un iPhone 13 (motor de Safari). No sustituyen a los móviles reales.
 
 | Recorrido | Comprobación | Resultado | Detalle |
 |---|---|---|---|
-| Chromium · Sincronía | Cada golpe del intérprete perfecto cae en su pulso (desvío constante = latencia interna del bucle de prueba) | ✅ | 16 golpes, desvío medio 11.0 ms, dispersión 0.9 ms |
+| Chromium · Sincronía | Cada golpe del intérprete perfecto cae en su pulso (desvío constante = latencia interna del bucle de prueba) | ✅ | 16 golpes, desvío medio 10.2 ms, dispersión 0.9 ms |
 | Chromium · Sincronía | Sin errores de JavaScript | ✅ |  |
 | Chromium · De película | Portada con Ensayar, Crear una canción y Mis canciones | ✅ |  |
 | Chromium · De película | Canción de ejemplo editable creada al primer uso, con saxofón | ✅ | Canción de ejemplo 🎷, 53.5 s de saxo |
@@ -16,7 +16,7 @@ Generado: 2026-12-20T20:19:28.346Z · `node tests/e2e/run.mjs`
 | Chromium · De película | Cambio de velocidad en marcha aplicado en el compás siguiente | ✅ |  |
 | Chromium · De película | Prueba de micro completada y procesado real consultado | ✅ | eco=false ruido=false ganancia=false sr=44100 |
 | Chromium · De película | Sugiere auriculares y permite escuchar una prueba | ✅ |  |
-| Chromium · De película | Escucharme graba una vuelta (cuenta de entrada fuera) | ✅ | {"startSec":-0.3,"dur":17.188479166666667,"bpm":57,"loop":{"start":0,"end":4},"sr":48000} |
+| Chromium · De película | Escucharme graba una vuelta (cuenta de entrada fuera) | ✅ | {"startSec":-0.3,"dur":17.187479166666666,"bpm":57,"loop":{"start":0,"end":4},"sr":48000} |
 | Chromium · De película | Se escucha la toma con la base | ✅ |  |
 | Chromium · De película | Usar en mi canción conserva toma, base, velocidad y punto de inicio | ✅ | {"bpm":57,"style":"pelicula","tracks":1,"start":-0.3,"bars":8} |
 | Chromium · De película | Añadir coros entra en el siguiente compás | ✅ | {"bar":2,"part":"coros","on":true} siguiente=2 |
@@ -25,10 +25,10 @@ Generado: 2026-12-20T20:19:28.346Z · `node tests/e2e/run.mjs`
 | Chromium · De película | Probar otra versión conserva la toma anterior | ✅ | Versión 1 / Versión 2 |
 | Chromium · De película | Deshacer vuelve a la versión anterior | ✅ |  |
 | Chromium · De película | Rehacer | ✅ |  |
-| Chromium · De película | Mejorar sonido: compara original/mejorado y conserva el original | ✅ | filtro de graves 100 Hz, reducción de ruido 100 % (contraste 44 dB) |
-| Chromium · De película | Descarga un único WAV estéreo reproducible y sin saturar | ✅ | Mi primera prueba.wav, 41.6 s, pico -2.9 dBFS (antes de ajustar: -2.9) |
+| Chromium · De película | Mejorar sonido: compara original/mejorado y conserva el original | ✅ | filtro de graves 100 Hz, reducción de ruido 100 % (contraste 43 dB) |
+| Chromium · De película | Descarga un único WAV estéreo reproducible y sin saturar | ✅ | Mi primera prueba.wav, 41.6 s, pico -3.3 dBFS (antes de ajustar: -3.3) |
 | Chromium · De película | Tras recargar, la canción sigue en Mis canciones | ✅ | Mi primera prueba / Canción de ejemplo 🎷 |
-| Chromium · De película | Continúa el proyecto: pistas, versiones, tomas originales y capas | ✅ | {"tracks":2,"takes":2,"audio":825047,"coros":true} |
+| Chromium · De película | Continúa el proyecto: pistas, versiones, tomas originales y capas | ✅ | {"tracks":2,"takes":2,"audio":824999,"coros":true} |
 | Chromium · De película | Sin errores de JavaScript | ✅ |  |
 | Chromium · Partituras | Repertorio grande con canciones de estilo actual | ✅ | 40 canciones, 13 de estilo actual |
 | Chromium · Partituras | Partitura para saxo alto: todas las notas con su nombre, escritas 9 semitonos por encima de lo que suena, en tono fácil y en su registro | ✅ | {"drawn":49,"parsed":49,"names":49,"plus9":true,"key":"G","sounds":"Bb","lo":62,"hi":88,"keyTxt":"🎷 Escrita para saxofón alto · en tu saxo, Sol mayor"} |
@@ -44,11 +44,11 @@ Generado: 2026-12-20T20:19:28.346Z · `node tests/e2e/run.mjs`
 | Chromium · Partituras | Sin errores de JavaScript | ✅ |  |
 | Chromium · Sacar la partitura | Explica cómo traer una canción de Spotify o YouTube Music y que nada sale del móvil | ✅ |  |
 | Chromium · Sacar la partitura | Abre un archivo de audio y deja elegir el trozo | ✅ | {"step":"trim","len":12,"mode":"mix"} |
-| Chromium · Sacar la partitura | Saca la melodía, la pasa a una tonalidad fácil y la abre en el editor con aviso de borrador | ✅ | 12 s · 14/14 notas iguales · 14 notas · C · 100 bpm · de Do mayor a Mi♭ mayor |
+| Chromium · Sacar la partitura | Saca la melodía, la pasa a una tonalidad fácil y la abre en el editor con aviso de borrador | ✅ | 13 s · 14/14 notas iguales · 14 notas · C · 100 bpm · de Do mayor a Mi♭ mayor |
 | Chromium · Sacar la partitura | Tocar una nota de la partitura la elige; el teclado y la duración la cambian | ✅ | elegida 2 · {"midi":79,"d":1} → {"midi":60,"d":2} |
 | Chromium · Sacar la partitura | Borrar una nota y mover las rayas de compás | ✅ | 14 → 13 notas · primera: {"midi":null,"d":1} |
 | Chromium · Sacar la partitura | Se guarda en Mis melodías con acordes y se puede tocar | ✅ | {"n":1,"title":"Estrellita sacada","origin":"Sacada de una canción · solo en este móvil","from":true,"chords":4} |
-| Chromium · Sacar la partitura | Cantarla con el micro: graba, deja elegir el trozo y saca notas | ✅ | {"mode":"solo","len":9,"screen":"editor","notes":8} |
+| Chromium · Sacar la partitura | Cantarla con el micro: graba, deja elegir el trozo y saca notas | ✅ | {"mode":"solo","len":9,"screen":"editor","notes":7} |
 | Chromium · Sacar la partitura | Cantarla encima: suena el trozo, se graba la voz y se saca como voz sola | ✅ | {"kind":"encima","mode":"solo","len":13} |
 | Chromium · Sacar la partitura | Sin errores de JavaScript | ✅ |  |
 | Chromium · Compartir desde Spotify o YouTube Music | El manifiesto se ofrece para «Compartir» en Android (title, text y url) | ✅ | {"title":"st","text":"sx","url":"su"} |
@@ -73,17 +73,17 @@ Generado: 2026-12-20T20:19:28.346Z · `node tests/e2e/run.mjs`
 | Chromium · Buscador | Sin conectar, «Buscar en YouTube» pide conectar el ordenador y luego busca solo | ✅ | ✔ Conectar y buscarla |
 | Chromium · Buscador | Con el ordenador de casa busca la canción en YouTube | ✅ | Mi canción favorita / Mi canción favorita · letra |
 | Chromium · Buscador | Los resultados salen con portada y artista, como en YouTube Music | ✅ | {"src":"https://lh3.googleusercontent.com/prueba=w120-h120","ref":"no-referrer","artist":"Artista de prueba · 3:35"} |
-| Chromium · Buscador | Al elegir una, espera con Corchi y la partitura sale sola: guardada en Mis canciones y abierta para tocar (sin elegir trozo ni pasar por el editor) | ✅ | {"sent":{"url":"https://www.youtube.com/watch?v=AbCdEfGhIjK","titulo":"Mi canción favorita","artista":"Artista de prueba"},"title":"Mi canción favorita","id":"mine-mmxwae7coalt14i","start":40,"artist":"Artista de prueba","retrim":true} |
+| Chromium · Buscador | Al elegir una, espera con Corchi y la partitura sale sola: guardada en Mis canciones y abierta para tocar (sin elegir trozo ni pasar por el editor) | ✅ | {"sent":{"url":"https://www.youtube.com/watch?v=AbCdEfGhIjK","titulo":"Mi canción favorita","artista":"Artista de prueba"},"title":"Mi canción favorita","id":"mine-mmxwb98jptd09xt","start":40,"artist":"Artista de prueba","retrim":true} |
 | Chromium · Buscador | Guarda con la pieza el trozo de la grabación (la original y sin voz) en el tono de la partitura y con sus golpes reales | ✅ | {"beats":17,"audio":"yt_AbCdEfGhIjK","semis":0,"clip":{"start":37.6,"dur":13},"bpm":100,"mix":208044,"inst":286694,"reqs":[{"key":"yt_AbCdEfGhIjK","tipo":"mix","inicio":"37.6","dur":"13","semitonos":"0"},{"key":"yt_AbCdEfGhIjK","tipo":"inst","inicio":"37.6","dur":"13","semitonos":"0"}]} |
-| Chromium · Buscador | En el atril elige qué suena; «Sin voz» en «Lento» suena la grabación sin voz al 75 % sin cambiar el tono y la partitura avanza con ella | ✅ | {"srcs":["mix*","inst","base"],"used":286694,"s1":{"t":2.543428,"idx":0,"rate":0.75,"pitch":true},"s2":{"t":4.418986,"idx":3},"adv":1.88} |
+| Chromium · Buscador | En el atril elige qué suena; «Sin voz» en «Lento» suena la grabación sin voz al 75 % sin cambiar el tono y la partitura avanza con ella | ✅ | {"srcs":["mix*","inst","base"],"used":286694,"s1":{"t":2.470221,"idx":0,"rate":0.75,"pitch":true},"s2":{"t":4.354342,"idx":3},"adv":1.88} |
 | Chromium · Buscador | «La canción» a velocidad normal: suena entera con la partitura y al acabar sale la fiesta | ✅ | {"state":"done","el":null,"prog":"100%"} |
 | Chromium · Buscador | Al volver, la búsqueda sigue ahí y marca la que ya tiene | ✅ | {"have":"✓ Ya la tienes"} |
-| Chromium · Buscador | Si ya la tiene, la abre al momento (no la vuelve a sacar ni la repite) | ✅ | {"id":"mine-mmxwae7coalt14i","n":1} |
-| Chromium · Buscador | Una canción de antes (sin la grabación) ofrece «Con la canción de verdad» y se rehace en su sitio, sin repetirse | ✅ | {"id":"mine-mmxwae7coalt14i","n":1,"audio":true,"link":false} |
-| Chromium · Buscador | Partitura «Completa» o «Más fácil»: la fácil quita las semicorcheas, dura lo mismo (sigue a la grabación) y se recuerda con la canción | ✅ | {"v0":{"btns":["completa*:38 notas","facil:26 notas"],"n":38,"total":15.75},"v1":{"easy":true,"n":26,"total":15.75,"short":0,"sel":"facil","saved":"facil","full":38,"id":"mine-mmxwae7coalt14i"}} |
+| Chromium · Buscador | Si ya la tiene, la abre al momento (no la vuelve a sacar ni la repite) | ✅ | {"id":"mine-mmxwb98jptd09xt","n":1} |
+| Chromium · Buscador | Una canción de antes (sin la grabación) ofrece «Con la canción de verdad» y se rehace en su sitio, sin repetirse | ✅ | {"id":"mine-mmxwb98jptd09xt","n":1,"audio":true,"link":false} |
+| Chromium · Buscador | Partitura «Completa» o «Más fácil»: la fácil quita las semicorcheas, dura lo mismo (sigue a la grabación) y se recuerda con la canción | ✅ | {"v0":{"btns":["completa*:38 notas","facil:26 notas"],"n":38,"total":15.75},"v1":{"easy":true,"n":26,"total":15.75,"short":0,"sel":"facil","saved":"facil","full":38,"id":"mine-mmxwb98jptd09xt"}} |
 | Chromium · Buscador | En el atril sale la versión elegida; con la canción llega al final con la fácil; y se puede volver a la completa | ✅ | {"av":["completa","facil*"],"endE":{"state":"done","prog":"100%","easy":true},"backV":{"easy":false,"n":38,"saved":"completa"}} |
 | Chromium · Buscador | Con la guitarra, la canción va en un tono fácil de guitarra; si hay que moverla (±4 como mucho), pide al ordenador de casa la grabación movida y el atril suena con ella | ✅ | {"move":-3,"semis":0,"key":"C","txt":"🎸 Escrita para guitarra · en Do mayor · la canción suena 3 semitonos más grave para que sea fácil","gAsk":["inst:-3","mix:-3"],"gAt":{"semis":-3,"has":true}} |
-| Chromium · Buscador | «Otro trozo» vuelve a la canción, deja elegir dónde empieza y cambia esa misma partitura | ✅ | {"st0":40,"id":"mine-mmxwae7coalt14i","n":1,"start":0} |
+| Chromium · Buscador | «Otro trozo» vuelve a la canción, deja elegir dónde empieza y cambia esa misma partitura | ✅ | {"st0":40,"id":"mine-mmxwb98jptd09xt","n":1,"start":0} |
 | Chromium · Buscador | Escribiendo, busca sola al dejar de escribir: una sola búsqueda y sin tocar ningún botón | ✅ | {"busquedas":1,"q":"Canción para luego"} |
 | Chromium · Buscador | Si se va a tocar otra cosa mientras espera, la canción se guarda sola en Mis canciones y avisa | ✅ | {"screen":"home","toast":"✨ «Canción para luego» ya está en Mis canciones"} |
 | Chromium · Buscador | Sin errores de JavaScript | ✅ |  |
@@ -93,7 +93,7 @@ Generado: 2026-12-20T20:19:28.346Z · `node tests/e2e/run.mjs`
 | Chromium · Tablet y atril | Sin internet y sin sonidos guardados, «Con música» avisa con un mensaje claro y vuelve a la elección (no se queda parado) | ✅ | {"state":"ready","ov":true,"playing":false} |
 | Chromium · Tablet y atril | «Con música»: tras la cuenta suena la canción, la burbuja avanza nota a nota y la línea siguiente sube sola (sin tocar la pantalla) | ✅ | {"i0":0,"idx":13,"bubble":true,"scroll":218,"side":"Fa agudo","ov":true,"playing":true} |
 | Chromium · Tablet y atril | «Te espero»: con una nota equivocada no avanza y le dice cuál ha tocado y cuál busca; el aviso del micro habla de la tablet | ✅ | {"pos":0,"status":"Esa es Fa. Busca Mi 🎷","micTxt":"🎤Vamos a usar el micrófono\n        Así podrás escucharte. Lo que grabes se queda solo en "} |
-| Chromium · Tablet y atril | «Te espero»: tocando cada nota (una octava más alta también vale) llega al final, celebra con estrellas y las guarda | ✅ | {"n":51,"sec":17.3,"state":"done","stars":3,"on":3,"saved":3,"done":51,"title":"¡Perfecta, Lucía!"} |
+| Chromium · Tablet y atril | «Te espero»: tocando cada nota (una octava más alta también vale) llega al final, celebra con estrellas y las guarda | ✅ | {"n":51,"sec":16,"state":"done","stars":3,"on":3,"saved":3,"done":51,"title":"¡Perfecta, Lucía!"} |
 | Chromium · Tablet y atril | Las estrellas ganadas salen en la lista de canciones | ✅ | ★★★ |
 | Chromium · Tablet y atril | App instalada o tablet: guarda todos los sonidos para tocar sin internet (y la segunda vez no descarga nada) | ✅ | {"total":227,"saved":227,"failed":0,"again":0,"sax":true,"perc":true} |
 | Chromium · Tablet y atril | Sin errores de JavaScript | ✅ |  |
@@ -105,7 +105,7 @@ Generado: 2026-12-20T20:19:28.346Z · `node tests/e2e/run.mjs`
 | Chromium · Flauta y guitarra | Afinador de la flauta: notas de referencia con su digitación de flauta y consejos de flauta | ✅ | {"title":"🎯 Afinar la flauta","refs":["Sol","La","Si","Do","Re agudo"],"fing":true,"tip":true} |
 | Chromium · Flauta y guitarra | Guitarra: partitura escrita una octava por encima de lo que suena, en tono fácil, y debajo la tablatura con un número por nota | ✅ | {"inst":"guitarra","n":49,"same":true,"T":[12],"key":"C","lo":55,"hi":81,"keyTxt":"🎸 Escrita para guitarra · en Do mayor","tab":49,"drawn":49} |
 | Chromium · Flauta y guitarra | Guitarra: los acordes de la canción con su dibujo (dónde van los dedos) y escritos encima de la partitura | ✅ | {"chip":"🎸 Tablatura y acordes","cards":["Do","Sol","La menor","Mi menor","Fa"],"dots":15,"names":25} |
-| Chromium · Flauta y guitarra | Guitarra en el atril: al lado sale en qué cuerda y traste va la nota y el acorde de ese compás; tocando sus notas, avanza | ✅ | {"note":true,"chord":"Do","pos":"1ª cuerda (Mi) · al aire","posG":6} |
+| Chromium · Flauta y guitarra | Guitarra en el atril: acordes encima de la partitura y, al lado, en qué cuerda y traste va la nota y el acorde de ese compás; tocando sus notas, avanza | ✅ | {"onScore":25,"note":true,"chord":"Do","pos":"1ª cuerda (Mi) · al aire","posG":6} |
 | Chromium · Flauta y guitarra | Afinador de la guitarra: las seis cuerdas al aire (6ª Mi … 1ª Mi), con la clavija como consejo | ✅ | {"title":"🎯 Afinar la guitarra","refs":["6ª Mi","5ª La","4ª Re","3ª Sol","2ª Si","1ª Mi"],"fing":true,"tip":true,"g1":"1ª cuerda · Mi"} |
 | Chromium · Flauta y guitarra | Escribir mi melodía en notas de flauta: se guarda escrita para flauta y suena una octava más aguda | ✅ | {"edTxt":true,"for":"flauta","inst":"flauta","notes":7,"minus12":true} |
 | Chromium · Flauta y guitarra | Crear una canción: se pueden grabar pistas de flauta dulce y de guitarra | ✅ | saxo · flauta · guitarra · violin · voz · piano · teclado |

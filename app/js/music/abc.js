@@ -8,7 +8,7 @@ import { parseChord } from './theory.js';
 
 const LETTER_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const SOLFEO = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
-const FIFTHS_BY_PC = { 0: 0, 7: 1, 2: 2, 9: 3, 4: 4, 11: 5, 6: 6, 5: -1, 10: -2, 3: -3, 8: -4 };
+const LETTER_FIFTHS = { C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, F: -1 };
 const EPS = 1e-6;
 
 /** Armadura de una tonalidad ABC ('D', 'Am', 'Bb', 'F#m'): { acc: {F: 1, C: 1}, fifths, tonicPc, minor } */
@@ -17,7 +17,12 @@ export function keySignature(key) {
   if (!m) throw new Error('Tonalidad no válida: ' + key);
   const tonicPc = (LETTER_PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12;
   const minor = m[3] === 'm';
-  const n = FIFTHS_BY_PC[(tonicPc + (minor ? 3 : 0)) % 12];
+  // por el nombre (letra y alteración), como se cuenta en música: Re♭ = 5 bemoles, Sol♭ = 6 bemoles,
+  // Do♯ = 7 sostenidos, Mi♭ menor = 6 bemoles. (Antes, por el sonido de la tónica: Re♭ salía sin
+  // armadura y Sol♭ con 6 sostenidos, y la app leía y escribía notas distintas de las que dibuja abcjs.)
+  let n = LETTER_FIFTHS[m[1]] + (m[2] === '#' ? 7 : m[2] === 'b' ? -7 : 0) - (minor ? 3 : 0);
+  if (n > 7) n -= 12; // tonos teóricos (Re♭ menor, La♯ mayor…): su enarmónico
+  if (n < -7) n += 12;
   const acc = {};
   for (let i = 0; i < Math.abs(n); i++) acc[(n > 0 ? 'FCGDAEB' : 'BEADGCF')[i]] = n > 0 ? 1 : -1;
   return { acc, fifths: n, tonicPc, minor };

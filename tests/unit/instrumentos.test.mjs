@@ -6,7 +6,7 @@ import { recorderFingering, recorderExtras, recorderSvg, RECORDER_RANGE } from '
 import { tabPos, posText, chordShape, chordSvg, noteSvg, OPEN, GUITAR_RANGE } from '../../app/js/app/guitar.js';
 import { fitFlute, fitGuitar, fitFor, fitSax, fitViolin } from '../../app/js/music/transcribe.js';
 import { forSax } from '../../app/js/music/transpose.js';
-import { parseAbc } from '../../app/js/music/abc.js';
+import { parseAbc, keySignature, notesToAbc } from '../../app/js/music/abc.js';
 import { PIECES } from '../../app/js/music/repertoire.js';
 
 const midis = (pc) => parseAbc(pc).order.filter((n) => !n.rest).map((n) => n.midi);
@@ -127,4 +127,20 @@ test('sacar la partitura: el ajuste de cada instrumento deja las notas escritas 
   assert.equal(fitFor('guitarra'), fitGuitar);
   assert.equal(fitFor('saxo'), fitSax);
   assert.equal(fitFor('piano'), fitViolin);
+});
+
+test('armaduras por el nombre de la tonalidad (Re♭ con bemoles, Sol♭ con 6 bemoles) y notas bien nombradas al pasar a cada instrumento', () => {
+  const F = { C: 0, G: 1, F: -1, Db: -5, Gb: -6, 'F#': 6, 'C#': 7, Ab: -4, Eb: -3, Bbm: -5, Ebm: -6, 'G#m': 5, Abm: -7, Am: 0, Dm: -1 };
+  for (const [k, n] of Object.entries(F)) assert.equal(keySignature(k).fifths, n, k);
+  assert.deepEqual(keySignature('Db').acc, { B: -1, E: -1, A: -1, D: -1, G: -1 });
+  // una canción sacada en Re♭: se escribe con bemoles y al pasarla a Do no salen «Si♯» ni «Mi♯»
+  const notes = [61, 63, 65, 66, 68, 70, 72, 73, 62, 60].map((m) => ({ midi: m, d: 1 }));
+  const pc = { id: 'x', title: 'x', key: 'Db', meter: '4/4', unit: '1/8', bpm: 100, notes, abc: notesToAbc(notes, { meter: 4, key: 'Db' }) };
+  assert.deepEqual(parseAbc(pc).order.filter((n) => !n.rest).map((n) => n.midi), notes.map((n) => n.midi));
+  assert.ok(!/\^/.test(pc.abc), pc.abc);
+  for (const id of ['saxo', 'flauta', 'guitarra']) {
+    const v = forInst(pc, id, id === 'saxo' ? {} : { clip: true, semis: 0 });
+    const names = parseAbc(v.show).order.filter((n) => !n.rest).map((n) => n.name);
+    assert.ok(!names.some((x) => /^(Si|Mi)♯|^(Do|Fa)♭/.test(x)), `${id}: ${names.join(' ')}`);
+  }
 });

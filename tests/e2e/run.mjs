@@ -1252,11 +1252,11 @@ async function flowInstrumentos() {
       /Tablatura y acordes/.test(gc.chip) && gc.cards.length >= 3 && gc.dots > 8 && gc.names > 4, JSON.stringify(gc));
 
     const lsG = await openAtrilEspera();
-    const sideG = await S(p, () => ({ note: !!document.querySelector('.at-side .gtr-note'), chord: document.querySelector('.at-chord b')?.textContent || '', pos: [...document.querySelectorAll('.at-side .at-extra')].map((x) => x.textContent).join(' · ') }));
+    const sideG = await S(p, () => ({ onScore: document.querySelectorAll('#atril-score .abcjs-chord').length, note: !!document.querySelector('.at-side .gtr-note'), chord: document.querySelector('.at-chord b')?.textContent || '', pos: [...document.querySelectorAll('.at-side .at-extra')].map((x) => x.textContent).join(' · ') }));
     await p.screenshot({ path: join(shots, 'inst_guitarra_atril.png') });
     const posG = await playAlong(6);
-    rec(F, 'Guitarra en el atril: al lado sale en qué cuerda y traste va la nota y el acorde de ese compás; tocando sus notas, avanza',
-      lsG && sideG.note && sideG.chord.length > 0 && /cuerda/.test(sideG.pos) && posG >= 5, JSON.stringify({ ...sideG, posG }));
+    rec(F, 'Guitarra en el atril: acordes encima de la partitura y, al lado, en qué cuerda y traste va la nota y el acorde de ese compás; tocando sus notas, avanza',
+      lsG && sideG.onScore > 4 && sideG.note && sideG.chord.length > 0 && /cuerda/.test(sideG.pos) && posG >= 5, JSON.stringify({ ...sideG, posG }));
     await act(p, 'atril-exit');
     await p.waitForFunction(() => window.__mpc.S.screen === 'pieza');
 
