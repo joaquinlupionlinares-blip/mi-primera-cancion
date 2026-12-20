@@ -955,6 +955,44 @@ async function flowBuscar() {
     rec(F, 'Una canción de antes (sin la grabación) ofrece «Con la canción de verdad» y se rehace en su sitio, sin repetirse',
       up && upd.id === pc1.id && upd.n === 1 && upd.audio && !upd.link && casa.seen.length === nUp + 1 && casa.audio.length === nAu + 2, JSON.stringify(upd));
 
+    // dos versiones de la partitura: completa (con semicorcheas) y más fácil (corcheas), con los mismos golpes
+    await S(p, async () => {
+      const { notesToAbc } = await import('./js/music/abc.js');
+      const db = window.__mpc.db, l = await db.getMeta('myPieces');
+      const busy = l[0].notes.flatMap((n) => (n.midi !== null && n.d === 1 ? [{ midi: n.midi, d: 0.25 }, { midi: n.midi, d: 0.25 }, { midi: n.midi + 2, d: 0.5 }] : [n]));
+      l[0] = { ...l[0], notes: busy, abc: notesToAbc(busy, { meter: 4, key: l[0].key }) };
+      delete l[0].ver;
+      await db.setMeta('myPieces', l); window.__mpc.S.myPieces = l;
+    });
+    await p.evaluate((id) => window.__mpc.A['open-piece']({ dataset: { id } }), pc1.id);
+    await p.waitForSelector('[data-act=pz-ver]', { timeout: 5000 });
+    const v0 = await S(p, () => ({ btns: [...document.querySelectorAll('[data-act=pz-ver]')].map((b) => b.dataset.id + (b.classList.contains('sel') ? '*' : '') + ':' + (b.querySelector('small')?.textContent || '')), n: window.__mpc.S.piece.notes.filter((x) => x.midi !== null).length, total: window.__mpc.S.piece.notes.reduce((a, x) => a + x.d, 0) }));
+    await act(p, 'pz-ver', 'facil');
+    await p.waitForSelector('#score svg', { timeout: 10000 });
+    await waitFor(p, async () => (await window.__mpc.db.getMeta('myPieces')).find((x) => x.id === window.__mpc.S.pieceOrig.id)?.ver === 'facil', 5000);
+    const v1 = await S(p, async () => {
+      const pc = window.__mpc.S.piece, l = await window.__mpc.db.getMeta('myPieces');
+      return { easy: !!pc.easy, n: pc.notes.filter((x) => x.midi !== null).length, total: pc.notes.reduce((a, x) => a + x.d, 0), short: pc.notes.filter((x) => x.d < 0.5).length, sel: document.querySelector('[data-act=pz-ver].sel')?.dataset.id, saved: l.find((x) => x.id === pc.id)?.ver, full: l.find((x) => x.id === pc.id)?.notes.filter((x) => x.midi !== null).length, id: pc.id };
+    });
+    rec(F, 'Partitura «Completa» o «Más fácil»: la fácil quita las semicorcheas, dura lo mismo (sigue a la grabación) y se recuerda con la canción',
+      v0.btns.length === 2 && /^completa\*/.test(v0.btns[0]) && v1.easy && v1.n < v0.n && v1.short === 0 && Math.abs(v1.total - v0.total) < 1e-6 && v1.sel === 'facil' && v1.saved === 'facil' && v1.id === pc1.id && v1.full > v1.n,
+      JSON.stringify({ v0, v1 }));
+    await act(p, 'atril');
+    await p.waitForSelector('#atril-score svg', { timeout: 20000 });
+    await p.waitForSelector('[data-act=atril-ver]', { timeout: 5000 });
+    const av = await S(p, () => [...document.querySelectorAll('[data-act=atril-ver]')].map((x) => x.dataset.id + (x.classList.contains('on') ? '*' : '')));
+    await act(p, 'atril-go', 'tempo');
+    const finE = await waitFor(p, () => window.__mpc.AT.state === 'done', 30000);
+    const endE = await S(p, () => ({ state: window.__mpc.AT.state, prog: document.getElementById('at-prog')?.style.width, easy: !!window.__mpc.S.piece.easy }));
+    await p.waitForSelector('[data-act=atril-again]', { timeout: 5000 }).catch(() => {});
+    await act(p, 'atril-exit');
+    await p.waitForFunction(() => window.__mpc.S.screen === 'pieza', null, { timeout: 5000 });
+    await act(p, 'pz-ver', 'completa');
+    await waitFor(p, async () => (await window.__mpc.db.getMeta('myPieces')).find((x) => x.id === window.__mpc.S.pieceOrig.id)?.ver === 'completa', 5000);
+    const backV = await S(p, async () => ({ easy: !!window.__mpc.S.piece.easy, n: window.__mpc.S.piece.notes.filter((x) => x.midi !== null).length, saved: (await window.__mpc.db.getMeta('myPieces')).find((x) => x.id === window.__mpc.S.pieceOrig.id)?.ver }));
+    rec(F, 'En el atril sale la versión elegida; con la canción llega al final con la fácil; y se puede volver a la completa',
+      av.join() === 'completa,facil*' && finE && endE.prog === '100%' && endE.easy && !backV.easy && backV.n === v0.n && backV.saved === 'completa', JSON.stringify({ av, endE, backV }));
+
     // «Otro trozo»: elige dónde empieza y se cambia esa misma canción
     await act(p, 'pz-retrim');
     await waitFor(p, () => window.__mpc.S.tr?.step === 'srvtrim', 20000);

@@ -1,7 +1,7 @@
 // Mi Primera Canción · controlador de pantallas.
 import { STYLES, getStyle, customStyle, chordOf } from './music/styles.js';
 import { PIECES, CATEGORIES, LEVELS, getPiece } from './music/repertoire.js';
-import { transcribe, transcribeSong, beatClock } from './music/transcribe.js';
+import { transcribe, transcribeSong, beatClock, simplifyNotes } from './music/transcribe.js';
 import { forSax, transposePiece, keyAfter, ALTO_SAX } from './music/transpose.js';
 import { fingeringCard, saxFingering, fingeringSvg } from './app/saxfinger.js';
 import { mascot } from './app/art.js';
@@ -629,11 +629,49 @@ function setPieceStyle() {
 }
 
 /**
+ * La versión fácil de una canción sacada: los mismos compases y golpes (sigue a la grabación), sin semicorcheas.
+ * null si no se puede o si ya era igual de fácil. counts = [notas de la completa, notas de la fácil].
+ */
+const EASY = new WeakMap();
+function easyOf(pc) {
+  if (!pc?.from || !pc.notes?.length) return null;
+  if (EASY.has(pc)) return EASY.get(pc);
+  let v = null;
+  try {
+    const notes = simplifyNotes(pc.notes);
+    const n0 = pc.notes.filter((n) => n.midi !== null).length, n1 = notes.filter((n) => n.midi !== null).length;
+    if (n1 < n0) {
+      const meter = Number(String(pc.meter).split('/')[0]) || 4;
+      const chords = (parseAbc({ ...pc }).chords || []).map((c) => (Array.isArray(c) ? c[0].c : c));
+      v = { ...pc, notes, abc: notesToAbc(notes, { meter, key: pc.key, chords }), easy: true, counts: [n0, n1] };
+      parseAbc(v);
+    }
+  } catch (e) { console.warn('versión fácil:', e.message); v = null; }
+  EASY.set(pc, v);
+  return v;
+}
+const pieceVer = () => (S.pieceOrig?.ver === 'facil' && easyOf(S.pieceOrig) ? 'facil' : 'completa');
+const VERS = [['completa', '🎼', 'Completa'], ['facil', '🌱', 'Más fácil']];
+
+/** Ella elige la versión y se recuerda con la pieza. */
+function setPieceVer(v) {
+  const pc = S.pieceOrig;
+  if (!pc) return;
+  pc.ver = v === 'facil' ? 'facil' : 'completa';
+  db.getMeta('myPieces').then((l) => {
+    if (!l?.some((x) => x.id === pc.id)) return;
+    const list = l.map((x) => (x.id === pc.id ? { ...x, ver: pc.ver } : x));
+    S.myPieces = list;
+    return db.setMeta('myPieces', list);
+  }).catch((e) => console.warn('versión:', e.message));
+}
+
+/**
  * La canción para el instrumento elegido. Con el saxo alto suena en un tono cómodo (S.piece) y la
  * partitura se dibuja en notas de saxo alto (S.pieceShow); las melodías escritas para saxo no se mueven.
  */
 function applyPieceInstrument() {
-  const pc = S.pieceOrig;
+  const pc = (pieceVer() === 'facil' && easyOf(S.pieceOrig)) || S.pieceOrig;
   S.piece = pc; S.pieceShow = null; S.pieceShowParsed = null;
   if (S.instrument === 'saxo') {
     try {
@@ -678,6 +716,7 @@ function pieza() {
   ${origLink(pc)}
   ${pc.note ? `<p class="piece-note">💡 ${esc(pc.note)}</p>` : ''}
   <button class="atril-btn" data-act="atril"><span class="ico">🎼</span><span><b>Modo atril</b><small>${pc.from?.clip ? `Toca encima de la canción de verdad, ${S.instrument === 'saxo' ? 'sin soltar el saxo' : 'sin usar las manos'} 🎤` : `Partitura grande que avanza sola: toca ${S.instrument === 'saxo' ? 'sin soltar el saxo' : 'sin usar las manos'}`}</small></span><span class="go" aria-hidden="true">›</span></button>
+  ${easyOf(S.pieceOrig) ? `<div class="label">Partitura</div><div class="seg ver-seg">${VERS.map(([k, e, l], i) => `<button class="${pieceVer() === k ? 'sel' : ''}" data-act="pz-ver" data-id="${k}" aria-pressed="${pieceVer() === k}"><span class="ico">${e}</span>${l}<small>${easyOf(S.pieceOrig).counts[i]} notas</small></button>`).join('')}</div>` : ''}
   <div class="seg inst-seg">${INSTRUMENTS.map((i) => `<button class="${S.instrument === i.id ? 'sel' : ''}" data-act="pz-inst" data-id="${i.id}"><span class="ico">${i.emoji}</span>${i.id === 'teclado' ? 'En el móvil' : i.name}</button>`).join('')}</div>
   <div class="chips score-tools">
     <button class="chip ${o.names ? 'on' : 'off'}" data-act="sc-opt" data-id="names">🔤 Nombres</button>
@@ -878,6 +917,7 @@ function atrilUi() {
         <button class="at-mode m-wait" data-act="atril-go" data-id="espera"><span class="tile-art">👂</span><b>Te espero</b><small>Escucho cada nota y avanzo cuando la toques bien. Sin prisa.</small></button>
         <button class="at-mode m-tempo" data-act="atril-go" data-id="tempo"><span class="tile-art">🎶</span><b>Con música</b><small>${AT.song && S.p.src !== 'base' ? (S.p.src === 'inst' ? 'Suena la canción de verdad sin la voz: ¡la voz eres tú!' : 'Suena la canción de verdad y las notas van con ella.') : 'Suena la canción y las notas avanzan solas.'}</small></button>
       </div>
+      ${easyOf(S.pieceOrig) ? `<div class="at-tempo at-ver"><span class="sub">Partitura:</span>${VERS.map(([k, e, l]) => `<button class="chip ${pieceVer() === k ? 'on' : ''}" data-act="atril-ver" data-id="${k}">${e} ${l}</button>`).join('')}</div>` : ''}
       ${AT.song ? `<div class="at-tempo at-src"><span class="sub">Con música suena:</span>${AT_SRC.map(([k, e, l]) => `<button class="chip ${S.p.src === k ? 'on' : ''}" data-act="atril-src" data-id="${k}">${e} ${l}</button>`).join('')}</div>` : ''}
       <div class="at-tempo"><span class="sub">Velocidad con música:</span>${tempoBtns.map(([k, e, l]) => `<button class="chip ${S.p.tempo === k ? 'on' : ''}" data-act="atril-tempo" data-id="${k}">${e} ${l}</button>`).join('')}</div>
     </div>`;
@@ -1382,6 +1422,8 @@ async function edSave(e = S.ed, { open = true, msg = '' } = {}) {
   };
   parseAbc(piece);
   const old = (await db.getMeta('myPieces')) || [];
+  const prevVer = old.find((x) => x.id === piece.id)?.ver;
+  if (prevVer) piece.ver = prevVer;
   const list = old.some((x) => x.id === piece.id) ? old.map((x) => (x.id === piece.id ? piece : x)) : [piece, ...old];
   await db.setMeta('myPieces', list);
   S.myPieces = list;
@@ -2399,6 +2441,7 @@ const A = {
   },
   'open-piece': (el) => openPiece(findPiece(el.dataset.id)),
   'pz-inst': (el) => { S.instrument = el.dataset.id; S.p.take = null; applyPieceInstrument(); setPieceStyle(); restartPractice(); },
+  'pz-ver': (el) => { setPieceVer(el.dataset.id); S.p.take = null; S.p.sel = null; applyPieceInstrument(); setPieceStyle(); restartPractice(); },
   'pz-base': (el) => { S.p.base = el.dataset.id; setPieceStyle(); restartPractice(); },
   'pz-guide': () => { S.p.guide = !S.p.guide; liveArr(); rerenderPractice(); },
   'pz-all': () => { S.p.sel = null; restartPractice(); },
@@ -2533,6 +2576,7 @@ const A = {
   'atril-again': () => atrilStart(AT.mode || 'espera'),
   'atril-exit': () => { atrilStop(true); if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); history.back(); },
   'atril-tempo': (el) => { S.p.tempo = el.dataset.id; atrilUi(); },
+  'atril-ver': (el) => { if (AT.state === 'play') return; setPieceVer(el.dataset.id); applyPieceInstrument(); setPieceStyle(); render(); },
   'atril-src': (el) => { S.p.src = el.dataset.id; atrilUi(); },
   'atril-opt': (el) => { if (AT.state === 'play') return; S.scoreOpts[el.dataset.id] = !S.scoreOpts[el.dataset.id]; render(); },
   'atril-size': () => { if (AT.state === 'play') return; AT.size = (AT.size + 1) % 3; render(); },

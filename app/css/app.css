@@ -202,6 +202,7 @@ details.more.small > summary { font-size: 14px; padding: 8px; border: none; back
 .piece-sub { margin: -4px 4px 8px; font-size: 14px; }
 .piece-note { margin: 0 4px 10px; background: #fff8e6; border-radius: 14px; padding: 8px 12px; font-size: 15px; }
 .inst-seg button { font-size: 13px; min-height: 56px; }
+.ver-seg button small { font-size: 12px; font-weight: 600; opacity: .75; margin-top: 2px; }
 .score-tools { margin: 10px 0; }
 .score-card { padding: 8px 6px; }
 .score { min-height: 120px; }

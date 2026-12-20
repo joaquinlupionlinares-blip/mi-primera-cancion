@@ -77,7 +77,25 @@ try {
       console.log('atril con la canción:', JSON.stringify({ a, c }));
       await p.click('[data-act=atril-stop]');
     }
-    ok = st.pc.notes >= 8 && au.ok && moved;
+    // la versión fácil: mismos golpes, menos notas
+    let easyOk = true;
+    if (await p.$('[data-act=atril-ver]')) {
+      await p.click('[data-act=atril-ver][data-id=facil]');
+      await p.waitForSelector('#atril-score svg', { timeout: 20000 });
+      await p.click('[data-act=atril-go][data-id=tempo]');
+      await p.waitForFunction(() => window.__mpc.AT.state === 'play', null, { timeout: 20000 });
+      const a = await p.evaluate(() => ({ t: window.__mpc.AT.el?.currentTime, idx: window.__mpc.AT.idx }));
+      await p.waitForTimeout(4000);
+      const c = await p.evaluate(() => ({ t: window.__mpc.AT.el?.currentTime, idx: window.__mpc.AT.idx, easy: !!window.__mpc.S.piece.easy, n: window.__mpc.S.piece.notes.filter((x) => x.midi !== null).length, short: window.__mpc.S.piece.notes.filter((x) => x.d < 0.5).length }));
+      await shot('atril_facil_con_la_cancion');
+      await p.click('[data-act=atril-stop]');
+      await p.click('[data-act=atril-exit]');
+      await p.waitForFunction(() => window.__mpc.S.screen === 'pieza', null, { timeout: 10000 });
+      await shot('pieza_version_facil');
+      easyOk = c.easy && c.short === 0 && c.n < st.pc.notes && c.idx > a.idx;
+      console.log('versión fácil:', JSON.stringify({ completa: st.pc.notes, a, c }));
+    }
+    ok = st.pc.notes >= 8 && au.ok && moved && easyOk;
   }
 } catch (e) {
   console.log('ERROR', e.message.split('\n')[0]);

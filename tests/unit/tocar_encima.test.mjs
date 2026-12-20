@@ -1,7 +1,7 @@
 // Tocar encima de la grabación: reloj de golpes reales, partitura sin simplificar, tono cerca del original y trozo de audio.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { beatClock, quantizeOnBeats, transcribeSong, fitSax } from '../../app/js/music/transcribe.js';
+import { beatClock, quantizeOnBeats, transcribeSong, fitSax, simplifyNotes } from '../../app/js/music/transcribe.js';
 import { clipRange } from '../../app/js/app/homeserver.js';
 import { notesToAbc, parseAbc } from '../../app/js/music/abc.js';
 
@@ -80,4 +80,47 @@ test('transcribeSong sin golpes o sin melodía devuelve vacío', () => {
 test('clipRange: un compás antes de la primera nota (sin bajar de 0) hasta un segundo después del final', () => {
   assert.deepEqual(clipRange(grid(9, 0.5, 30)), { start: 28, dur: 7 });
   assert.deepEqual(clipRange(grid(9, 0.5, 1)), { start: 0, dur: 6 });
+});
+
+// ---------------------------------------------------------------- versión fácil
+const at = (ns) => { let p = 0; const a = []; for (const n of ns) { if (n.midi !== null) a[a.length] = p; p += n.d; } return a; };
+const len = (ns) => ns.reduce((a, n) => a + n.d, 0);
+
+test('simplifyNotes: sin semicorcheas, misma duración total y todas las notas que caen en el golpe', () => {
+  // compás 1: semicorcheas La La Si La | corchea Do, corchea Re | negra Mi | dos semicorcheas Fa Sol y corchea La
+  // compás 2: Re en el golpe 1 (negra), La repetida a contratiempo (corchea + corchea), La de nuevo en el golpe 3, silencio
+  const q = 0.25;
+  const full = [
+    { midi: 69, d: q }, { midi: 69, d: q }, { midi: 71, d: q }, { midi: 69, d: q },
+    { midi: 72, d: 0.5 }, { midi: 74, d: 0.5 }, { midi: 76, d: 1 }, { midi: 77, d: q }, { midi: 79, d: q }, { midi: 81, d: 0.5 },
+    { midi: 74, d: 1 }, { midi: 69, d: 0.5 }, { midi: 69, d: 0.5 }, { midi: 69, d: 1 }, { midi: null, d: 1 },
+  ];
+  const easy = simplifyNotes(full);
+  assert.equal(len(easy), len(full), 'la misma duración: sigue cuadrando con la grabación');
+  assert.ok(easy.every((n) => Math.abs(n.d * 2 - Math.round(n.d * 2)) < 1e-9 && n.d >= 0.5), 'nada más corto que una corchea');
+  const a = at(easy);
+  assert.ok(a.every((p) => Math.abs(p * 2 - Math.round(p * 2)) < 1e-9), 'cada nota empieza en una corchea');
+  for (const p of at(full).filter((x) => Number.isInteger(x))) assert.ok(a.includes(p), `la nota del golpe ${p} sigue`);
+  assert.ok(easy.filter((n) => n.midi !== null).length < full.filter((n) => n.midi !== null).length, 'menos notas');
+  // la La repetida a contratiempo (pulso 5,5) se junta con la anterior; la del golpe 6 se vuelve a tocar
+  assert.ok(!a.includes(5.5) && a.includes(6), JSON.stringify(a));
+  assert.deepEqual(easy.slice(0, 2), [{ midi: 69, d: 0.5 }, { midi: 71, d: 0.5 }], 'en cada corchea, la nota que más suena');
+});
+
+test('simplifyNotes: una partitura que ya va en corcheas no cambia; y la versión fácil se escribe en ABC con los mismos compases', () => {
+  const ok = [{ midi: 67, d: 0.5 }, { midi: 69, d: 0.5 }, { midi: 71, d: 1 }, { midi: null, d: 1 }, { midi: 72, d: 1 }, { midi: 74, d: 2 }, { midi: 72, d: 2 }];
+  assert.deepEqual(simplifyNotes(ok), ok);
+  const busy = Array.from({ length: 32 }, (_, k) => ({ midi: 60 + (k % 5), d: 0.25 }));
+  const easy = simplifyNotes(busy);
+  assert.equal(easy.length, 16);
+  const pa = parseAbc({ abc: notesToAbc(busy, { meter: 4, key: 'C' }), meter: '4/4', unit: '1/8', key: 'C' });
+  const pb = parseAbc({ abc: notesToAbc(easy, { meter: 4, key: 'C' }), meter: '4/4', unit: '1/8', key: 'C' });
+  assert.equal(pb.bars.length, pa.bars.length, 'los mismos compases');
+});
+
+test('simplifyNotes: si la canción acaba a mitad de corchea, la última nota no queda en semicorchea', () => {
+  const full = [{ midi: 60, d: 0.25 }, { midi: 62, d: 0.25 }, { midi: 64, d: 1 }, { midi: 65, d: 0.25 }, { midi: 67, d: 0.25 }, { midi: 69, d: 0.25 }];
+  const easy = simplifyNotes(full);
+  assert.equal(easy.reduce((a, n) => a + n.d, 0), 2.25);
+  assert.ok(easy.every((n) => n.d >= 0.5), JSON.stringify(easy));
 });
