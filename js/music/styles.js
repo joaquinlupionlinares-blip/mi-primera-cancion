@@ -38,11 +38,13 @@ function chorusPart({ chord, energy, meter, bar }) {
 }
 
 // La melodía guía suena con el saxofón alto (su registro real: Re♭3–La♭5); lo que se sale, con el piano.
+// Con la flauta o la guitarra elegidas, la melodía suena con ellas (sample, registro real lo–hi).
 const guideInst = (n) => (n >= 46 && n <= 82 ? 'sax' : 'piano');
-function guidePart(melody) {
+function guidePart(melody, voice = null) {
+  const pick = voice ? (n) => (n >= voice.lo && n <= voice.hi ? voice.sample : 'piano') : guideInst;
   return ({ barInLoop, bar }) => {
     const h = hum(bar + 303);
-    return (melody[barInLoop % melody.length] || []).map(([t, d, n]) => ({ t: t + h.t(0.01), d, n, v: h.v(0.62, 0.06), i: guideInst(n) }));
+    return (melody[barInLoop % melody.length] || []).map(([t, d, n]) => ({ t: t + h.t(0.01), d, n, v: h.v(0.62, 0.06), i: pick(n) }));
   };
 }
 
@@ -353,16 +355,16 @@ export const STYLES = [
  * chords: un acorde por compás; puede ser texto, null (anacrusa, sin armonía) o
  *         una lista [{ c, at }] si el acorde cambia dentro del compás.
  */
-export function customStyle({ from, chords, bpm, meter, key, name, melody, pieceId }) {
+export function customStyle({ from, chords, bpm, meter, key, name, melody, pieceId, voice = null }) {
   const src = STYLES.find((s) => s.id === from);
   const parts = { ...src.parts };
   delete parts.guia;
   const m = meter || src.meter;
-  if (melody) parts.guia = { label: 'Melodía', emoji: '🎼', gen: guidePart(melody), gain: 0.8, pan: -0.05 };
+  if (melody) parts.guia = { label: 'Melodía', emoji: '🎼', gen: guidePart(melody, voice), gain: 0.8, pan: -0.05 };
   // en 3/4 la percusión de las bases de 4/4 se cambia por la del vals
   if (m === 3 && parts.ritmo && src.meter !== 3) parts.ritmo = { ...parts.ritmo, gen: rhythmPart('vals'), rhythms: 2 };
   const tonic = [...chords].reverse().map((c) => chordOf(c, Infinity)).find(Boolean) || src.chords[0];
-  return { ...src, id: 'custom:' + from, name: name || src.name, chords, bpm, meter: m, key: key || src.key, parts, custom: true, from, pieceId, tonicChord: tonic };
+  return { ...src, id: 'custom:' + from, name: name || src.name, chords, bpm, meter: m, key: key || src.key, parts, custom: true, from, pieceId, tonicChord: tonic, guideSample: voice?.sample || 'sax' };
 }
 
 /** Acorde que suena en un compás (texto, null o lista [{ c, at }]) en el pulso `beat`. */

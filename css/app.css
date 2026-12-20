@@ -491,3 +491,40 @@ details.more[open] > summary::after { transform: rotate(180deg); }
 .tr-wait-song { margin: 4px 0 2px; font-size: 20px; line-height: 1.2; }
 .tr-wait-song small { display: block; font-size: 14px; font-weight: 600; color: var(--ink2, #5b5480); }
 @media (prefers-reduced-motion: reduce) { .tr-wait-art .tr-corchi { animation: none; } }
+
+/* ---------------------------------------------------------------- flauta dulce y guitarra */
+.rec-fing circle, .rec-fing path { stroke: var(--main); stroke-width: 2; }
+.rec-fing .on { fill: var(--main); }
+.rec-fing .off { fill: #fff; }
+.rec-fing path.on { stroke: none; }
+.rec-fing .sep { stroke: var(--main); stroke-width: 2; opacity: .35; }
+.gtr-chord .str { stroke: var(--ink, #333); stroke-width: 1.2; opacity: .75; }
+.gtr-chord .fret { stroke: var(--ink, #333); stroke-width: 1; opacity: .45; }
+.gtr-chord .nut { stroke: var(--ink, #333); stroke-width: 4; }
+.gtr-chord .dot { fill: var(--main); }
+.gtr-chord .open { fill: #fff; stroke: var(--main); stroke-width: 1.8; }
+.gtr-chord .mark { font-size: 11px; font-weight: 800; text-anchor: middle; fill: var(--soft); }
+.gtr-chord .fr { font-size: 11px; font-weight: 800; fill: var(--soft); }
+.chord-card { min-width: 92px; }
+.chord-card b { font-size: 18px; }
+.rec-sys { justify-content: center; align-items: center; gap: 6px; margin: 0 0 10px; }
+.rec-sys .sub { margin: 0 4px 0 0; }
+.at-fing .rec-fing { width: auto; height: 220px; }
+.at-fing .gtr-note { width: auto; height: 150px; }
+.at-chord { display: flex; flex-direction: column; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 2px dashed var(--line); }
+.at-chord small { font-size: 12px; font-weight: 700; color: var(--soft); }
+.at-chord b { font-size: 22px; line-height: 1.1; }
+.at-chord .gtr-chord { width: auto; height: 96px; }
+.seg.seg-6 button { font-size: 13px; min-height: 48px; padding: 0 2px; }
+.tuner-fing .gtr-note { height: 120px; width: auto; }
+.with-tab .abcjs-tabNumber { font-weight: 700; }
+@media (orientation: portrait), (max-width: 640px) {
+  .at-fing .rec-fing { height: 130px; }
+  .at-fing .gtr-note { height: 84px; }
+  /* en vertical, el acorde va al lado, en pequeño, para que todo quepa en el panel */
+  .at-chord { flex-direction: row; gap: 6px; margin: 0; padding: 0 0 0 12px; border-top: 0; border-left: 2px dashed var(--line); }
+  .at-chord small { display: none; }
+  .at-chord b { font-size: 20px; }
+  .at-chord .gtr-chord { height: 64px; }
+  .at-side .at-extra { flex-basis: 100%; }
+}

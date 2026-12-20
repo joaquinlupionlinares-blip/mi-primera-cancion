@@ -193,7 +193,7 @@ export function measureLoopback(x, sr, startTime, clickTimes) {
 }
 
 /** Notas de una melodía monofónica: [{ t, d, midi }] (para "Acompaña mi melodía"). */
-export function melodyNotes(x, sr, { hopSec = 0.01, minDur = 0.09 } = {}) {
+export function melodyNotes(x, sr, { hopSec = 0.01, minDur = 0.09, fmin = 120, fmax = 1400 } = {}) {
   const hop = Math.round(hopSec * sr);
   const win = Math.round(0.046 * sr);
   const track = [];
@@ -201,7 +201,7 @@ export function melodyNotes(x, sr, { hopSec = 0.01, minDur = 0.09 } = {}) {
   const gate = Math.max(0.006, pct(fr, 0.95) * 0.08);
   for (let s = 0, f = 0; s + win < x.length; s += hop, f++) {
     if ((fr[f] || 0) < gate) { track.push(null); continue; }
-    const r = yin(x.subarray(s, s + win), sr, { fmin: 120, fmax: 1400, threshold: 0.15 });
+    const r = yin(x.subarray(s, s + win), sr, { fmin, fmax, threshold: 0.15 });
     track.push(r && r.clarity > 0.8 ? 69 + 12 * Math.log2(r.freq / 440) : null);
   }
   const notes = [];
