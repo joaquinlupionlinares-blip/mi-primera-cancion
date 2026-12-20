@@ -1,12 +1,12 @@
 # Pruebas de punta a punta (navegadores de escritorio con perfil de móvil)
 
-Generado: 2026-12-20T13:05:32.596Z · `E2E_URL=https://joaquinlupionlinares-blip.github.io/mi-primera-cancion/ node tests/e2e/run.mjs`
+Generado: 2026-12-20T14:20:00.050Z · `E2E_URL=https://joaquinlupionlinares-blip.github.io/mi-primera-cancion/ node tests/e2e/run.mjs`
 
-**97 de 97 comprobaciones superadas.** Chromium emula un Pixel 7 (motor de Chrome para Android); WebKit emula un iPhone 13 (motor de Safari). No sustituyen a los móviles reales.
+**99 de 99 comprobaciones superadas.** Chromium emula un Pixel 7 (motor de Chrome para Android); WebKit emula un iPhone 13 (motor de Safari). No sustituyen a los móviles reales.
 
 | Recorrido | Comprobación | Resultado | Detalle |
 |---|---|---|---|
-| Chromium · Sincronía | Cada golpe del intérprete perfecto cae en su pulso (desvío constante = latencia interna del bucle de prueba) | ✅ | 16 golpes, desvío medio 11.4 ms, dispersión 0.9 ms |
+| Chromium · Sincronía | Cada golpe del intérprete perfecto cae en su pulso (desvío constante = latencia interna del bucle de prueba) | ✅ | 16 golpes, desvío medio 21.0 ms, dispersión 0.9 ms |
 | Chromium · Sincronía | Sin errores de JavaScript | ✅ |  |
 | Chromium · De película | Portada con Ensayar, Crear una canción y Mis canciones | ✅ |  |
 | Chromium · De película | Canción de ejemplo editable creada al primer uso, con saxofón | ✅ | Canción de ejemplo 🎷, 53.5 s de saxo |
@@ -25,8 +25,8 @@ Generado: 2026-12-20T13:05:32.596Z · `E2E_URL=https://joaquinlupionlinares-blip
 | Chromium · De película | Probar otra versión conserva la toma anterior | ✅ | Versión 1 / Versión 2 |
 | Chromium · De película | Deshacer vuelve a la versión anterior | ✅ |  |
 | Chromium · De película | Rehacer | ✅ |  |
-| Chromium · De película | Mejorar sonido: compara original/mejorado y conserva el original | ✅ | filtro de graves 100 Hz, reducción de ruido 100 % (contraste 44 dB) |
-| Chromium · De película | Descarga un único WAV estéreo reproducible y sin saturar | ✅ | Mi primera prueba.wav, 41.6 s, pico -3.1 dBFS (antes de ajustar: -3.1) |
+| Chromium · De película | Mejorar sonido: compara original/mejorado y conserva el original | ✅ | filtro de graves 100 Hz, reducción de ruido 100 % (contraste 42 dB) |
+| Chromium · De película | Descarga un único WAV estéreo reproducible y sin saturar | ✅ | Mi primera prueba.wav, 41.6 s, pico -2.8 dBFS (antes de ajustar: -2.8) |
 | Chromium · De película | Tras recargar, la canción sigue en Mis canciones | ✅ | Mi primera prueba / Canción de ejemplo 🎷 |
 | Chromium · De película | Continúa el proyecto: pistas, versiones, tomas originales y capas | ✅ | {"tracks":2,"takes":2,"audio":824999,"coros":true} |
 | Chromium · De película | Sin errores de JavaScript | ✅ |  |
@@ -44,7 +44,7 @@ Generado: 2026-12-20T13:05:32.596Z · `E2E_URL=https://joaquinlupionlinares-blip
 | Chromium · Partituras | Sin errores de JavaScript | ✅ |  |
 | Chromium · Sacar la partitura | Explica cómo traer una canción de Spotify o YouTube Music y que nada sale del móvil | ✅ |  |
 | Chromium · Sacar la partitura | Abre un archivo de audio y deja elegir el trozo | ✅ | {"step":"trim","len":12,"mode":"mix"} |
-| Chromium · Sacar la partitura | Saca la melodía, la pasa a una tonalidad fácil y la abre en el editor con aviso de borrador | ✅ | 13 s · 14/14 notas iguales · 14 notas · C · 100 bpm · de Do mayor a Mi♭ mayor |
+| Chromium · Sacar la partitura | Saca la melodía, la pasa a una tonalidad fácil y la abre en el editor con aviso de borrador | ✅ | 14 s · 14/14 notas iguales · 14 notas · C · 100 bpm · de Do mayor a Mi♭ mayor |
 | Chromium · Sacar la partitura | Tocar una nota de la partitura la elige; el teclado y la duración la cambian | ✅ | elegida 2 · {"midi":79,"d":1} → {"midi":60,"d":2} |
 | Chromium · Sacar la partitura | Borrar una nota y mover las rayas de compás | ✅ | 14 → 13 notas · primera: {"midi":null,"d":1} |
 | Chromium · Sacar la partitura | Se guarda en Mis melodías con acordes y se puede tocar | ✅ | {"n":1,"title":"Estrellita sacada","origin":"Sacada de una canción · solo en este móvil","from":true,"chords":4} |
@@ -77,10 +77,12 @@ Generado: 2026-12-20T13:05:32.596Z · `E2E_URL=https://joaquinlupionlinares-blip
 | Chromium · Tablet y atril | Portada para ella: la saluda por su nombre (guardado), con Corchi, fondo de dibujos y tres tarjetas | ✅ | {"h1":"¡Hola, Lucía!","tiles":3,"bg":true,"mascot":true} |
 | Chromium · Tablet y atril | Lista de canciones en dos columnas en la tablet, con la dificultad en palabras | ✅ | {"two":true,"words":"Fácil"} |
 | Chromium · Tablet y atril | Atril: partitura entera, grande (2 compases por línea), con un color por nota; al lado, la primera nota y su digitación | ✅ | {"drawn":55,"parsed":55,"colored":52,"notes":52,"lines":8,"side":"Mi agudo","firstName":"Mi","fing":true,"staffH":68.95437622070312} |
+| Chromium · Tablet y atril | Sin internet y sin sonidos guardados, «Con música» avisa con un mensaje claro y vuelve a la elección (no se queda parado) | ✅ | {"state":"ready","ov":true,"playing":false} |
 | Chromium · Tablet y atril | «Con música»: tras la cuenta suena la canción, la burbuja avanza nota a nota y la línea siguiente sube sola (sin tocar la pantalla) | ✅ | {"i0":0,"idx":13,"bubble":true,"scroll":218,"side":"Fa agudo","ov":true,"playing":true} |
 | Chromium · Tablet y atril | «Te espero»: con una nota equivocada no avanza y le dice cuál ha tocado y cuál busca; el aviso del micro habla de la tablet | ✅ | {"pos":0,"status":"Esa es Fa. Busca Mi 🎷","micTxt":"🎤Vamos a usar el micrófono\n        Así podrás escucharte. Lo que grabes se queda solo en "} |
 | Chromium · Tablet y atril | «Te espero»: tocando cada nota (una octava más alta también vale) llega al final, celebra con estrellas y las guarda | ✅ | {"n":51,"sec":15.9,"state":"done","stars":3,"on":3,"saved":3,"done":51,"title":"¡Perfecta, Lucía!"} |
 | Chromium · Tablet y atril | Las estrellas ganadas salen en la lista de canciones | ✅ | ★★★ |
+| Chromium · Tablet y atril | App instalada o tablet: guarda todos los sonidos para tocar sin internet (y la segunda vez no descarga nada) | ✅ | {"total":215,"saved":74,"failed":0,"again":0,"sax":true,"perc":true} |
 | Chromium · Tablet y atril | Sin errores de JavaScript | ✅ |  |
 | WebKit · iPhone (sin Web Audio en Windows) | El código de la app carga y pinta la portada en el motor de Safari | ✅ | Web Audio disponible en este WebKit: no |
 | WebKit · iPhone (sin Web Audio en Windows) | Sin audio muestra un aviso claro en vez de fallar | ✅ | Aquí no puede sonar |

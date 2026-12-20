@@ -905,15 +905,13 @@ async function flowAtril() {
       at.drawn === at.parsed && at.colored === at.notes && at.lines >= 4 && at.side.startsWith(at.firstName) && at.fing && at.staffH > 50, JSON.stringify(at));
 
     // Sin internet y sin los sonidos guardados: avisa y deja elegir otra vez (antes se quedaba en «1»)
-    const nErr = errors.length;
-    await p.route('**/samples/**/*.mp3', (r) => r.abort());
+    // (se hace fallar la descarga dentro de la página: así vale también con el service worker del enlace publicado)
+    await S(p, () => { const of = window.fetch; window.__of = of; window.fetch = (u, o) => (/samples\/.*\.mp3/.test(String(u?.url || u)) ? Promise.reject(new TypeError('Failed to fetch')) : of(u, o)); });
     await act(p, 'atril-go', 'tempo');
     const noSnd = await waitFor(p, () => /Me faltan los sonidos/.test(document.querySelector('.modal')?.textContent || ''), 20000);
     const noSndSt = await S(p, () => ({ state: window.__mpc.AT.state, ov: !document.getElementById('at-ov').hidden, playing: window.__mpc.audio.transport.playing }));
     if (await p.locator('.modal [data-ok]').count()) await p.click('.modal [data-ok]');
-    await p.unroute('**/samples/**/*.mp3');
-    const netErr = errors.splice(nErr).filter((e) => !/Failed to load resource|ERR_FAILED/.test(e));
-    errors.push(...netErr);
+    await S(p, () => { window.fetch = window.__of; });
     rec(F, 'Sin internet y sin sonidos guardados, «Con música» avisa con un mensaje claro y vuelve a la elección (no se queda parado)',
       noSnd && noSndSt.state === 'ready' && noSndSt.ov && !noSndSt.playing, JSON.stringify(noSndSt));
 
