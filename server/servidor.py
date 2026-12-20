@@ -46,6 +46,32 @@ import cancion_audio  # noqa: E402
 from enlaces import YT_ID, clean_search, parse_link, resolve_short, search_query, spotify_info, youtube_url  # noqa: E402
 
 
+# ---------------------------------------------------------------- voz de la profe con nombre
+# Frases que dicen el nombre de la niña: se generan en este ordenador (tools/voz/generar.py --nombre …)
+# y se guardan en datos/voz/<nombre>/. Nunca van en la web pública; la app las pide con la clave.
+import re  # noqa: E402
+
+VOZ_DIR = DATA / "voz"
+VOZ_ID = re.compile(r"[A-Za-z0-9_]{1,40}")
+
+
+def voz_indice():
+    if not VOZ_DIR.is_dir():
+        return None
+    for d in sorted(VOZ_DIR.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True):
+        f = d / "indice.json"
+        if d.is_dir() and f.exists():
+            try:
+                ix = json.loads(f.read_text(encoding="utf-8"))
+            except ValueError:
+                continue
+            if ix.get("nombre") and ix.get("dur"):
+                ix["dur"] = {k: v for k, v in ix["dur"].items() if VOZ_ID.fullmatch(k) and (d / f"{k}.mp3").exists()}
+                ix["_dir"] = d
+                return ix
+    return None
+
+
 # ---------------------------------------------------------------- clave
 def load_key():
     f = DATA / "clave.txt"
@@ -363,7 +389,29 @@ class Api(BaseHTTPRequestHandler):
             return self._send(200, {"resultados": res})
         if p.startswith("/api/audio/"):
             return self._audio(p.rsplit("/", 1)[1])
+        if p == "/api/voz":
+            ix = voz_indice()
+            if not ix:
+                return self._send(404, {"error": "No hay frases con nombre."})
+            return self._send(200, {"nombre": ix["nombre"], "version": ix.get("version", ""), "dur": ix["dur"]})
+        if p.startswith("/api/voz/"):
+            return self._voz(p.rsplit("/", 1)[1])
         return self._send(404, {"error": "No existe."})
+
+    def _voz(self, fid):
+        """Una frase de la profe que dice el nombre de la niña (privada: solo con la clave)."""
+        ix = voz_indice()
+        if not ix or not VOZ_ID.fullmatch(fid) or fid not in ix["dur"]:
+            return self._send(404, {"error": "No existe."})
+        body = (ix["_dir"] / f"{fid}.mp3").read_bytes()
+        self.send_response(200)
+        self._cors()
+        self.send_header("Content-Type", "audio/mpeg")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def _audio(self, key):
         """El trozo de la canción (original o sin voz) en el tono de la partitura, para tocar encima."""

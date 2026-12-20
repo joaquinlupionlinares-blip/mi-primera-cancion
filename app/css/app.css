@@ -528,3 +528,8 @@ details.more[open] > summary::after { transform: rotate(180deg); }
   .at-chord .gtr-chord { height: 64px; }
   .at-side .at-extra { flex-basis: 100%; }
 }
+
+/* la profe: botón para que vuelva a explicar la pantalla */
+.profe-fab { position: fixed; right: 14px; bottom: calc(var(--safe-b) + 104px); z-index: 60; width: 54px; height: 54px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 6px 18px rgba(64, 40, 140, .25); font-size: 26px; display: grid; place-items: center; cursor: pointer; }
+.profe-fab:active { transform: scale(.94); }
+.home-links .profe-toggle { grid-column: 1 / -1; }

@@ -8,3 +8,10 @@ server/models/
 server/datos/
 __pycache__/
 entrega/video/
+tools/voz/.venv-*/
+tools/voz/pipcache/
+tools/voz/hf/
+tools/voz/modelos/
+tools/voz/muestras/
+tools/voz/salida/
+tools/voz/*.log
