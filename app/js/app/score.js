@@ -39,15 +39,19 @@ export async function mountScore(el, piece, parsed, opts = {}) {
   const ABCJS = await loadAbcjs();
   const bpl = opts.bpl || barsPerLine(el.clientWidth || 360, opts.big);
   const text = displayAbc(piece, parsed, { names: opts.names, fingers: opts.fingers, chords: opts.chords, barsPerLine: bpl });
-  const head = '%%annotationfont Helvetica 13\n%%gchordfont Helvetica 14\n%%stretchlast true\n';
+  // con tablatura, más aire entre líneas: si no, los acordes de una línea pisan la tablatura de la anterior
+  const head = '%%annotationfont Helvetica 13\n%%gchordfont Helvetica 14\n%%stretchlast true\n' + (opts.tab ? '%%staffsep 90\n' : '');
   ABCJS.renderAbc(el, head + text, {
     add_classes: true,
     responsive: 'resize',
     staffwidth: bpl * (opts.barWidth || 190),
     paddingtop: 4, paddingbottom: 4, paddingleft: 4, paddingright: 4,
     foregroundColor: '#2a2150',
+    // guitarra: tablatura debajo (cuerda y traste de cada nota escrita, en la posición más baja)
+    ...(opts.tab ? { tablature: [{ instrument: 'guitar', label: '', tuning: ['E,', 'A,', 'D', 'G', 'B', 'e'], highestNote: "a'", capo: 0 }] } : {}),
   });
-  const els = [...el.querySelectorAll('.abcjs-note, .abcjs-rest')];
+  if (opts.tab) el.classList.add('with-tab');
+  const els = [...el.querySelectorAll('.abcjs-note, .abcjs-rest')].filter((n) => !n.classList.contains('abcjs-tabNumber'));
   const lineOf = (node) => Number(((node.getAttribute('class') || '').match(/abcjs-l(\d+)/) || [])[1] ?? -1);
   const lines = Math.max(0, ...els.map(lineOf)) + 1;
   // nota (índice en el orden de partitura) por compás, para buscar rápido la que suena
@@ -62,6 +66,10 @@ export async function mountScore(el, piece, parsed, opts = {}) {
     const named = parsed.order.filter((n) => !n.rest && !n.tiedFrom);
     const ann = [...el.querySelectorAll('.abcjs-annotation')];
     if (opts.names && ann.length === named.length) ann.forEach((a, k) => { a.style.fill = noteColor(named[k]); a.classList.add('nname'); });
+    // los números de la tablatura, del color de su nota
+    const tabs = [...el.querySelectorAll('.abcjs-tabNumber')];
+    const played = parsed.order.filter((n) => !n.rest);
+    if (tabs.length === played.length) tabs.forEach((t, k) => { t.style.fill = noteColor(played[k]); t.classList.add('tname'); });
   }
 
   // líneas elegidas para repetir

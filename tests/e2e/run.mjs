@@ -993,6 +993,24 @@ async function flowBuscar() {
     rec(F, 'En el atril sale la versión elegida; con la canción llega al final con la fácil; y se puede volver a la completa',
       av.join() === 'completa,facil*' && finE && endE.prog === '100%' && endE.easy && !backV.easy && backV.n === v0.n && backV.saved === 'completa', JSON.stringify({ av, endE, backV }));
 
+    // con la guitarra, la canción puede ir en otro tono: el ordenador de casa da la grabación movida y se guarda aparte
+    const nAuG = casa.audio.length;
+    await act(p, 'pz-inst', 'guitarra');
+    await waitFor(p, () => window.__mpc.S.instrument === 'guitarra' && !!document.querySelector('#score svg'), 15000);
+    const gm = await S(p, () => ({ move: window.__mpc.S.pieceMove, semis: window.__mpc.S.pieceOrig.from.semis || 0, key: window.__mpc.S.pieceShow.key, txt: document.querySelector('.sax-key')?.textContent || '' }));
+    if (gm.move) await waitFor(p, async () => !!(await window.__mpc.db.getMeta(`pzAudio:${window.__mpc.S.pieceOrig.id}:${(window.__mpc.S.pieceOrig.from.semis || 0) + window.__mpc.S.pieceMove}`)), 15000);
+    const gAsk = casa.audio.slice(nAuG).map((x) => `${x.tipo}:${x.semitonos}`);
+    await act(p, 'atril');
+    await p.waitForSelector('#atril-score svg', { timeout: 20000 });
+    const gSong = await waitFor(p, () => !!window.__mpc.AT.song, 10000);
+    const gAt = await S(p, () => ({ semis: window.__mpc.AT.song?.semis, has: !!window.__mpc.AT.song?.inst }));
+    await act(p, 'atril-exit');
+    await p.waitForFunction(() => window.__mpc.S.screen === 'pieza', null, { timeout: 5000 });
+    await act(p, 'pz-inst', 'saxo');
+    rec(F, 'Con la guitarra, la canción va en un tono fácil de guitarra; si hay que moverla (±4 como mucho), pide al ordenador de casa la grabación movida y el atril suena con ella',
+      ['C', 'G', 'D', 'A', 'E', 'Am', 'Em', 'Dm'].includes(gm.key) && Math.abs(gm.semis + gm.move) <= 4 && gSong && gAt.has && gAt.semis === gm.semis + gm.move &&
+      (gm.move === 0 ? gAsk.length === 0 : gAsk.sort().join() === `inst:${gm.semis + gm.move},mix:${gm.semis + gm.move}` && /más (aguda|grave)/.test(gm.txt)), JSON.stringify({ ...gm, gAsk, gAt }));
+
     // «Otro trozo»: elige dónde empieza y se cambia esa misma canción
     await act(p, 'pz-retrim');
     await waitFor(p, () => window.__mpc.S.tr?.step === 'srvtrim', 20000);
@@ -1136,7 +1154,152 @@ async function flowAtril() {
   } finally { await b.close(); }
 }
 
-const flows = { sync: flowSync, pelicula: flowPelicula, partituras: flowPartituras, sacar: flowSacar, compartir: flowCompartir, casa: flowCasa, buscar: flowBuscar, atril: flowAtril, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
+// ------------------------------------------------------------------ flauta dulce y guitarra
+async function flowInstrumentos() {
+  const F = 'Chromium · Flauta y guitarra';
+  const fake = join(ROOT, 'tests', 'fixtures', 'sax_take.wav');
+  const { b, p, errors } = await newPage(chromium, devices['Pixel 7'], ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fake}`, '--autoplay-policy=no-user-gesture-required']);
+  const shots = join(ROOT, 'test-results');
+  const scoreInfo = () => S(p, () => {
+    const S0 = window.__mpc.S;
+    const real = S0.pieceParsed.order.filter((n) => !n.rest).map((n) => n.midi);
+    const written = S0.pieceShowParsed.order.filter((n) => !n.rest).map((n) => n.midi);
+    return { inst: S0.instrument, n: written.length, same: written.length === real.length, T: written.map((m, i) => m - real[i]).filter((v, i, a) => a.indexOf(v) === i), key: S0.pieceShow.key,
+      lo: Math.min(...written), hi: Math.max(...written), keyTxt: document.querySelector('.sax-key')?.textContent || '',
+      tab: document.querySelectorAll('#score .abcjs-tabNumber').length, drawn: document.querySelectorAll('#score .abcjs-note:not(.abcjs-tabNumber)').length };
+  });
+  // «Te espero» en el atril: se le dan las notas como suenan en el instrumento (las reales) y tiene que avanzar
+  const playAlong = (notes) => p.evaluate(async (k) => {
+    const M = window.__mpc;
+    M.AT.sim = true;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    for (let j = 0; j < 60 && M.AT.f && !M.AT.f.done && M.AT.f.pos < k; j++) {
+      while (performance.now() < (M.AT.muteUntil || 0)) await wait(50); // mientras suena la nota de ayuda no escucha
+      const m = M.AT.f.current.midi;
+      for (let t = 0; t < 14; t++) { M.atrilFeed({ midi: m + 0.1, rms: 0.2, t: performance.now() }); await new Promise((r) => setTimeout(r, 16)); }
+      for (let t = 0; t < 4; t++) { M.atrilFeed({ midi: null, rms: 0, t: performance.now() }); await new Promise((r) => setTimeout(r, 16)); }
+    }
+    return M.AT.f?.pos ?? -1;
+  }, notes);
+  const openAtrilEspera = async () => {
+    await act(p, 'atril');
+    await p.waitForSelector('#atril-score svg', { timeout: 20000 });
+    await p.waitForSelector('.at-mode');
+    await act(p, 'atril-go', 'espera');
+    await p.waitForTimeout(500);
+    if (await p.locator('.modal [data-ok]').count()) await p.click('.modal [data-ok]');
+    return waitFor(p, () => window.__mpc.AT.state === 'play' && !!window.__mpc.AT.f, 20000);
+  };
+  try {
+    await p.goto(URL0);
+    await act(p, 'go-repertorio');
+    await p.waitForSelector('.piece-card');
+    await act(p, 'open-piece', 'canon');
+    await p.waitForSelector('#score svg', { timeout: 20000 });
+    const segs = await S(p, () => [...document.querySelectorAll('[data-act=pz-inst]')].map((x) => x.dataset.id));
+    rec(F, 'En la canción se elige también flauta dulce o guitarra', segs.includes('flauta') && segs.includes('guitarra'), segs.join(' · '));
+
+    // ---------- flauta dulce
+    await act(p, 'pz-inst', 'flauta');
+    await waitFor(p, () => window.__mpc.S.instrument === 'flauta' && !!document.querySelector('#score svg'), 15000);
+    if (!(await S(p, () => window.__mpc.S.scoreOpts.fingers))) await act(p, 'sc-opt', 'fingers');
+    await p.waitForSelector('.fing-strip .rec-fing', { timeout: 10000 });
+    const fl = await scoreInfo();
+    rec(F, 'Flauta: partitura escrita una octava por debajo de lo que suena, en tono fácil y dentro de la flauta (Do4–Re6)',
+      fl.same && fl.T.length === 1 && fl.T[0] === -12 && ['C', 'F', 'G', 'D', 'Am', 'Dm', 'Em'].includes(fl.key) && fl.lo >= 60 && fl.hi <= 86 && /flauta dulce/.test(fl.keyTxt), JSON.stringify(fl));
+    const fs = await S(p, () => ({ cards: [...document.querySelectorAll('.fing-strip .fing-card b')].map((x) => x.textContent), holes: document.querySelectorAll('.fing-strip .rec-fing .on').length, sys: [...document.querySelectorAll('[data-act=rec-sys]')].map((x) => x.dataset.id + (x.classList.contains('on') ? '*' : '')) }));
+    await p.screenshot({ path: join(shots, 'inst_flauta_pieza.png'), fullPage: true });
+    await act(p, 'rec-sys', 'alemana');
+    await p.waitForSelector('[data-act=rec-sys][data-id=alemana].on', { timeout: 5000 });
+    const ger = await S(p, () => ({ saved: localStorage.getItem('mpc.flauta'), on: document.querySelector('[data-act=rec-sys].on')?.dataset.id }));
+    await act(p, 'rec-sys', 'barroca');
+    rec(F, 'Flauta: digitación de cada nota de la canción (agujeros tapados), y elegir flauta barroca o alemana (se recuerda)',
+      fs.cards.length >= 5 && fs.holes > 20 && fs.sys.join() === 'barroca*,alemana' && ger.saved === 'alemana' && ger.on === 'alemana', JSON.stringify({ ...fs, ger }));
+
+    await act(p, 'p-play');
+    const moving = await waitFor(p, () => !!document.querySelector('#score .abcjs-note.now'), 15000);
+    const gd = await S(p, () => ({ guide: window.__mpc.audio.transport.o.style.guideSample, voice: window.__mpc.S.custom?.voice?.sample, parts: window.__mpc.audio.transport.o.arr.parts }));
+    await act(p, 'p-play');
+    rec(F, 'Flauta: la melodía guía suena con sonido de flauta dulce', moving && gd.guide === 'recorder' && gd.voice === 'recorder' && gd.parts.includes('guia'), JSON.stringify(gd));
+
+    const lsF = await openAtrilEspera();
+    const sideF = await S(p, () => ({ rec: !!document.querySelector('.at-side .rec-fing'), note: document.querySelector('.at-note')?.textContent.trim(), coge: document.getElementById('at-ov')?.textContent || '' }));
+    const posF = await playAlong(6);
+    rec(F, 'Flauta en el atril: al lado sale la digitación de flauta y, tocando las notas de la flauta (una octava más agudas que lo escrito), avanza',
+      lsF && sideF.rec && posF >= 5, JSON.stringify({ ...sideF, coge: undefined, posF }));
+    await act(p, 'atril-exit');
+    await p.waitForFunction(() => window.__mpc.S.screen === 'pieza');
+
+    await S(p, () => window.__mpc.A['go-afinador']());
+    await p.waitForSelector('.tuner-fing', { timeout: 5000 });
+    const heardF = await waitFor(p, () => (document.getElementById('tn')?.textContent || '—') !== '—', 15000);
+    const tf = await S(p, () => ({ title: document.querySelector('.topbar h1')?.textContent.trim() || '', refs: [...document.querySelectorAll('[data-act=tune-ref]')].map((x) => x.textContent), fing: !!document.querySelector('.tuner-fing .rec-fing'), tip: document.body.textContent.includes('cabeza de la flauta') }));
+    await act(p, 'ref-tone');
+    rec(F, 'Afinador de la flauta: notas de referencia con su digitación de flauta y consejos de flauta', tf.refs.length === 5 && tf.fing && tf.tip && /flauta/i.test(tf.title) && heardF, JSON.stringify(tf));
+
+    // ---------- guitarra
+    await p.evaluate(() => window.__mpc.A['open-piece']({ dataset: { id: 'canon' } }));
+    await p.waitForSelector('#score svg', { timeout: 20000 });
+    await act(p, 'pz-inst', 'guitarra');
+    await waitFor(p, () => window.__mpc.S.instrument === 'guitarra' && !!document.querySelector('#score .abcjs-tabNumber'), 15000);
+    await p.waitForSelector('.chord-card', { timeout: 10000 });
+    const gt = await scoreInfo();
+    rec(F, 'Guitarra: partitura escrita una octava por encima de lo que suena, en tono fácil, y debajo la tablatura con un número por nota',
+      gt.same && gt.T.length === 1 && gt.T[0] === 12 && ['C', 'G', 'D', 'A', 'E', 'Am', 'Em', 'Dm'].includes(gt.key) && gt.lo >= 52 && gt.hi <= 84 && gt.tab === gt.n && /guitarra/.test(gt.keyTxt), JSON.stringify(gt));
+    const gc = await S(p, () => ({ chip: [...document.querySelectorAll('[data-act=sc-opt][data-id=fingers]')].map((x) => x.textContent.trim())[0], cards: [...document.querySelectorAll('.chord-card b')].map((x) => x.textContent), dots: document.querySelectorAll('.chord-card .gtr-chord .dot').length, names: [...document.querySelectorAll('#score .abcjs-chord')].length }));
+    await p.screenshot({ path: join(shots, 'inst_guitarra_pieza.png'), fullPage: true });
+    rec(F, 'Guitarra: los acordes de la canción con su dibujo (dónde van los dedos) y escritos encima de la partitura',
+      /Tablatura y acordes/.test(gc.chip) && gc.cards.length >= 3 && gc.dots > 8 && gc.names > 4, JSON.stringify(gc));
+
+    const lsG = await openAtrilEspera();
+    const sideG = await S(p, () => ({ note: !!document.querySelector('.at-side .gtr-note'), chord: document.querySelector('.at-chord b')?.textContent || '', pos: [...document.querySelectorAll('.at-side .at-extra')].map((x) => x.textContent).join(' · ') }));
+    await p.screenshot({ path: join(shots, 'inst_guitarra_atril.png') });
+    const posG = await playAlong(6);
+    rec(F, 'Guitarra en el atril: al lado sale en qué cuerda y traste va la nota y el acorde de ese compás; tocando sus notas, avanza',
+      lsG && sideG.note && sideG.chord.length > 0 && /cuerda/.test(sideG.pos) && posG >= 5, JSON.stringify({ ...sideG, posG }));
+    await act(p, 'atril-exit');
+    await p.waitForFunction(() => window.__mpc.S.screen === 'pieza');
+
+    await S(p, () => window.__mpc.A['go-afinador']());
+    await p.waitForSelector('.tuner-fing', { timeout: 5000 });
+    const heardG = await waitFor(p, () => (document.getElementById('tn')?.textContent || '—') !== '—', 15000);
+    const tg = await S(p, () => ({ title: document.querySelector('.topbar h1')?.textContent.trim() || '', refs: [...document.querySelectorAll('[data-act=tune-ref]')].map((x) => x.textContent), fing: !!document.querySelector('.tuner-fing .gtr-note'), tip: document.body.textContent.includes('clavija') }));
+    await act(p, 'tune-ref', '76');
+    const g1 = await S(p, () => document.querySelector('.tuner-fing b')?.textContent || '');
+    await p.screenshot({ path: join(shots, 'inst_guitarra_afinador.png'), fullPage: true });
+    rec(F, 'Afinador de la guitarra: las seis cuerdas al aire (6ª Mi … 1ª Mi), con la clavija como consejo',
+      tg.refs.length === 6 && /^6ª/.test(tg.refs[0]) && /^1ª/.test(tg.refs[5]) && tg.fing && tg.tip && /guitarra/i.test(tg.title) && /^1ª cuerda · Mi/.test(g1) && heardG, JSON.stringify({ ...tg, g1 }));
+
+    // ---------- escribir una melodía con la flauta
+    await p.evaluate(() => { window.__mpc.S.instrument = 'flauta'; window.__mpc.go('home'); });
+    await p.waitForSelector('[data-act=go-repertorio]', { timeout: 5000 });
+    await act(p, 'go-repertorio');
+    await act(p, 'rep-cat', 'mias');
+    await act(p, 'ed-new');
+    await p.waitForSelector('#kb .w');
+    const edTxt = await S(p, () => document.querySelector('.ed-top, #ed-title')?.closest('main, body')?.textContent.includes('tu flauta'));
+    await p.fill('#ed-title', 'Mi canción de flauta');
+    const keys = p.locator('#kb .w');
+    for (const k of [1, 2, 3, 4, 3, 2, 1]) await keys.nth(k).click();
+    await act(p, 'ed-save');
+    await waitFor(p, () => window.__mpc.S.screen === 'pieza' && !!document.querySelector('#score svg'), 15000);
+    const ed = await S(p, async () => {
+      const l = await window.__mpc.db.getMeta('myPieces'), S0 = window.__mpc.S;
+      const real = S0.pieceParsed.order.filter((n) => !n.rest).map((n) => n.midi), written = S0.pieceShowParsed.order.filter((n) => !n.rest).map((n) => n.midi);
+      return { for: l[0].writtenFor, inst: S0.instrument, notes: l[0].notes.length, minus12: written.every((m, i) => m === real[i] - 12) };
+    });
+    rec(F, 'Escribir mi melodía en notas de flauta: se guarda escrita para flauta y suena una octava más aguda', edTxt && ed.for === 'flauta' && ed.inst === 'flauta' && ed.notes === 7 && ed.minus12, JSON.stringify({ edTxt, ...ed }));
+
+    const kinds = await S(p, async () => { const { KIND } = await import('./js/song/song.js'); return Object.keys(KIND); });
+    rec(F, 'Crear una canción: se pueden grabar pistas de flauta dulce y de guitarra', kinds.includes('flauta') && kinds.includes('guitarra'), kinds.join(' · '));
+    rec(F, 'Sin errores de JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
+  } catch (e) {
+    rec(F, 'Excepción', false, e.message.split('\n')[0]);
+    await p.screenshot({ path: join(shots, 'fallo_instrumentos.png') }).catch(() => {});
+  } finally { await b.close(); }
+}
+
+const flows = { sync: flowSync, pelicula: flowPelicula, partituras: flowPartituras, sacar: flowSacar, compartir: flowCompartir, casa: flowCasa, buscar: flowBuscar, atril: flowAtril, instrumentos: flowInstrumentos, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
 for (const [k, f] of Object.entries(flows)) if (!only || only === k) await f();
 srv.close();
 

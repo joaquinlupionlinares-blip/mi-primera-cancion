@@ -4,6 +4,8 @@ import { uid } from '../store/db.js';
 
 export const KIND = {
   saxo: { label: 'Saxofón', emoji: '🎷', dsp: 'saxo' },
+  flauta: { label: 'Flauta dulce', emoji: '🪈', dsp: 'violin' }, // registro agudo: el filtro del violín le va bien
+  guitarra: { label: 'Guitarra', emoji: '🎸', dsp: 'piano' },
   violin: { label: 'Violín', emoji: '🎻', dsp: 'violin' }, // canciones grabadas antes del saxofón
   voz: { label: 'Voz', emoji: '🎤', dsp: 'voz' },
   piano: { label: 'Piano', emoji: '🎹', dsp: 'piano' },
@@ -47,7 +49,7 @@ export function fitLength(song) {
 
 export function addTrack(song, kind) {
   const n = song.tracks.filter((t) => t.kind === kind).length;
-  const t = { id: uid('p'), kind, name: KIND[kind].label + (n ? ' ' + (n + 1) : ''), volume: 1, muted: false, pan: kind === 'voz' ? 0 : kind === 'violin' || kind === 'saxo' ? -0.08 : 0.08, reverb: kind === 'voz' ? false : true, useEnhanced: false, takes: [], activeTake: null };
+  const t = { id: uid('p'), kind, name: KIND[kind].label + (n ? ' ' + (n + 1) : ''), volume: 1, muted: false, pan: kind === 'voz' ? 0 : kind === 'violin' || kind === 'saxo' || kind === 'flauta' ? -0.08 : 0.08, reverb: kind === 'voz' ? false : true, useEnhanced: false, takes: [], activeTake: null };
   song.tracks.push(t);
   return t;
 }

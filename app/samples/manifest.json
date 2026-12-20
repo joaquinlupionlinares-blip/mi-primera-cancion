@@ -843,6 +843,60 @@
      }
     ]
    }
+  },
+  "recorder": {
+   "layers": {
+    "f": [
+     {
+      "midi": 72,
+      "file": "recorder/f_72.mp3"
+     },
+     {
+      "midi": 74,
+      "file": "recorder/f_74.mp3"
+     },
+     {
+      "midi": 76,
+      "file": "recorder/f_76.mp3"
+     },
+     {
+      "midi": 78,
+      "file": "recorder/f_78.mp3"
+     },
+     {
+      "midi": 80,
+      "file": "recorder/f_80.mp3"
+     },
+     {
+      "midi": 82,
+      "file": "recorder/f_82.mp3"
+     },
+     {
+      "midi": 84,
+      "file": "recorder/f_84.mp3"
+     },
+     {
+      "midi": 86,
+      "file": "recorder/f_86.mp3"
+     },
+     {
+      "midi": 88,
+      "file": "recorder/f_88.mp3"
+     },
+     {
+      "midi": 90,
+      "file": "recorder/f_90.mp3"
+     },
+     {
+      "midi": 91,
+      "file": "recorder/f_91.mp3"
+     },
+     {
+      "midi": 94,
+      "file": "recorder/f_94.mp3"
+     }
+    ]
+   }
   }
  },
  "perc": {

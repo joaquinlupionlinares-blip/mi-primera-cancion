@@ -324,7 +324,7 @@ export function transcribeSong(raw, beats, { meter = 4, inst = 'saxo', maxShift 
   const q = quantizeOnBeats(melody, beats, { meter });
   if (q.notes.filter((n) => n.midi !== null).length < 4) return empty;
   const opts = { keep: false, maxShift, shiftCost: 0.2 };
-  const fit = inst === 'saxo' ? fitSax(q.notes, opts) : fitViolin(q.notes, opts);
+  const fit = fitFor(inst)(q.notes, opts);
   const ibis = q.beatTimes.slice(1).map((t, i) => t - q.beatTimes[i]).sort((a, b) => a - b);
   const bpm = Math.round(60 / ibis[Math.floor(ibis.length / 2)]);
   return {
@@ -375,6 +375,24 @@ export function fitSax(notes, opts = {}) {
   const k = SAX_KEYS.find((x) => x.k === r.key);
   return { ...r, written: k?.written || null };
 }
+
+// Flauta dulce soprano (suena una octava más aguda de lo escrito) y guitarra (se escribe una octava
+// más aguda de lo que suena): el tono escrito se llama igual que el real. Tonos fáciles de cada una
+// y registro cómodo en notas reales (flauta: escritas Re4–La5; guitarra: escritas La3–Sol5).
+const TONIC_PC = { C: 0, G: 7, F: 5, D: 2, A: 9, E: 4, Am: 9, Em: 4, Dm: 2 };
+const keysOf = (list) => list.map(([k, cost]) => ({ k, pc: TONIC_PC[k], minor: k.endsWith('m'), cost }));
+export const FLUTE_KEYS = keysOf([['C', 0], ['G', 0.05], ['F', 0.1], ['D', 0.35], ['Am', 0], ['Dm', 0.1], ['Em', 0.2]]);
+export const GUITAR_KEYS = keysOf([['C', 0], ['G', 0], ['D', 0], ['A', 0.05], ['E', 0.1], ['Am', 0], ['Em', 0], ['Dm', 0.15]]);
+export function fitFlute(notes, opts = {}) {
+  const r = fitMelody(notes, { lo: 74, hi: 93, center: 82, keys: FLUTE_KEYS, ...opts });
+  return { ...r, written: r.key };
+}
+export function fitGuitar(notes, opts = {}) {
+  const r = fitMelody(notes, { lo: 45, hi: 67, center: 57, keys: GUITAR_KEYS, ...opts });
+  return { ...r, written: r.key };
+}
+/** El ajuste de tono y registro según el instrumento. */
+export const fitFor = (inst) => ({ saxo: fitSax, flauta: fitFlute, guitarra: fitGuitar }[inst] || fitViolin);
 
 /** Lo común: tonalidad fácil más cercana (de `keys`) y la octava donde más notas caben entre lo y hi. */
 export function fitMelody(notes, { lo, hi, center, keys, keep = false, maxShift = 6, shiftCost = 0.02 }) {
@@ -427,7 +445,7 @@ export function transcribe(raw, { mode = 'mix', meter = 4, keepKey = false, tune
   const { bpm, phase } = beat;
   const bar = barPhase(clean, melody, { bpm, phase, meter });
   const q = quantize(melody, { bpm, phase, bar, meter });
-  const fit = inst === 'saxo' ? fitSax(q, { keep: keepKey }) : fitViolin(q, { keep: keepKey });
+  const fit = fitFor(inst)(q, { keep: keepKey });
   return {
     notes: fit.notes, bpm: Math.round(bpm), meter, key: fit.key, shift: fit.shift, from: fit.from, to: fit.to, written: fit.written || null,
     stats: { raw: raw.length, clean: clean.length, melody: melody.length, notes: fit.notes.filter((n) => n.midi !== null).length, folded: fit.folded, beatConfidence: Math.round(beat.confidence * 100) / 100 },

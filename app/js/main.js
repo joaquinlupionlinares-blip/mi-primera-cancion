@@ -4,6 +4,9 @@ import { PIECES, CATEGORIES, LEVELS, getPiece } from './music/repertoire.js';
 import { transcribe, transcribeSong, beatClock, simplifyNotes } from './music/transcribe.js';
 import { forSax, transposePiece, keyAfter, ALTO_SAX } from './music/transpose.js';
 import { fingeringCard, saxFingering, fingeringSvg } from './app/saxfinger.js';
+import { INST, instSpec, forInst, instSample } from './music/instruments.js';
+import { recorderFingering, recorderSvg, recorderExtras, recorderCard } from './app/recorderfinger.js';
+import { tabPos, posText, noteSvg, chordShape, chordSvg, OPEN, STRING_NAME } from './app/guitar.js';
 import { mascot } from './app/art.js';
 import { NoteFollower, followTargets, hzToMidi } from './app/follow.js';
 import { monoSlice, detectNotes } from './app/transcriber.js';
@@ -99,7 +102,7 @@ function home() {
   </div>
   <div class="home-links">
     <button class="btn quiet" data-act="go-canciones"><span class="ico">📁</span> Mis canciones</button>
-    <button class="btn quiet" data-act="go-afinador"><span class="ico">🎯</span> Afinar el saxo</button>
+    <button class="btn quiet" data-act="go-afinador"><span class="ico">🎯</span> Afinar ${INST_TXT[tunerInst()].art}</button>
   </div>
   <button class="adult-link" data-act="adults">Para mayores: ajustes y ayuda</button>`;
 }
@@ -107,10 +110,28 @@ function home() {
 // ============================================================ ensayar: instrumento
 const INSTRUMENTS = [
   { id: 'saxo', emoji: '🎷', name: 'Saxofón', sub: 'alto' },
+  { id: 'flauta', emoji: '🪈', name: 'Flauta dulce', sub: 'la del cole' },
+  { id: 'guitarra', emoji: '🎸', name: 'Guitarra', sub: 'notas y acordes' },
   { id: 'piano', emoji: '🎹', name: 'Piano', sub: 'el de verdad' },
   { id: 'teclado', emoji: '📱', name: 'Piano en el móvil' },
   { id: 'voz', emoji: '🎤', name: 'Voz', sub: 'cantar' },
 ];
+/** Instrumentos que leen en notas escritas (saxo, flauta, guitarra): cómo nombrarlos. */
+const INST_TXT = {
+  saxo: { art: 'el saxo', tu: 'tu saxo', coge: '¡Coge tu saxo! 🎷', emoji: '🎷', full: 'saxofón alto' },
+  flauta: { art: 'la flauta', tu: 'tu flauta', coge: '¡Coge tu flauta! 🪈', emoji: '🪈', full: 'flauta dulce' },
+  guitarra: { art: 'la guitarra', tu: 'tu guitarra', coge: '¡Coge tu guitarra! 🎸', emoji: '🎸', full: 'guitarra' },
+};
+/** El instrumento elegido si lee en notas escritas; null con piano, voz o el piano del móvil. */
+const curSpec = () => instSpec(S.instrument);
+const curTxt = () => INST_TXT[S.instrument] || null;
+/** Semitonos de lo escrito sobre lo que suena en la partitura que se ve. */
+const showT = () => (S.pieceShow && curSpec() ? curSpec().T : 0);
+/** Flauta dulce: digitación barroca o alemana (se recuerda en este aparato). */
+let recSys = (() => { try { return localStorage.getItem('mpc.flauta') === 'alemana' ? 'alemana' : 'barroca'; } catch { return 'barroca'; } })();
+/** Qué afinador abrir: el del instrumento elegido, o el del saxo. */
+const tunerInst = () => (curSpec() ? S.instrument : 'saxo');
+
 function instrumento() {
   return `${top('¿Qué vas a tocar?')}
   <div class="choices">${INSTRUMENTS.map((i) => `<button class="choice" data-act="pick-inst" data-id="${i.id}"><span class="ico">${i.emoji}</span>${i.name}${i.sub ? `<small>${i.sub}</small>` : ''}</button>`).join('')}</div>`;
@@ -187,7 +208,7 @@ function ensayo() {
     const on = practiceArr().parts.includes(id);
     return `<button class="chip ${on ? 'on' : 'off'}" data-act="p-part" data-id="${id}" aria-pressed="${on}">${pt.emoji} ${pt.label}</button>`;
   }).join('');
-  return `${top(`${inst.emoji} ${st.name}`, S.instrument === 'saxo' ? '<button class="iconbtn" data-act="go-afinador">🎯 Afinar</button>' : '')}
+  return `${top(`${inst.emoji} ${st.name}`, curSpec() ? '<button class="iconbtn" data-act="go-afinador">🎯 Afinar</button>' : '')}
   <div class="card stage">
     <div class="count" id="count">${inst.emoji}</div>
     <div class="chord" id="chord">${chordHtml(st.chords[lr.start])}</div>
@@ -621,7 +642,9 @@ after.repertorio = async () => {
 
 function setPieceStyle() {
   const pc = S.piece, r = S.pieceParsed;
-  S.custom = { from: S.p.base, chords: r.chords, bpm: pc.bpm, meter: r.meter, key: { tonic: r.key.tonicPc, minor: r.key.minor }, name: pc.title, melody: r.melody, pieceId: pc.id, bases: pc.bases };
+  const sp = curSpec();
+  const voice = sp && sp.id !== 'saxo' ? { sample: sp.sample, lo: sp.sLo, hi: sp.sHi } : null;
+  S.custom = { from: S.p.base, chords: r.chords, bpm: pc.bpm, meter: r.meter, key: { tonic: r.key.tonicPc, minor: r.key.minor }, name: pc.title, melody: r.melody, pieceId: pc.id, bases: pc.bases, voice };
   S.styleId = 'custom:' + S.p.base;
   const st = practiceStyle();
   const mine = { piano: 'piano', teclado: 'piano' }[S.instrument];
@@ -672,14 +695,18 @@ function setPieceVer(v) {
  */
 function applyPieceInstrument() {
   const pc = (pieceVer() === 'facil' && easyOf(S.pieceOrig)) || S.pieceOrig;
-  S.piece = pc; S.pieceShow = null; S.pieceShowParsed = null;
-  if (S.instrument === 'saxo') {
+  S.piece = pc; S.pieceShow = null; S.pieceShowParsed = null; S.pieceMove = 0;
+  const sp = curSpec();
+  if (sp) {
     try {
-      const v = pc.writtenFor === 'saxo' ? { play: { ...pc }, show: transposePiece(pc, ALTO_SAX) } : forSax(pc);
+      // con la grabación de la canción debajo, solo tonos que el ordenador de casa puede mover (±4 semitonos en total)
+      const f = pc.from;
+      const v = forInst(pc, S.instrument, f?.clip && f.beats?.length ? { clip: true, semis: f.semis || 0 } : {});
       S.piece = v.play;
       S.pieceShow = v.show;
       S.pieceShowParsed = parseAbc(v.show);
-    } catch (e) { console.warn('Sin versión para saxo', e); S.piece = pc; S.pieceShow = null; S.pieceShowParsed = null; }
+      S.pieceMove = v.plan?.move || 0;
+    } catch (e) { console.warn('Sin versión para ' + sp.name, e); S.piece = pc; S.pieceShow = null; S.pieceShowParsed = null; }
   }
   S.pieceParsed = parseAbc(S.piece);
 }
@@ -688,7 +715,7 @@ function openPiece(pc) {
   if (!pc) return;
   audio.transport?.stop();
   S.pieceOrig = pc;
-  if (!['saxo', 'piano', 'teclado', 'voz'].includes(S.instrument)) S.instrument = 'saxo';
+  if (!INSTRUMENTS.some((i) => i.id === S.instrument)) S.instrument = 'saxo';
   applyPieceInstrument();
   S.p = { ...S.p, tempo: 'normal', base: pc.bases[0], guide: true, sel: null, take: null, parts: null, energy: 0, rhythm: 0, baseMode: 'base', listened: false, metronome: false };
   setPieceStyle();
@@ -711,23 +738,23 @@ function pieza() {
     const on = practiceArr().parts.includes(id);
     return `<button class="chip ${on ? 'on' : 'off'}" data-act="p-part" data-id="${id}" aria-pressed="${on}">${pt.emoji} ${pt.label}</button>`;
   }).join('');
-  return `${top(pc.title, S.instrument === 'saxo' ? '<button class="iconbtn" data-act="go-afinador">🎯 Afinar</button>' : '')}
+  return `${top(pc.title, curSpec() ? '<button class="iconbtn" data-act="go-afinador">🎯 Afinar</button>' : '')}
   <p class="sub piece-sub">${esc(pc.origin)} · ${LEVELS[pc.level]}${pc.mine ? ' · <button class="linkbtn" data-act="pz-edit">✏️ Editar</button>' : ''}${pc.from?.kind === 'servidor' && pc.from.song?.url && S.srv ? ' · <button class="linkbtn" data-act="pz-retrim">✂️ Otro trozo</button>' : ''}${pc.from?.kind === 'servidor' && pc.from.song?.url && S.srv && !pc.from.clip ? ' · <button class="linkbtn" data-act="pz-upgrade">🎤 Con la canción de verdad</button>' : ''}</p>
   ${origLink(pc)}
   ${pc.note ? `<p class="piece-note">💡 ${esc(pc.note)}</p>` : ''}
-  <button class="atril-btn" data-act="atril"><span class="ico">🎼</span><span><b>Modo atril</b><small>${pc.from?.clip ? `Toca encima de la canción de verdad, ${S.instrument === 'saxo' ? 'sin soltar el saxo' : 'sin usar las manos'} 🎤` : `Partitura grande que avanza sola: toca ${S.instrument === 'saxo' ? 'sin soltar el saxo' : 'sin usar las manos'}`}</small></span><span class="go" aria-hidden="true">›</span></button>
+  <button class="atril-btn" data-act="atril"><span class="ico">🎼</span><span><b>Modo atril</b><small>${pc.from?.clip ? `Toca encima de la canción de verdad, ${curTxt() ? 'sin soltar ' + curTxt().art : 'sin usar las manos'} 🎤` : `Partitura grande que avanza sola: toca ${curTxt() ? 'sin soltar ' + curTxt().art : 'sin usar las manos'}`}</small></span><span class="go" aria-hidden="true">›</span></button>
   ${easyOf(S.pieceOrig) ? `<div class="label">Partitura</div><div class="seg ver-seg">${VERS.map(([k, e, l], i) => `<button class="${pieceVer() === k ? 'sel' : ''}" data-act="pz-ver" data-id="${k}" aria-pressed="${pieceVer() === k}"><span class="ico">${e}</span>${l}<small>${easyOf(S.pieceOrig).counts[i]} notas</small></button>`).join('')}</div>` : ''}
   <div class="seg inst-seg">${INSTRUMENTS.map((i) => `<button class="${S.instrument === i.id ? 'sel' : ''}" data-act="pz-inst" data-id="${i.id}"><span class="ico">${i.emoji}</span>${i.id === 'teclado' ? 'En el móvil' : i.name}</button>`).join('')}</div>
   <div class="chips score-tools">
     <button class="chip ${o.names ? 'on' : 'off'}" data-act="sc-opt" data-id="names">🔤 Nombres</button>
-    ${S.instrument === 'saxo' ? `<button class="chip ${o.fingers ? 'on' : 'off'}" data-act="sc-opt" data-id="fingers">🎷 Digitaciones</button>` : ''}
+    ${curSpec() ? `<button class="chip ${o.fingers ? 'on' : 'off'}" data-act="sc-opt" data-id="fingers">${S.instrument === 'guitarra' ? '🎸 Tablatura y acordes' : curTxt().emoji + ' Digitaciones'}</button>` : ''}
     <button class="chip ${o.colors ? 'on' : 'off'}" data-act="sc-opt" data-id="colors">🌈 Colores</button>
-    <button class="chip ${o.chords ? 'on' : 'off'}" data-act="sc-opt" data-id="chords">🎸 Acordes</button>
+    ${S.instrument === 'guitarra' ? '' : `<button class="chip ${o.chords ? 'on' : 'off'}" data-act="sc-opt" data-id="chords">🎸 Acordes</button>`}
     <button class="chip ${o.big ? 'on' : 'off'}" data-act="sc-opt" data-id="big">🔍 Grande</button>
   </div>
   <div class="card score-card"><div class="score" id="score"><p class="sub center">Cargando la partitura…</p></div>
     <p class="sub center score-hint">${p.sel ? `Repitiendo los compases ${lr.start + 1}–${lr.end}. <button class="linkbtn" data-act="pz-all">Tocar toda la canción</button>` : 'Toca una línea de la partitura para repetir solo ese trozo.'}</p>
-    ${S.pieceShow ? `<p class="sub center sax-key">🎷 Escrita para saxofón alto${S.pieceShow.key !== S.piece.key ? ` · en tu saxo, ${esc(keyNameEs(S.pieceShow.key))}` : ''}</p>` : ''}</div>
+    ${S.pieceShow ? `<p class="sub center sax-key">${S.instrument === 'saxo' ? `🎷 Escrita para saxofón alto${S.pieceShow.key !== S.piece.key ? ` · en tu saxo, ${esc(keyNameEs(S.pieceShow.key))}` : ''}` : `${curTxt().emoji} Escrita para ${curTxt().full} · en ${esc(keyNameEs(S.pieceShow.key))}`}${S.pieceMove ? ` · la canción suena ${Math.abs(S.pieceMove) === 1 ? 'un semitono' : Math.abs(S.pieceMove) + ' semitonos'} más ${S.pieceMove > 0 ? 'aguda' : 'grave'} para que sea fácil` : ''}</p>` : ''}</div>
   ${S.pieceShow && o.fingers ? fingeringStripHtml() : ''}
   ${p.take ? takeCardHtml() : ''}
   ${S.instrument === 'teclado' ? keyboardHtml(S.kbLo) : ''}
@@ -757,9 +784,12 @@ after.pieza = async () => {
   const pc = S.piece;
   el.innerHTML = '';
   try {
+    const gtr = S.instrument === 'guitarra' && !!S.pieceShow;
     const handle = await mountScore(el, S.pieceShow || pc, S.pieceShowParsed || S.pieceParsed, {
       ...S.scoreOpts,
       fingers: false,
+      chords: gtr || S.scoreOpts.chords,
+      tab: gtr && S.scoreOpts.fingers,
       bubble: true,
       selected: S.p.sel,
       onLine: (k, bpl) => {
@@ -771,6 +801,8 @@ after.pieza = async () => {
     });
     if (S.screen === 'pieza' && S.piece === pc) pzScore = handle;
   } catch (e) { el.innerHTML = `<p class="sub center">${esc(e.message)}</p>`; }
+  // la grabación en el tono de este instrumento: se prepara ya, para tenerla también sin internet
+  if (S.pieceMove && pc.from?.clip) songAudioFor(pc).catch(() => {});
 };
 
 /** Nombre en español de una tonalidad ABC: 'C' → 'Do mayor', 'F#m' → 'Fa♯ menor'. */
@@ -779,9 +811,34 @@ function keyNameEs(k) {
   return `${NOTE_NAMES[ks.tonicPc]} ${ks.minor ? 'menor' : 'mayor'}`;
 }
 
-/** Digitaciones de las notas de la canción (escritas para saxo), de la más grave a la más aguda. */
+/** El acorde que suena en la nota n de la partitura (o null). */
+function chordAt(parsed, n) {
+  const c = parsed?.chords?.[n.bar];
+  if (!c) return null;
+  if (!Array.isArray(c)) return c;
+  let cur = null;
+  for (const seg of c) if (seg.at <= n.t + 1e-6) cur = seg.c;
+  return cur || c[0].c;
+}
+
+/** Guitarra: los acordes de la canción, en el orden en que salen, con su dibujo. */
+function guitarStripHtml() {
+  const seen = [];
+  for (const c of S.pieceShowParsed.chords || []) for (const x of Array.isArray(c) ? c.map((y) => y.c) : [c]) if (x && !seen.includes(x)) seen.push(x);
+  return `<div class="card fing-wrap"><p class="fing-title"><b>🎸 Los acordes de esta canción</b><small>● dedo · ○ cuerda al aire · × no se toca · debajo de la partitura, la tablatura: en qué cuerda y traste va cada nota</small></p>
+    <div class="fing-strip">${seen.map((c) => { const sh = chordShape(c); return sh ? `<div class="fing-card chord-card"><b>${esc(chordNameEs(c))}</b>${chordSvg(sh)}${sh.level === 2 ? '<small>con cejilla</small>' : sh.level === 1 ? '<small>versión fácil</small>' : ''}</div>` : ''; }).join('')}</div></div>`;
+}
+
+/** Digitaciones de las notas de la canción (escritas para el instrumento), de la más grave a la más aguda. */
 function fingeringStripHtml() {
   const ms = [...new Set(S.pieceShowParsed.order.filter((n) => !n.rest).map((n) => n.midi))].sort((a, b) => a - b);
+  if (S.instrument === 'guitarra') return guitarStripHtml();
+  if (S.instrument === 'flauta') {
+    return `<div class="card fing-wrap"><p class="fing-title"><b>🪈 Las notas de esta canción</b><small>● tapado · ○ destapado · ◐ a medias · el agujero de la izquierda es el del pulgar, por detrás</small></p>
+    <div class="chips rec-sys"><span class="sub">Mi flauta es:</span>${[['barroca', 'Barroca (B)'], ['alemana', 'Alemana (G)']].map(([k, l]) => `<button class="chip ${recSys === k ? 'on' : ''}" data-act="rec-sys" data-id="${k}">${l}</button>`).join('')}</div>
+    <div class="fing-strip">${ms.map((m) => recorderCard(m, recSys)).join('')}</div>
+    <p class="sub" style="margin:6px 4px 0">¿Cuál es la tuya? Mira detrás, junto al agujero del pulgar: una <b>B</b> es barroca y una <b>G</b>, alemana. Solo cambian Fa y Fa♯.</p></div>`;
+  }
   return `<div class="card fing-wrap"><p class="fing-title"><b>🎷 Las notas de esta canción</b><small>● tapado · ○ destapado · arriba la mano izquierda, abajo la derecha</small></p>
     <div class="fing-strip">${ms.map(fingeringCard).join('')}</div></div>`;
 }
@@ -859,13 +916,33 @@ after.atril = async () => {
   } catch (e) { el.innerHTML = `<p class="sub center">${esc(e.message)}</p>`; }
   // la grabación de la canción, si se guardó al sacarla (para tocar encima)
   const pc = S.piece;
-  AT.song = pc?.from?.clip && pc.from.beats?.length ? await db.getMeta('pzAudio:' + pc.id).catch(() => null) : null;
+  AT.song = pc?.from?.clip && pc.from.beats?.length ? await songAudioFor(pc).catch(() => null) : null;
   if (S.screen !== 'atril') return;
   if (AT.song && !S.p.src) S.p.src = 'mix';
   AT.idx = -1;
   atrilSide(-1);
   atrilUi();
 };
+
+/**
+ * La grabación (la original y sin voz) en el tono en que se toca con el instrumento elegido. La que se guardó
+ * al sacarla va en el tono de la partitura; si para la flauta o la guitarra la pieza se mueve, el ordenador de
+ * casa da la grabación movida esos semitonos y se guarda aparte. Sin ordenador ni copia guardada: null (suena la base).
+ */
+async function songAudioFor(pc) {
+  const f = pc.from, move = S.pieceMove || 0;
+  if (!move) return db.getMeta('pzAudio:' + pc.id);
+  const semis = (f.semis || 0) + move;
+  const key = `pzAudio:${pc.id}:${semis}`;
+  const have = await db.getMeta(key).catch(() => null);
+  if (have?.mix || !S.srv || !f.audio) return have || null;
+  const { start, dur } = f.clip;
+  const q = (tipo) => `/api/audio/${encodeURIComponent(f.audio)}?tipo=${tipo}&inicio=${start}&dur=${dur}&semitonos=${semis}`;
+  const [mix, inst] = await Promise.all([srvBlob(S.srv, q('mix')), srvBlob(S.srv, q('inst'))]);
+  const rec = { mix: mix.data, inst: inst.data, type: mix.type, start, dur, semis };
+  await db.setMeta(key, rec);
+  return rec;
+}
 
 /** Panel de al lado: la nota que toca, en grande, con su color y su digitación; y la siguiente. */
 function atrilSide(i) {
@@ -878,12 +955,26 @@ function atrilSide(i) {
   if (!n || n.rest) return;
   const nextK = show.findIndex((x, j) => j > k && !x.rest && !x.tiedFrom);
   const nx = nextK >= 0 ? show[nextK] : null;
-  const sax = !!S.pieceShow;
-  const fg = sax ? saxFingering(n.midi) : null;
-  const oct = sax ? (n.midi >= 74 ? ' agudo' : n.midi < 62 ? ' grave' : '') : '';
+  const id = S.pieceShow ? S.instrument : null;
+  let oct = '', how = '';
+  if (id === 'saxo') {
+    const fg = saxFingering(n.midi);
+    oct = n.midi >= 74 ? ' agudo' : n.midi < 62 ? ' grave' : '';
+    if (fg) how = `<div class="at-fing">${fingeringSvg(fg, { size: 1.5 })}</div>${fg.octava ? '<small class="at-extra">+ llave de octava</small>' : ''}${fg.extra.map((e) => `<small class="at-extra">+ ${esc(e)}</small>`).join('')}`;
+  } else if (id === 'flauta') {
+    const fg = recorderFingering(n.midi, recSys);
+    oct = n.midi >= 74 ? ' agudo' : '';
+    if (fg) how = `<div class="at-fing">${recorderSvg(fg, { size: 1.25 })}</div>${recorderExtras(fg).map((e) => `<small class="at-extra">+ ${esc(e)}</small>`).join('')}`;
+  } else if (id === 'guitarra') {
+    const pos = tabPos(n.midi);
+    if (pos) how = `<div class="at-fing">${noteSvg(pos, { size: 1.35 })}</div><small class="at-extra">${esc(posText(pos))}</small>`;
+    const ch = chordAt(S.pieceShowParsed, n);
+    const sh = ch && chordShape(ch);
+    if (sh) how += `<div class="at-chord"><small>Acorde</small><b>${esc(chordNameEs(ch))}</b>${chordSvg(sh, { size: 0.95 })}</div>`;
+  }
   side.innerHTML = `<div class="at-now-label">${i < 0 ? 'Primera nota' : 'Ahora'}</div>
     <div class="at-note" style="color:${noteColor(n)}">${esc(n.name)}<small>${oct}</small></div>
-    ${fg ? `<div class="at-fing">${fingeringSvg(fg, { size: 1.5 })}</div>${fg.octava ? '<small class="at-extra">+ llave de octava</small>' : ''}${fg.extra.map((e) => `<small class="at-extra">+ ${esc(e)}</small>`).join('')}` : ''}
+    ${how}
     ${nx ? `<div class="at-next">Después: <b style="color:${noteColor(nx)}">${esc(nx.name)}</b></div>` : '<div class="at-next">¡Es la última!</div>'}`;
 }
 
@@ -904,6 +995,7 @@ function atrilUi() {
   if (stop) stop.hidden = !(AT.state === 'play' || AT.state === 'prep');
   const name = S.kid.name;
   const sax = S.instrument === 'saxo';
+  const txt = curTxt();
   if (AT.state === 'play') { ov.hidden = true; ov.innerHTML = ''; return; }
   ov.hidden = false;
   if (AT.state === 'ready') {
@@ -912,7 +1004,7 @@ function atrilUi() {
     const tempoBtns = [['lento', '🐢', 'Lento'], ['normal', '🙂', 'Normal']];
     ov.innerHTML = `<div class="at-panel">
       <div class="at-panel-head">${mascot(92, 'hola')}<div><h2>¿Cómo quieres tocar${name ? ', ' + esc(name) : ''}?</h2>
-      <p class="sub">Elige y tendrás tiempo de coger ${sax ? 'el saxo' : 'el instrumento'}. Luego no hace falta tocar la pantalla.</p></div></div>
+      <p class="sub">Elige y tendrás tiempo de coger ${txt ? txt.art : 'el instrumento'}. Luego no hace falta tocar la pantalla.</p></div></div>
       <div class="at-modes">
         <button class="at-mode m-wait" data-act="atril-go" data-id="espera"><span class="tile-art">👂</span><b>Te espero</b><small>Escucho cada nota y avanzo cuando la toques bien. Sin prisa.</small></button>
         <button class="at-mode m-tempo" data-act="atril-go" data-id="tempo"><span class="tile-art">🎶</span><b>Con música</b><small>${AT.song && S.p.src !== 'base' ? (S.p.src === 'inst' ? 'Suena la canción de verdad sin la voz: ¡la voz eres tú!' : 'Suena la canción de verdad y las notas van con ella.') : 'Suena la canción y las notas avanzan solas.'}</small></button>
@@ -925,7 +1017,7 @@ function atrilUi() {
   }
   if (AT.state === 'prep') {
     atrilStatus(AT.mode === 'espera' ? '👂 Preparada…' : '🎶 Preparada…');
-    ov.innerHTML = `<div class="at-panel at-prep">${mascot(110, 'escucha')}<h2>${sax ? '¡Coge tu saxo! 🎷' : '¡Prepárate! 🎵'}</h2><div class="at-count" id="at-count">3</div>
+    ov.innerHTML = `<div class="at-panel at-prep">${mascot(110, 'escucha')}<h2>${txt ? txt.coge : '¡Prepárate! 🎵'}</h2><div class="at-count" id="at-count">3</div>
       <p class="sub" id="at-prep-t">${AT.mode === 'espera' ? 'Cuando acabe la cuenta, toca la primera nota.' : atrilSongOn() ? 'Empieza la canción: cuenta los cuatro golpes y entra tú.' : 'Después oirás cuatro golpes y empieza la canción.'}</p></div>`;
     return;
   }
@@ -1086,14 +1178,14 @@ function atrilListen(onFrame) {
   audio.recorder.source.connect(an);
   AT.an = an;
   const buf = new Float32Array(2048);
-  const lo = S.instrument === 'saxo' ? 120 : 75;
+  const lo = curSpec()?.fmin || 75, hi = curSpec()?.fmax || 1400;
   const loop = () => {
     if (S.screen !== 'atril' || AT.an !== an) return;
     an.getFloatTimeDomainData(buf);
     let ss = 0;
     for (let k = 0; k < buf.length; k++) ss += buf[k] * buf[k];
     const rms = Math.sqrt(ss / buf.length);
-    const r = rms > 0.006 ? yin(buf, audio.ctx.sampleRate, { fmin: lo, fmax: 1400, threshold: 0.15 }) : null;
+    const r = rms > 0.006 ? yin(buf, audio.ctx.sampleRate, { fmin: lo, fmax: hi, threshold: 0.15 }) : null;
     const midi = r && r.clarity > 0.8 ? hzToMidi(r.freq) : null;
     if (!AT.sim) onFrame({ midi, rms, t: performance.now() }); // AT.sim: las pruebas simulan lo que se oye
     AT.raf = requestAnimationFrame(loop);
@@ -1111,7 +1203,7 @@ function atrilFeed(fr) {
   const ev = AT.f.push({ ...fr, t: now });
   const show = (S.pieceShowParsed || S.pieceParsed).order;
   if (fr.midi != null && now > AT.msgUntil) {
-    const heard = S.pieceShow ? fr.midi + ALTO_SAX : fr.midi;
+    const heard = fr.midi + showT();
     atrilStatus(`👂 Oigo: ${NOTE_NAMES[((Math.round(heard) % 12) + 12) % 12]}`);
   }
   if (!ev) {
@@ -1128,8 +1220,8 @@ function atrilFeed(fr) {
   }
   if (ev.type === 'wrong') {
     const want = show[AT.f.current.i];
-    const heardPc = S.pieceShow ? (ev.pc + ALTO_SAX) % 12 : ev.pc;
-    atrilStatus(`Esa es ${NOTE_NAMES[heardPc]}. Busca ${want.name} 🎷`, 'warn');
+    const heardPc = (((ev.pc + showT()) % 12) + 12) % 12;
+    atrilStatus(`Esa es ${NOTE_NAMES[heardPc]}. Busca ${want.name} ${curTxt()?.emoji || '🎵'}`, 'warn');
     AT.msgUntil = now + 1600;
     document.getElementById('at-side')?.classList.add('pulse');
     setTimeout(() => document.getElementById('at-side')?.classList.remove('pulse'), 900);
@@ -1141,8 +1233,7 @@ function atrilFeed(fr) {
 async function atrilHint() {
   const cur = AT.f?.current;
   if (!cur) return;
-  const sax = S.instrument === 'saxo' && cur.midi >= 46 && cur.midi <= 82;
-  const inst = sax ? 'sax' : 'piano';
+  const inst = curSpec() ? instSample(S.instrument, cur.midi) : 'piano';
   AT.muteUntil = performance.now() + 1800;
   document.getElementById('at-side')?.classList.add('pulse');
   setTimeout(() => document.getElementById('at-side')?.classList.remove('pulse'), 1600);
@@ -1196,7 +1287,7 @@ const ED_BPM = [[70, '🐢', 'Lenta'], [90, '🙂', 'Normal'], [112, '🐇', 'R�
 function editor() {
   const e = S.ed;
   const fr = e.from;
-  const banner = fr ? `<p class="piece-note">🎧 <b>Borrador sacado ${fr.kind === 'canto' ? 'de tu voz' : 'de la canción'}.</b> Escúchalo y <b>toca cualquier nota de la partitura</b> para cambiarla.${e.sax && fr.written ? (fr.shift % 12 ? ` La canción está en ${esc(fr.fromKey)}. La he pasado a ${esc(fr.toKey)} para que en tu saxofón alto se lea en ${esc(keyNameEs(fr.written))}, que es más fácil. Si tocas a la vez que la original, sonará en otro tono.` : ` La canción está en ${esc(fr.fromKey)}; en tu saxofón alto se lee en ${esc(keyNameEs(fr.written))}.`) : fr.shift ? ` La he pasado de ${esc(fr.fromKey)} a ${esc(fr.toKey)}.` : ''}</p>` : e.sax ? '<p class="sub center">🎷 Escribe las notas como las lees en tu saxofón alto.</p>' : '';
+  const banner = fr ? `<p class="piece-note">🎧 <b>Borrador sacado ${fr.kind === 'canto' ? 'de tu voz' : 'de la canción'}.</b> Escúchalo y <b>toca cualquier nota de la partitura</b> para cambiarla.${e.sax && fr.written ? (fr.shift % 12 ? ` La canción está en ${esc(fr.fromKey)}. La he pasado a ${esc(fr.toKey)} para que en ${esc(INST_TXT[e.inst || 'saxo'].tu)} se lea en ${esc(keyNameEs(fr.written))}, que es más fácil. Si tocas a la vez que la original, sonará en otro tono.` : ` La canción está en ${esc(fr.fromKey)}; en ${esc(INST_TXT[e.inst || 'saxo'].tu)} se lee en ${esc(keyNameEs(fr.written))}.`) : fr.shift ? ` La he pasado de ${esc(fr.fromKey)} a ${esc(fr.toKey)}.` : ''}</p>` : e.sax ? `<p class="sub center">${INST_TXT[e.inst || 'saxo'].emoji} Escribe las notas como las lees en ${INST_TXT[e.inst || 'saxo'].tu}.</p>` : '';
   return `${top(e.id ? '✏️ Editar mi melodía' : fr ? '🎧 Mi canción sacada' : '✏️ Escribir mi melodía')}
   ${banner}
   <div class="card score-card"><div class="score" id="score"></div><p class="sub center" id="ed-count"></p></div>
@@ -1280,11 +1371,14 @@ function edSound(m, v = 0.7) {
   const [inst, real] = edVoice(m);
   ensureAudio().then(() => audio.bank.load(audio.ctx, [inst])).then(() => audio.bank.play(audio.ctx, audio.liveOut, inst, real, audio.ctx.currentTime, 0.7, v, { release: 0.4 })).catch(() => {});
 }
-/** Cómo suena una nota del editor: con el saxo, la escrita suena 9 semitonos más grave y con su sonido. */
+/** El instrumento del editor si escribe en notas escritas (saxo, flauta o guitarra). */
+const edSpec = (e = S.ed) => (e?.sax ? INST[e.inst || 'saxo'] : null);
+/** Cómo suena una nota del editor: con un instrumento transpositor, la escrita suena T semitonos más grave y con su sonido. */
 function edVoice(m) {
-  if (!S.ed?.sax) return ['piano', m];
-  const real = m - ALTO_SAX;
-  return [real >= 46 && real <= 82 ? 'sax' : 'piano', real];
+  const sp = edSpec();
+  if (!sp) return ['piano', m];
+  const real = m - sp.T;
+  return [instSample(sp.id, real), real];
 }
 /** Cambia la nota elegida sin romper la lista (copias, no se modifica en sitio). */
 function edSetSel(patch) {
@@ -1391,7 +1485,7 @@ async function edPlay() {
   const e = S.ed;
   if (!e.notes.length) return;
   await ensureAudio();
-  await audio.bank.load(audio.ctx, e.sax ? ['piano', 'sax'] : ['piano']);
+  await audio.bank.load(audio.ctx, edSpec(e) ? ['piano', edSpec(e).sample] : ['piano']);
   const beat = 60 / e.bpm;
   let t = audio.ctx.currentTime + 0.1;
   // con una nota elegida, desde esa nota
@@ -1405,7 +1499,7 @@ async function edSave(e = S.ed, { open = true, msg = '' } = {}) {
   if (!(e && e.notes)) e = S.ed;
   const sung = e.notes.filter((n) => n.midi !== null);
   if (sung.length < 4) { toast('Escribe al menos 4 notas.'); return; }
-  const T = e.sax ? ALTO_SAX : 0;
+  const T = edSpec(e)?.T || 0;
   const real = e.notes.map((n) => ({ ...n, midi: n.midi === null ? null : n.midi - T }));
   const key = e.sax ? keyAfter(e.key, -T) : e.key;
   const beat = 60 / e.bpm;
@@ -1417,7 +1511,7 @@ async function edSave(e = S.ed, { open = true, msg = '' } = {}) {
   const chords = Array.from({ length: bars }, (_, k) => h.chords[k] || h.chords[h.chords.length - 1]);
   const piece = {
     id: e.id || 'mine-' + db.uid('m'), title: (e.title || '').trim() || 'Mi melodía', origin: e.from ? 'Sacada de una canción · solo en este móvil' : 'Escrita por ti · solo en este móvil', cat: 'mias', level: 1, from: e.from || null,
-    meter: `${e.meter}/4`, unit: '1/8', key, bpm: e.bpm, bases: e.meter === 3 ? B3 : B4, lic: 'Tuya', mine: true, ...(e.sax ? { writtenFor: 'saxo' } : {}),
+    meter: `${e.meter}/4`, unit: '1/8', key, bpm: e.bpm, bases: e.meter === 3 ? B3 : B4, lic: 'Tuya', mine: true, ...(e.sax ? { writtenFor: e.inst || 'saxo' } : {}),
     abc: notesToAbc(real, { meter: e.meter, key, chords }), notes: real,
   };
   parseAbc(piece);
@@ -1436,6 +1530,7 @@ async function edSave(e = S.ed, { open = true, msg = '' } = {}) {
 }
 async function edDelete() {
   const e = S.ed;
+  if (e?.id) for (let k = -8; k <= 8; k++) db.setMeta(`pzAudio:${e.id}:${k}`, null).catch(() => {});
   if (!(await confirmBox({ icon: '🗑️', title: `¿Borrar «${e.title || 'Mi melodía'}»?`, text: 'No se puede deshacer.', yes: 'Borrar', no: 'No', danger: true }))) return;
   const list = ((await db.getMeta('myPieces')) || []).filter((x) => x.id !== e.id);
   await db.setMeta('myPieces', list);
@@ -1677,8 +1772,8 @@ async function trSrvStart() {
 
 /** Editor (sin abrirlo) con la partitura de un trozo de las notas del ordenador de casa, o null si no hay melodía clara. */
 function srvEd(notes, t, sg, sv = srvSong) {
-  const sax = (S.instrument || 'saxo') === 'saxo';
-  const inst = sax ? 'saxo' : 'violin';
+  const sax = !!curSpec();
+  const inst = sax ? S.instrument : 'violin';
   const slice = sliceNotes(notes || [], t.start, t.len);
   // con los golpes reales de la canción: la melodía tal como se canta y a su ritmo, para tocar encima de la grabación
   const beats = sv?.pulsos ? sv.pulsos.map((x) => x - t.start).filter((x) => x > -8 && x < t.len + 8) : [];
@@ -1688,7 +1783,7 @@ function srvEd(notes, t, sg, sv = srvSong) {
   const song = sg ? { title: (sg.title || sg.typed || t.title || '').trim(), artist: sg.artist || t.artist || '', url: sg.url || null, service: sg.service || null } : null;
   const real = res.beatTimes?.length ? { beats: res.beatTimes.map((x) => Math.round((t.start + x) * 1000) / 1000), audio: sv.audio || null, semis: res.keyShift || 0 } : {};
   return {
-    ...edFromTranscription(res, sax), id: sg?.replaceId || null, title: song?.title || t.title || '', bpm,
+    ...edFromTranscription(res, sax && S.instrument), id: sg?.replaceId || null, title: song?.title || t.title || '', bpm,
     from: { kind: 'servidor', mode: 'solo', origBpm: bpm, fromKey: res.from, toKey: res.to, written: sax ? res.written : null, shift: res.shift, song, start: t.start, len: t.len, ...real },
   };
 }
@@ -1778,11 +1873,13 @@ function trAfterPair() {
   render();
 }
 
-/** Editor con el resultado de sacar la partitura: con el saxo, en notas escritas de saxo alto. */
-function edFromTranscription(res, sax) {
-  const T = sax ? ALTO_SAX : 0;
+/** Editor con el resultado de sacar la partitura: con saxo, flauta o guitarra, en sus notas escritas. */
+function edFromTranscription(res, inst) {
+  const sp = inst && INST[inst === true ? 'saxo' : inst];
+  const sax = !!sp;
+  const T = sp ? sp.T : 0;
   return {
-    sax, id: null, meter: res.meter, key: sax ? res.written || keyAfter(res.key, T) : res.key,
+    sax, inst: sp ? sp.id : null, id: null, meter: res.meter, key: sax ? res.written || keyAfter(res.key, T) : res.key,
     notes: res.notes.map((n) => ({ ...n, midi: n.midi === null ? null : n.midi + T })), dur: 1, dot: false, sel: null,
   };
 }
@@ -1900,8 +1997,8 @@ async function trGo() {
   try {
     const raw = await detectNotes(data, sr, { onProgress: setP });
     setP(1, 'write');
-    const sax = S.instrument === 'saxo';
-    const res = transcribe(raw, { mode: t.mode, inst: sax ? 'saxo' : 'violin' });
+    const sax = !!curSpec();
+    const res = transcribe(raw, { mode: t.mode, inst: sax ? S.instrument : 'violin' });
     if (S.screen !== 'sacar' || job !== trJob) return;
     if (res.notes.filter((n) => n.midi !== null).length < 4) {
       S.tr = { ...t, step: 'trim', err: 'No he encontrado una melodía clara en este trozo. Prueba con otro trozo, súbele el volumen o cántala.' };
@@ -1912,7 +2009,7 @@ async function trGo() {
     const sg = S.trSong && t.kind !== 'archivo' ? S.trSong : null;
     const song = sg ? { title: trSongTitle(), artist: sg.artist || '', url: sg.url || null, service: sg.service || null } : null;
     S.ed = {
-      ...edFromTranscription(res, sax), title: t.kind === 'archivo' ? t.name : song?.title || '', bpm,
+      ...edFromTranscription(res, sax && S.instrument), title: t.kind === 'archivo' ? t.name : song?.title || '', bpm,
       from: { kind: t.kind, mode: t.mode, origBpm: bpm, fromKey: res.from, toKey: res.to, written: sax ? res.written : null, shift: res.shift, song },
     };
     trBuf = null;
@@ -1946,28 +2043,61 @@ async function trPreview() {
 }
 
 // ============================================================ afinador
-// Saxofón alto: afinador cromático que dice la nota como se lee en el saxo (escrita = real + 9).
-const TUNE_REFS = [[67, 'Sol'], [69, 'La'], [71, 'Si'], [72, 'Do'], [78, 'Fa♯ agudo']];
+// Afinador: dice la nota como se lee en el instrumento (escrita = real + T). El saxo y la flauta, con notas
+// de referencia; la guitarra, cuerda a cuerda (la cuerda más cercana a lo que suena y cuánto le falta).
+const TUNE_REFS = {
+  saxo: [[67, 'Sol'], [69, 'La'], [71, 'Si'], [72, 'Do'], [78, 'Fa♯ agudo']],
+  flauta: [[67, 'Sol'], [69, 'La'], [71, 'Si'], [72, 'Do'], [74, 'Re agudo']],
+  guitarra: OPEN.slice().reverse().map((m, k) => [m, `${6 - k}ª ${STRING_NAME[5 - k]}`]),
+};
+const TUNE_TXT = {
+  saxo: { title: '🎯 Afinar el saxofón', intro: 'Toca una nota larga, sin vibrato y con el aire de siempre. Te digo qué nota suena en tu saxo y si está alta o baja.', start: 'Toca una nota para empezar 🎷',
+    tip: 'Si suena <b>alta</b>, saca un poquito la boquilla del tudel; si suena <b>bajita</b>, métela un poquito. Afina con el saxo ya calentito.' },
+  flauta: { title: '🎯 Afinar la flauta', intro: 'Toca una nota larga y suave, sin soplar fuerte. Te digo qué nota suena en tu flauta y si está alta o baja.', start: 'Toca una nota para empezar 🪈',
+    tip: 'Si suena <b>alta</b>, saca un poquito la cabeza de la flauta (la parte de arriba); si suena <b>bajita</b>, métela. Soplar más fuerte la sube: sopla siempre igual de suave.' },
+  guitarra: { title: '🎯 Afinar la guitarra', intro: 'Toca una cuerda al aire y déjala sonar. Te digo qué cuerda oigo y si hay que subirla o bajarla.', start: 'Toca una cuerda para empezar 🎸',
+    tip: 'Para <b>subir</b> una cuerda, gira su clavija poco a poco para tensarla; para <b>bajarla</b>, aflójala. Ve despacio: una cuerda muy tensa se puede romper.' },
+};
 const WRITTEN = ['Do', 'Do♯', 'Re', 'Mi♭', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'Si♭', 'Si'];
 let tunerRef = 67;
 let tunerRaf = null;
+/** Dibujo de la nota de referencia: digitación (saxo, flauta) o la cuerda (guitarra). */
+function tunerRefCard(id, m) {
+  if (id === 'flauta') return recorderCard(m, recSys);
+  if (id === 'guitarra') { const k = OPEN.indexOf(m); return `<div class="fing-card"><b>${k + 1}ª cuerda · ${STRING_NAME[k]}</b>${noteSvg({ string: k + 1, fret: 0 })}<small>al aire</small></div>`; }
+  return fingeringCard(m);
+}
 function afinador() {
-  return `${top('🎯 Afinar el saxofón')}
-  <p class="sub center">Toca una nota larga, sin vibrato y con el aire de siempre. Te digo qué nota suena en tu saxo y si está alta o baja.</p>
+  const id = tunerInst(), T = TUNE_TXT[id], refs = TUNE_REFS[id];
+  if (!refs.some(([m]) => m === tunerRef)) tunerRef = refs[0][0];
+  return `${top(T.title)}
+  <p class="sub center">${T.intro}</p>
   <div class="card">
     <div class="tuner-note" id="tn">—</div>
     <div class="tuner-needle"><div class="scale"></div><div class="mid"></div><div class="mark" id="tm"></div></div>
     <div class="tuner-labels"><span>⬅ más bajita</span><span>más alta ➡</span></div>
-    <div class="status warn" id="th">Toca una nota para empezar 🎷</div>
+    <div class="status warn" id="th">${T.start}</div>
   </div>
-  <div class="label">Nota de referencia</div>
-  <div class="seg">${TUNE_REFS.map(([m, n]) => `<button class="${tunerRef === m ? 'sel' : ''}" data-act="tune-ref" data-id="${m}">${n}</button>`).join('')}</div>
-  <button class="btn primary" style="margin-top:12px" data-act="ref-tone"><span class="ico">🔔</span> Escuchar la nota</button>
-  <div class="tuner-fing">${fingeringCard(tunerRef)}</div>
-  <p class="sub center" style="margin-top:12px">Si suena <b>alta</b>, saca un poquito la boquilla del tudel; si suena <b>bajita</b>, métela un poquito. Afina con el saxo ya calentito.</p>`;
+  <div class="label">${id === 'guitarra' ? 'Cuerda de referencia' : 'Nota de referencia'}</div>
+  <div class="seg${id === 'guitarra' ? ' seg-6' : ''}">${refs.map(([m, n]) => `<button class="${tunerRef === m ? 'sel' : ''}" data-act="tune-ref" data-id="${m}">${n}</button>`).join('')}</div>
+  <button class="btn primary" style="margin-top:12px" data-act="ref-tone"><span class="ico">🔔</span> Escuchar ${id === 'guitarra' ? 'la cuerda' : 'la nota'}</button>
+  <div class="tuner-fing">${tunerRefCard(id, tunerRef)}</div>
+  <p class="sub center" style="margin-top:12px">${T.tip}</p>`;
 }
 /** Consejo según los cents medidos (estables) respecto a la nota más cercana. */
-function saxTunerHint(cents) {
+function saxTunerHint(cents, id = 'saxo') {
+  if (id === 'guitarra') {
+    if (Math.abs(cents) <= 6) return { ok: true, text: '¡Afinada! Esta cuerda está perfecta 🎸' };
+    if (cents < -30) return { text: 'Suena bajita: tensa la clavija (súbela) poco a poco' };
+    if (cents < 0) return { text: 'Un poquito bajita: tensa la clavija una pizca' };
+    if (cents > 30) return { text: 'Suena alta: afloja la clavija (bájala) poco a poco' };
+    return { text: 'Un poquito alta: afloja la clavija una pizca' };
+  }
+  if (id === 'flauta') {
+    if (Math.abs(cents) <= 10) return { ok: true, text: '¡Afinada! Así está perfecto 🪈' };
+    if (cents < 0) return { text: cents < -30 ? 'Suena bajita: mete un poco la cabeza de la flauta' : 'Un poquito bajita: mete la cabeza una pizca' };
+    return { text: cents > 30 ? 'Suena alta: saca un poco la cabeza o sopla más suave' : 'Un poquito alta: sopla un poco más suave' };
+  }
   if (Math.abs(cents) <= 8) return { ok: true, text: '¡Afinado! Así está perfecto 🎷' };
   if (cents < -30) return { text: 'Suena bajita: mete la boquilla un poco en el tudel' };
   if (cents < 0) return { text: 'Un poquito bajita: mete la boquilla una pizca' };
@@ -1985,19 +2115,27 @@ after.afinador = async () => {
   const loop = () => {
     if (S.screen !== 'afinador') { an.disconnect(); return; }
     an.getFloatTimeDomainData(buf);
-    const r = yin(buf, audio.ctx.sampleRate, { fmin: 120, fmax: 1100, threshold: 0.12 });
+    const id = tunerInst(), sp = INST[id];
+    const r = yin(buf, audio.ctx.sampleRate, { fmin: id === 'guitarra' ? 70 : sp.fmin, fmax: id === 'flauta' ? 2600 : 1100, threshold: 0.12 });
     const mark = document.getElementById('tm'), hint = document.getElementById('th'), name = document.getElementById('tn');
     if (r && r.clarity > 0.85 && mark) {
       const real = 69 + 12 * Math.log2(r.freq / 440);
-      const near = Math.round(real);
+      let near = Math.round(real);
+      let label = null;
+      if (id === 'guitarra') {
+        // la cuerda más cercana (aunque esté muy desafinada): cents respecto a esa cuerda
+        const strings = OPEN.map((m) => m - sp.T);
+        const k = strings.reduce((b, m, j) => (Math.abs(real - m) < Math.abs(real - strings[b]) ? j : b), 0);
+        if (Math.abs(real - strings[k]) <= 3) { near = strings[k]; label = `${k + 1}ª · ${STRING_NAME[k]}`; }
+      }
       const cents = (real - near) * 100;
-      const written = near + ALTO_SAX;
+      const written = near + sp.T;
       if (written !== lastNote) { tuner.reset(); lastNote = written; }
-      name.textContent = WRITTEN[((written % 12) + 12) % 12];
+      name.textContent = label || WRITTEN[((written % 12) + 12) % 12];
       mark.style.left = 50 + Math.max(-48, Math.min(48, cents)) + '%';
       const stable = tuner.push(cents, audio.ctx.currentTime);
-      if (stable !== null) { const h = saxTunerHint(stable); hint.className = 'status ' + (h.ok ? 'ok' : 'warn'); hint.textContent = h.text; }
-      else { hint.className = 'status warn'; hint.textContent = 'Sigue soplando, te estoy escuchando… 🎷'; }
+      if (stable !== null) { const h = saxTunerHint(stable, id); hint.className = 'status ' + (h.ok ? 'ok' : 'warn'); hint.textContent = h.text; }
+      else { hint.className = 'status warn'; hint.textContent = id === 'guitarra' ? 'Deja sonar la cuerda, te estoy escuchando… 🎸' : `Sigue soplando, te estoy escuchando… ${INST_TXT[id].emoji}`; }
     }
     tunerRaf = requestAnimationFrame(loop);
   };
@@ -2032,13 +2170,15 @@ function cancion() {
   <div class="label">${hasAudio ? 'Grabar otra pista' : 'Grabar'}</div>
   <div class="grid2">
     <button class="btn ${hasAudio ? 'quiet' : 'rec'}" data-act="song-rec" data-id="saxo"><span class="ico">🎷</span>Saxofón</button>
+    <button class="btn ${hasAudio ? 'quiet' : 'rec'}" data-act="song-rec" data-id="flauta"><span class="ico">🪈</span>Flauta dulce</button>
+    <button class="btn ${hasAudio ? 'quiet' : 'rec'}" data-act="song-rec" data-id="guitarra"><span class="ico">🎸</span>Guitarra</button>
     <button class="btn ${hasAudio ? 'quiet' : 'rec'}" data-act="song-rec" data-id="voz"><span class="ico">🎤</span>Cantar</button>
     <button class="btn ${hasAudio ? 'quiet' : 'rec'}" data-act="song-rec" data-id="piano"><span class="ico">🎹</span>Piano</button>
     <button class="btn ${hasAudio ? 'quiet' : 'rec'}" data-act="song-rec" data-id="teclado"><span class="ico">📱</span>Piano en el móvil</button>
   </div>
   ${layers}
   ${song.tracks.length ? `<div class="label">Tus pistas</div>${song.tracks.map(trackHtml).join('')}` : `<p class="sub center" style="margin-top:14px">Aún no hay grabaciones. ¡Toca un botón rojo para grabar!</p>`}
-  ${song.noBase && song.tracks.some((t) => ['saxo', 'violin', 'voz'].includes(t.kind) && t.takes.length) ? `<button class="btn ok" style="margin-top:14px" data-act="accompany"><span class="ico">🪄</span> Acompaña mi melodía</button>` : ''}
+  ${song.noBase && song.tracks.some((t) => ['saxo', 'flauta', 'violin', 'voz'].includes(t.kind) && t.takes.length) ? `<button class="btn ok" style="margin-top:14px" data-act="accompany"><span class="ico">🪄</span> Acompaña mi melodía</button>` : ''}
   <div class="label">La base</div>
   <div class="card">
     ${song.noBase ? '<p>Sin base: solo tus grabaciones.</p>' : `<div class="chips">${Object.entries(style.parts).filter(([id]) => id !== 'chelo' && id !== 'coros').map(([id, pt]) => `<button class="chip ${on(id) ? 'on' : 'off'}" data-act="song-part" data-id="${id}">${pt.emoji} ${pt.label}</button>`).join('')}</div>`}
@@ -2311,12 +2451,12 @@ async function exportSong() {
 // ---------------------------------------------------------------- acompaña mi melodía
 async function accompany() {
   const song = S.song;
-  const t = song.tracks.find((x) => ['saxo', 'violin', 'voz'].includes(x.kind) && x.takes.length && !x.muted);
+  const t = song.tracks.find((x) => ['saxo', 'flauta', 'violin', 'voz'].includes(x.kind) && x.takes.length && !x.muted);
   const k = activeTake(t);
   const a = await db.getAudio(t.useEnhanced && k.enhancedId ? k.enhancedId : k.audioId);
   const m = modal(`<div class="big-ico">🪄</div><h2 class="center">Escuchando tu melodía…</h2>`, { dismissable: false });
   await sleep(50);
-  const notes = melodyNotes(a.data, a.sr).map((n) => ({ ...n, t: n.t + k.startSec }));
+  const notes = melodyNotes(a.data, a.sr, t.kind === 'flauta' ? { fmin: 480, fmax: 2600 } : {}).map((n) => ({ ...n, t: n.t + k.startSec }));
   m.close();
   if (notes.length < 4) { toast('Necesito una frase un poco más larga, de una nota cada vez.', 3500); return; }
   const h = harmonize(notes, { bpm: song.bpm, meter: song.meter, bars: song.bars });
@@ -2446,8 +2586,8 @@ const A = {
   'pz-guide': () => { S.p.guide = !S.p.guide; liveArr(); rerenderPractice(); },
   'pz-all': () => { S.p.sel = null; restartPractice(); },
   'sc-opt': (el) => { const k = el.dataset.id; S.scoreOpts[k] = !S.scoreOpts[k]; if (k === 'big') S.p.sel = null; rerenderPractice(); },
-  'pz-edit': () => { const pc = S.pieceOrig, sax = S.instrument === 'saxo', T = sax ? ALTO_SAX : 0; S.ed = { sax, id: pc.id, title: pc.title, meter: Number(pc.meter[0]), key: sax ? keyAfter(pc.key, T) : pc.key, bpm: pc.bpm, notes: pc.notes.map((n) => ({ ...n, midi: n.midi === null ? null : n.midi + T })), dur: 1, dot: false, sel: null, from: pc.from || null }; go('editor'); },
-  'ed-new': () => { const sax = S.instrument === 'saxo'; S.ed = { sax, id: null, title: '', meter: 4, key: sax ? 'C' : 'D', bpm: 90, notes: [], dur: 1, dot: false, sel: null, from: null }; go('editor'); },
+  'pz-edit': () => { const pc = S.pieceOrig, sp = curSpec(), sax = !!sp, T = sp ? sp.T : 0; S.ed = { sax, inst: sp ? sp.id : null, id: pc.id, title: pc.title, meter: Number(pc.meter[0]), key: sax ? keyAfter(pc.key, T) : pc.key, bpm: pc.bpm, notes: pc.notes.map((n) => ({ ...n, midi: n.midi === null ? null : n.midi + T })), dur: 1, dot: false, sel: null, from: pc.from || null }; go('editor'); },
+  'ed-new': () => { const sax = !!curSpec(); S.ed = { sax, inst: sax ? S.instrument : null, id: null, title: '', meter: 4, key: sax ? 'C' : 'D', bpm: 90, notes: [], dur: 1, dot: false, sel: null, from: null }; go('editor'); },
   'ed-dur': (el) => {
     const d = Number(el.dataset.id), e = S.ed;
     if (e.sel !== null && e.sel !== undefined && e.notes[e.sel]) { edSetSel({ d: DOTTED(e.notes[e.sel].d) ? d * 1.5 : d }); return; }
@@ -2582,8 +2722,13 @@ const A = {
   'atril-size': () => { if (AT.state === 'play') return; AT.size = (AT.size + 1) % 3; render(); },
   'hello-ok': () => { const v = (document.getElementById('hello-name')?.value || '').trim().slice(0, 20); if (!v) { document.getElementById('hello-name')?.focus(); return; } kidSave({ name: v }); toast(`¡Encantada, ${v}! 🎶`); render(); },
   'hello-edit': async () => { const v = await askText({ title: '¿Cómo te llamas?', value: S.kid.name, placeholder: 'Tu nombre', ok: '¡Listo!', icon: '👋' }); if (v === null || v === undefined) return; kidSave({ name: String(v).trim().slice(0, 20) }); render(); },
-  'tune-ref': (el) => { tunerRef = Number(el.dataset.id); document.querySelectorAll('[data-act=tune-ref]').forEach((b) => b.classList.toggle('sel', b === el)); const f = document.querySelector('.tuner-fing'); if (f) f.innerHTML = fingeringCard(tunerRef); },
-  'ref-tone': async () => { await ensureAudio(); await audio.bank.load(audio.ctx, ['sax']); audio.bank.play(audio.ctx, audio.liveOut, 'sax', tunerRef - ALTO_SAX, audio.ctx.currentTime + 0.02, 2.2, 0.75, { release: 0.4 }); },
+  'tune-ref': (el) => { tunerRef = Number(el.dataset.id); document.querySelectorAll('[data-act=tune-ref]').forEach((b) => b.classList.toggle('sel', b === el)); const f = document.querySelector('.tuner-fing'); if (f) f.innerHTML = tunerRefCard(tunerInst(), tunerRef); },
+  'ref-tone': async () => {
+    const id = tunerInst(), sp = INST[id], real = tunerRef - sp.T, inst = instSample(id, real);
+    await ensureAudio(); await audio.bank.load(audio.ctx, [inst]);
+    audio.bank.play(audio.ctx, audio.liveOut, inst, real, audio.ctx.currentTime + 0.02, 2.2, 0.75, { release: 0.4 });
+  },
+  'rec-sys': (el) => { recSys = el.dataset.id === 'alemana' ? 'alemana' : 'barroca'; try { localStorage.setItem('mpc.flauta', recSys); } catch { /* sin guardar */ } rerenderPractice(); },
   'kb-up': () => { S.kbLo = Math.min(72, S.kbLo + 12); remountKb(); },
   'kb-down': () => { S.kbLo = Math.max(48, S.kbLo - 12); remountKb(); },
   'kb-hints': () => { S.hints = !S.hints; if (S.screen === 'editor') { edHints(); return; } if (S.screen === 'pieza') { toast(S.hints ? 'Nota que toca: encendida 💡' : 'Nota que toca: apagada'); if (!S.hints) kb?.setHints(null); return; } const st = S.screen === 'cancion' ? songStyle(S.song) : practiceStyle(); updateHints(st, null, S.song?.arr?.chords); toast(S.hints ? 'Notas que encajan: encendidas 💡' : 'Notas que encajan: apagadas'); },
