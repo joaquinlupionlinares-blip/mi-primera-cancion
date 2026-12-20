@@ -1,6 +1,7 @@
 // Fondo de pantalla para la tablet, a juego con la app: degradado, dibujos de instrumentos,
 // un pentagrama ondulado con notas de colores y Corchi. Dibujo original.
-// Uso: node tools/make_wallpaper.mjs [ancho] [alto]   → entrega/fondo_tablet_<ancho>x<alto>.png
+// Uso: node tools/make_wallpaper.mjs [ancho] [alto] [margen]   → entrega/fondo_tablet_<ancho>x<alto>.png
+// margen: zona que se recorta al girar la tablet (en una imagen cuadrada, (lado − lado corto de la pantalla) / 2).
 import { chromium } from 'playwright';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -10,6 +11,7 @@ import { mascot } from '../app/js/app/art.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const W = Number(process.argv[2] || 2560), H = Number(process.argv[3] || 1600);
 const portrait = H > W;
+const SAFE = Number(process.argv[4] || 0); // lo importante queda dentro, se vea en vertical o en horizontal
 const doodles = 'data:image/svg+xml;base64,' + Buffer.from(readFileSync(join(ROOT, 'app', 'img', 'fondo.svg'))).toString('base64');
 const COLORS = ['#e53935', '#f57c00', '#d9a400', '#2e9d4a', '#0097a7', '#3f51b5', '#8e24aa'];
 // posición en el pentagrama de clave de sol: 0 = primera línea (Mi), 1 = primer espacio (Fa)…
@@ -17,7 +19,7 @@ const NAMES = ['Mi', 'Fa', 'Sol', 'La', 'Si', 'Do', 'Re'];
 const LETTER = [2, 3, 4, 5, 6, 0, 1]; // índice de color (Do=0 … Si=6)
 
 // pentagrama ondulado que cruza la pantalla, con una escalita de notas de colores encima
-const U = Math.min(W, H) / 100; // unidad
+const U = (Math.min(W, H) - 2 * SAFE) / 100; // unidad
 const y0 = portrait ? H * 0.70 : H * 0.60;
 const amp = U * 4.5;
 const wave = (x, k) => y0 + k * U * 2.1 + Math.sin((x / W) * Math.PI * 2.2 + 0.6) * amp;
@@ -26,9 +28,9 @@ const lines = [0, 1, 2, 3, 4].map((k) => {
   for (let x = -20; x <= W + 20; x += 10) d += `${x === -20 ? 'M' : 'L'}${x},${wave(x, k).toFixed(1)} `;
   return `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="${U * 0.32}" stroke-linecap="round"/>`;
 }).join('');
-const notes = Array.from({ length: 9 }, (_, i) => {
-  const x = W * (0.1 + i * (portrait ? 0.085 : 0.075));
-  const step = [0, 1, 2, 4, 3, 5, 4, 6, 7][i]; // sube y baja como una melodía (posiciones reales)
+const notes = Array.from({ length: 8 }, (_, i) => {
+  const x = SAFE + (W - 2 * SAFE) * (0.1 + i * (portrait || SAFE ? 0.085 : 0.075));
+  const step = i; // la escala Mi-Fa-Sol-La-Si-Do-Re-Mi en sus posiciones reales
   const y = wave(x, 4) - step * U * 1.05;
   const c = COLORS[LETTER[step % 7]];
   const down = step >= 4; // de la tercera línea hacia arriba, la plica va hacia abajo
@@ -44,8 +46,8 @@ const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
   .doodles{position:absolute;inset:0;background:url(${doodles});background-size:${Math.round(U * 42)}px;opacity:.55;mix-blend-mode:screen}
   .glow{position:absolute;border-radius:50%;filter:blur(${U * 3}px);opacity:.45}
   svg.staff{position:absolute;inset:0}
-  .corchi{position:absolute;right:${portrait ? U * 6 : U * 5}px;bottom:${portrait ? U * 4 : U * 3}px;filter:drop-shadow(0 ${U}px ${U * 2}px rgba(40,20,90,.35))}
-  .title{position:absolute;left:${U * 5}px;bottom:${portrait ? U * 5 : U * 4}px;color:#fff;font:900 ${U * 4.2}px 'Segoe UI',Roboto,sans-serif;letter-spacing:.5px;text-shadow:0 ${U * 0.4}px ${U}px rgba(40,20,90,.35)}
+  .corchi{position:absolute;right:${SAFE + (portrait ? U * 6 : U * 5)}px;bottom:${SAFE + (portrait ? U * 4 : U * 3)}px;filter:drop-shadow(0 ${U}px ${U * 2}px rgba(40,20,90,.35))}
+  .title{position:absolute;left:${SAFE + U * 5}px;bottom:${SAFE + (portrait ? U * 5 : U * 4)}px;color:#fff;font:900 ${U * 4.2}px 'Segoe UI',Roboto,sans-serif;letter-spacing:.5px;text-shadow:0 ${U * 0.4}px ${U}px rgba(40,20,90,.35)}
   .title small{display:block;font-weight:700;font-size:${U * 2}px;opacity:.9;margin-top:${U * 0.5}px}
 </style></head><body>
   <div class="glow" style="width:${U * 60}px;height:${U * 60}px;left:${-U * 10}px;top:${-U * 14}px;background:#fff;opacity:.28"></div>
@@ -57,7 +59,7 @@ const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 </body></html>`;
 
 mkdirSync(join(ROOT, 'entrega'), { recursive: true });
-const out = join(ROOT, 'entrega', `fondo_tablet_${W}x${H}.png`);
+const out = join(ROOT, 'entrega', `fondo_tablet_${W}x${H}${SAFE ? '_giro' : ''}.png`);
 const b = await chromium.launch();
 const p = await b.newPage({ viewport: { width: W, height: H } });
 await p.setContent(html);

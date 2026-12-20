@@ -904,7 +904,20 @@ async function flowAtril() {
     rec(F, 'Atril: partitura entera, grande (2 compases por línea), con un color por nota; al lado, la primera nota y su digitación',
       at.drawn === at.parsed && at.colored === at.notes && at.lines >= 4 && at.side.startsWith(at.firstName) && at.fing && at.staffH > 50, JSON.stringify(at));
 
-    // «Con música»: cuenta, suena y la nota marcada avanza; la línea sube sola
+    // Sin internet y sin los sonidos guardados: avisa y deja elegir otra vez (antes se quedaba en «1»)
+    const nErr = errors.length;
+    await p.route('**/samples/**/*.mp3', (r) => r.abort());
+    await act(p, 'atril-go', 'tempo');
+    const noSnd = await waitFor(p, () => /Me faltan los sonidos/.test(document.querySelector('.modal')?.textContent || ''), 20000);
+    const noSndSt = await S(p, () => ({ state: window.__mpc.AT.state, ov: !document.getElementById('at-ov').hidden, playing: window.__mpc.audio.transport.playing }));
+    if (await p.locator('.modal [data-ok]').count()) await p.click('.modal [data-ok]');
+    await p.unroute('**/samples/**/*.mp3');
+    const netErr = errors.splice(nErr).filter((e) => !/Failed to load resource|ERR_FAILED/.test(e));
+    errors.push(...netErr);
+    rec(F, 'Sin internet y sin sonidos guardados, «Con música» avisa con un mensaje claro y vuelve a la elección (no se queda parado)',
+      noSnd && noSndSt.state === 'ready' && noSndSt.ov && !noSndSt.playing, JSON.stringify(noSndSt));
+
+    // «Con música»: cuenta, suena y la nota marcada avanza; la línea sube sola (también tras el fallo de red)
     await act(p, 'atril-go', 'tempo');
     const played = await waitFor(p, () => window.__mpc.AT.state === 'play', 20000);
     const i0 = await S(p, () => window.__mpc.AT.idx);
@@ -953,6 +966,9 @@ async function flowAtril() {
     await p.waitForSelector('.piece-card');
     const won = await S(p, () => document.querySelector('[data-id="luces"] .pc-won')?.textContent || '');
     rec(F, 'Las estrellas ganadas salen en la lista de canciones', won.startsWith('★★'), won);
+    const warm = await S(p, async () => { const r = await window.__mpc.warmOffline(true); const again = await window.__mpc.warmOffline(true); return { ...r, again: again.saved, sax: !!(await caches.match('samples/sax/f_61.mp3')), perc: !!(await caches.match('samples/' + Object.values((await (await fetch('samples/manifest.json')).json()).perc)[0])) }; });
+    rec(F, 'App instalada o tablet: guarda todos los sonidos para tocar sin internet (y la segunda vez no descarga nada)',
+      warm.total > 100 && warm.failed === 0 && warm.saved + 0 >= 0 && warm.again === 0 && warm.sax && warm.perc, JSON.stringify(warm));
     rec(F, 'Sin errores de JavaScript', errors.length === 0, errors.join(' | '));
   } catch (e) {
     rec(F, 'Recorrido completo', false, e.message.split('\n')[0]);
