@@ -33,6 +33,12 @@ test('más preguntas: cada una a lo suyo, en el orden que manda', () => {
     'corcho calla': 'callar',
     'hola corcho': 'hola',
     'corcho qué puedes hacer': 'ayuda',
+    // formas que diría una niña (todas están en el vocabulario del modelo)
+    'corcho enséñame a afinar el saxo': 'afinar',
+    'corcho quiero practicar': 'ensayar',
+    'corcho cómo grabas': 'grabar',
+    'corcho explícame': 'ayuda',
+    'corcho qué tocas': 'canciones',
     'corcho gracias': 'gracias',
     'corcho cómo lo he hecho': 'comolohice',
     'corcho [unk] [unk]': 'llamada',
