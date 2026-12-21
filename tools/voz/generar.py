@@ -57,7 +57,7 @@ class Kokoro:
 
 
 class Chatter:
-    def __init__(self, ref=None, exag=0.5, cfg=0.5, **_):
+    def __init__(self, ref=None, exag=0.5, cfg=0.5, semilla=1234, **_):
         import torch
         from chatterbox.mtl_tts import ChatterboxMultilingualTTS
         torch.set_num_threads(max(1, (os.cpu_count() or 4) - 1))
@@ -65,12 +65,12 @@ class Chatter:
         self.intentos = 3  # cada intento cuesta ~2 min en el procesador
         self.m = ChatterboxMultilingualTTS.from_pretrained(device="cpu")
         self.sr = self.m.sr
-        self.ref, self.exag, self.cfg = ref, exag, cfg
+        self.ref, self.exag, self.cfg, self.semilla = ref, exag, cfg, semilla
         if ref:
             self.m.prepare_conditionals(ref, exaggeration=exag)
 
     def decir(self, texto, intento):
-        self.torch.manual_seed(1234 + intento * 7919)
+        self.torch.manual_seed(self.semilla + intento * 7919)
         kw = {} if intento == 0 else {"temperature": 0.6}  # el primer intento, igual que la muestra elegida
         w = self.m.generate(texto, language_id="es", exaggeration=self.exag, cfg_weight=self.cfg, **kw)
         return w.squeeze(0).numpy()
@@ -143,6 +143,9 @@ def main():
     ap.add_argument("--exag", type=float, default=0.5)
     ap.add_argument("--cfg", type=float, default=0.5)
     ap.add_argument("--salida")
+    ap.add_argument("--semilla", type=int, default=1234, help="otra semilla = otras tomas al rehacer una frase")
+    ap.add_argument("--intentos", type=int, help="tomas por frase (por defecto, las del motor)")
+    ap.add_argument("--asr", default="medium", help="modelo de Whisper para revisar (small si falta memoria)")
     a = ap.parse_args()
     lista = frases(a.nombre)
     if a.solo:
@@ -155,12 +158,14 @@ def main():
     else:
         dest = RAIZ / "app" / "voz"
     dest.mkdir(parents=True, exist_ok=True)
-    kw = {"ref": a.ref, "exag": a.exag, "cfg": a.cfg}
+    kw = {"ref": a.ref, "exag": a.exag, "cfg": a.cfg, "semilla": a.semilla}
     if a.voz:
         kw["voz"] = a.voz
     motor = MOTORES[a.motor](**kw)
+    if a.intentos:
+        motor.intentos = a.intentos
     from faster_whisper import WhisperModel
-    asr = WhisperModel("medium", device="cpu", compute_type="int8", download_root=str(AQUI / "modelos" / "whisper"))
+    asr = WhisperModel(a.asr, device="cpu", compute_type="int8", download_root=str(AQUI / "modelos" / "whisper"))
     import librosa
     idx_ruta = dest / "indice.json"
     idx = json.loads(idx_ruta.read_text(encoding="utf-8")) if idx_ruta.exists() else {"dur": {}, "revision": {}}
