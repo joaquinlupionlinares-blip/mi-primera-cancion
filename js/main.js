@@ -2617,7 +2617,8 @@ salida: ${((audio.ctx.outputLatency || 0) * 1000).toFixed(0)} ms + base ${((audi
       <button class="btn quiet" data-mic>🎙️ Repetir la prueba del micro</button>
       <button class="btn quiet" data-profe>${profe.on ? '🔇 Apagar la voz de la profe' : '🗣️ Encender la voz de la profe'}</button>
       <button class="btn quiet" data-corchi>${corchi.on ? '🙉 Que Corchi no escuche' : '👂 Que Corchi escuche («Corchi, ¿cómo afino?»)'}</button>
-      <p class="sub" style="font-size:14px">Corchi escucha solo en los menús, con la profe encendida y con permiso de micrófono; reconoce la voz dentro de la tablet (no sale de ella). Estado: ${{ off: 'sin escuchar', cargando: 'preparándose (la primera vez descarga 40 MB)', escucha: 'escuchando', atento: 'atenta', error: 'no ha podido arrancar' }[corchi.state] || corchi.state}${corchi.heard ? ` · lo último que entendió: «${esc(corchi.heard)}»` : ''}.</p>
+      <p class="sub" style="font-size:14px">Corchi escucha solo en los menús, con la profe encendida y con permiso de micrófono; reconoce la voz dentro de la tablet (no sale de ella). Estado: ${{ off: 'sin escuchar', cargando: 'preparándose (la primera vez descarga 40 MB)', escucha: 'escuchando', atento: 'atenta', error: 'no ha podido arrancar' }[corchi.state] || corchi.state}.</p>
+      ${corchiLogHtml()}
       <a class="btn quiet" href="creditos.html" target="_blank" rel="noopener">📜 Sonidos, licencias y créditos</a>
       <button class="btn primary" data-close>Cerrar</button>
     </div>`);
@@ -2625,6 +2626,8 @@ salida: ${((audio.ctx.outputLatency || 0) * 1000).toFixed(0)} ms + base ${((audi
   m.el.querySelector('[data-sync]').onclick = async () => { if (!(await ensureMic())) return; const l = await measureSync(); toast(l ? `Sincronía medida: ${(l * 1000).toFixed(0)} ms` : 'No se oyeron los toques (¿auriculares puestos?). Se usa la estimación.', 4000); m.close(); };
   m.el.querySelector('[data-profe]').onclick = () => { profe.setOn(!profe.on); m.close(); render(); if (profe.on) profe.say('voz_activada', { prio: 3 }); corchi.update(); };
   m.el.querySelector('[data-corchi]').onclick = () => { corchi.setOn(!corchi.on); m.close(); render(); };
+  const cb = m.el.querySelector('[data-corchi-borrar]');
+  if (cb) cb.onclick = async () => { await corchi.borrarLog(); cb.closest('details')?.remove(); };
   m.el.querySelector('[data-mic]').onclick = async () => { m.close(); if (await ensureMic()) { await micTest({}); S.micChecked = true; } };
 }
 const fmt = (v) => (v === undefined ? 'no informado' : v ? 'SÍ' : 'no');
@@ -2765,6 +2768,26 @@ async function corchiDo(intent) {
       return say('r_' + intent);
     }
   }
+}
+// Qué entendió, dicho para un adulto (lista de «Para mayores»)
+const CORCHI_QUE = {
+  callar: 'que se calle', repetir: 'que repita', gracias: 'gracias', comolohice: 'cómo le ha salido', afinar: 'afinar',
+  grabar: 'grabarse', sacar: 'sacar una partitura', buscar: 'buscar una canción', crear: 'crear una canción', mias: 'sus canciones',
+  facil: 'versión más fácil', lento: 'más despacio', atril: 'el atril', digitacion: 'notas y dedos', ensayar: 'ensayar con bases',
+  inicio: 'volver al inicio', canciones: 'tocar canciones', llevame: '«vamos» (ir allí)', ayuda: 'qué sabe hacer', hola: 'saludo',
+  llamada: 'solo la llamó', no_entiendo: '❓ no lo entendió',
+};
+/** Lo que le han dicho a Corchi y qué entendió: para ver si se entiende bien con su voz. */
+function corchiLogHtml() {
+  const log = corchi.log || [];
+  if (!log.length) return '';
+  const ok = log.filter((e) => e.intent !== 'no_entiendo').length;
+  const hora = (t) => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const dicho = (x) => esc(String(x || '').replace(/\bcorchos?\b/g, 'Corchi').replace(/\[unk\]/g, '…'));
+  const filas = log.slice(-15).reverse().map((e) => `<li${e.intent === 'no_entiendo' ? ' class="no"' : ''}><small>${hora(e.t)}</small> «${dicho(e.texto)}» → ${CORCHI_QUE[e.intent] || esc(e.intent)}</li>`).join('');
+  return `<details class="corchi-log"><summary>Lo que le han dicho a Corchi: ${log.length} ${log.length === 1 ? 'vez' : 'veces'}, entendió ${ok}</summary>
+    <p class="sub">«…» son palabras que Corchi no conoce. Si a menudo no entiende algo, la lista sirve para ajustarla a su voz. Se guarda solo en esta tablet.</p>
+    <ul>${filas}</ul><button class="btn quiet" data-corchi-borrar>Borrar la lista</button></details>`;
 }
 function corchiStateUi(st) {
   const b = document.querySelector('.profe-fab');

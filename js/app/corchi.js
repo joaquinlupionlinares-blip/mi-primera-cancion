@@ -5,6 +5,7 @@
 // «Corchi» no está en el vocabulario del modelo: se oye como «corcho» (ver corchi/intenciones.json).
 
 const AGRAVAR = 1.25; // la voz de una niña se le pasa como más grave: el modelo está hecho con voces adultas
+const LOG_MAX = 40; // frases que recuerda para «Para mayores»
 const ATENTO_MS = 8000; // tras «¿Sí? Dime» o una respuesta, lo siguiente que diga vale sin repetir «Corchi»
 const now = () => performance.now();
 
@@ -39,6 +40,7 @@ export const corchi = {
   src: null,
   atentoHasta: 0,
   heard: '', // lo último que oyó (para «Para mayores»)
+  log: [], // lo que le han dicho a ella y qué entendió (solo frases con «Corchi» o justo después): para ajustarla a la voz de la niña
   _h: null, // { getCtx, canListen, speaking, onIntent, onState, db }
   _loading: null,
   _busy: false,
@@ -48,6 +50,8 @@ export const corchi = {
     const st = await h.db.getMeta('corchi').catch(() => null);
     if (st && st.on === false) this.on = false;
     if (navigator.webdriver && !window.__corchiOn) this.on = false; // pruebas automáticas: sin Corchi salvo que la prueba lo quiera
+    const log = await h.db.getMeta('corchiOido').catch(() => null);
+    if (Array.isArray(log)) this.log = log.slice(-LOG_MAX);
     document.addEventListener('visibilitychange', () => this.update());
   },
 
@@ -130,12 +134,26 @@ export const corchi = {
     this.rec = rec;
   },
 
+  /** Apunta (en la tablet, sin salir de ella) lo que le dijeron y qué entendió. */
+  _apunta(texto, intent) {
+    this.log.push({ t: Date.now(), texto, intent });
+    if (this.log.length > LOG_MAX) this.log.splice(0, this.log.length - LOG_MAX);
+    clearTimeout(this._logT);
+    this._logT = setTimeout(() => this._h?.db.setMeta('corchiOido', this.log).catch(() => {}), 1000);
+  },
+
+  borrarLog() {
+    this.log = []; this.heard = '';
+    clearTimeout(this._logT);
+    return this._h?.db.setMeta('corchiOido', []).catch(() => {});
+  },
+
   /** Lo que ha oído (una frase entera). También lo usan las pruebas. */
   heardText(text) {
     if (!text || !this.reglas) return null;
     const atento = now() < this.atentoHasta;
     const intent = entender(text, this.reglas, atento);
-    if (intent) this.heard = text;
+    if (intent) { this.heard = text; this._apunta(text, intent); }
     if (!intent) { if (this.state === 'atento' && !atento) this._set(this.stream ? 'escucha' : 'off'); return null; }
     this._set('atento');
     this.atentoHasta = now() + 60000; // mientras contesta; al acabar, ATENTO_MS más
