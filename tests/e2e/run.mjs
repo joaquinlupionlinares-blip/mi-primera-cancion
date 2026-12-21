@@ -1335,13 +1335,34 @@ async function flowProfe() {
     rec(F, 'Las frases de la profe vienen con la app (índice y audio de cada una)', ix.on && ix.n >= 140 && ix.miss.length === 0 && !!ix.v, JSON.stringify({ n: ix.n, faltan: ix.miss.slice(0, 5), v: ix.v }));
 
     // no habla antes del primer toque; al tocar, se presenta y luego explica la portada
+    await p.mouse.click(8, 8); // un toque sin nombre escrito: espera al nombre para presentarse
+    await p.waitForTimeout(1500);
     const before = (await said()).length;
     await p.fill('#hello-name', 'Lucía');
     await act(p, 'hello-ok');
     const intro = await waitSaid('hola_primera', 8000);
     const guide = await waitSaid('guia_home', 40000);
     const fab = await S(p, () => !!document.querySelector('.profe-fab'));
-    rec(F, 'No habla hasta el primer toque; entonces se presenta y explica la portada; hay botón 🗣️ para repetir', before === 0 && intro && guide && fab, JSON.stringify(await said()));
+    rec(F, 'Sin nombre no habla aunque se toque; al escribirlo se presenta y explica la portada; hay botón 🗣️ para repetir', before === 0 && intro && guide && fab, JSON.stringify(await said()));
+
+    // cambiar el nombre: vuelve a presentarse con el nombre nuevo (el mismo nombre no la repite)
+    await S(p, () => { window.__mpc.profe.stop(); window.__said.length = 0; });
+    await act(p, 'hello-edit');
+    await p.fill('.modal input.textin', 'Lucía');
+    await p.click('.modal [data-ok]');
+    await p.waitForTimeout(1200);
+    const same = (await said()).length;
+    await act(p, 'hello-edit');
+    await p.fill('.modal input.textin', 'Marta');
+    await p.click('.modal [data-ok]');
+    const again = await waitSaid('hola_primera', 8000);
+    await S(p, () => window.__mpc.profe.stop());
+    await act(p, 'hello-edit');
+    await p.fill('.modal input.textin', 'Lucía');
+    await p.click('.modal [data-ok]');
+    await p.waitForTimeout(500);
+    await S(p, () => window.__mpc.profe.stop());
+    rec(F, 'Al poner otro nombre vuelve a presentarse; con el mismo nombre no', same === 0 && again, JSON.stringify({ same, said: await said() }));
 
     // apagar y encender la voz (se guarda)
     await act(p, 'profe-toggle');
