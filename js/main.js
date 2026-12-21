@@ -45,6 +45,7 @@ let liveRec = null; // grabación en curso
 const TARGET_LOUD = 0.2; // sonoridad (antes del bus maestro) a la que se igualan las tomas
 
 // ============================================================ navegación
+const COUNT_IN = 2; // compases de entrada al pulsar «Empezar» o «Grabarme»: tiempo de coger el instrumento y mirar cómo empieza
 function go(screen) {
   corchi.pause(); // suelta el micrófono antes de que la pantalla nueva lo pida
   stopAll();
@@ -313,10 +314,22 @@ function onPos(ev, style, chords) {
   lastBeatKey = key;
   if (beats) [...beats.children].forEach((s, i) => { s.className = i === ev.beat ? (i === 0 ? 'now one' : 'now') : ''; });
   if (ev.countIn) {
-    if (count) count.textContent = String(ev.beat + 1);
+    // cuenta atrás hasta la primera nota (dos compases: 8, 7… 1), y la primera nota marcada y a la vista
+    const m = ev.meter || 4;
+    const left = (-ev.bar - 1) * m + (m - ev.beat);
+    if (count) count.textContent = String(left);
     if (info) info.textContent = 'Prepárate…';
+    const rt = recOverlay?.el.querySelector('#rectitle');
+    if (rt && !rt.dataset.live) rt.textContent = `⏳ Empieza en ${left}`;
+    const pb = document.getElementById('playbtn');
+    if (pb && !liveRec && (S.screen === 'pieza' || S.screen === 'ensayo')) pb.innerHTML = `<span class="ico">■</span> Empieza en ${left}`;
+    if (S.screen === 'pieza') {
+      pieceCursor(loopRange().start, 0);
+      if (ev.beat === 0) document.querySelector('#score .now')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
     return;
   }
+  { const pb = document.getElementById('playbtn'); if (pb && /Empieza en/.test(pb.textContent)) pb.innerHTML = '<span class="ico">■</span> Parar'; }
   const prog = chords || style.chords;
   const sym = chordOf(prog[ev.bar % prog.length], ev.beat);
   if (count) count.textContent = liveRec ? '🔴' : '🎵';
@@ -339,7 +352,7 @@ async function practicePlay() {
   graph.output.connect(audio.ctx.destination);
   const lr = loopRange();
   S.p.arr = practiceArr();
-  t.start({ graph, style, arr: S.p.arr, bpm: practiceBpm(), fromBar: lr.start, loop: lr, countIn: 1, metronome: S.p.metronome || S.p.baseMode === 'metro' });
+  t.start({ graph, style, arr: S.p.arr, bpm: practiceBpm(), fromBar: lr.start, loop: lr, countIn: COUNT_IN, metronome: S.p.metronome || S.p.baseMode === 'metro' });
   bindPos(style);
   render();
 }
@@ -386,7 +399,7 @@ async function practiceRecord() {
   liveRec = { kind: S.instrument, style, startBar: lr.start, bs: barSeconds(style, bpm) };
   if (S.instrument === 'teclado') kbNotes = [];
   else audio.recorder.start();
-  const firstBar = audio.transport.start({ graph, style, arr, bpm, fromBar: lr.start, endBar: lr.end, ending: false, countIn: 1, metronome: metro });
+  const firstBar = audio.transport.start({ graph, style, arr, bpm, fromBar: lr.start, endBar: lr.end, ending: false, countIn: COUNT_IN, metronome: metro });
   liveRec.firstBar = firstBar;
   bindPos(style);
   showRecOverlay('Grabando una vuelta', () => finishPractice(true));
@@ -1008,6 +1021,8 @@ function atrilUi() {
   const name = S.kid.name;
   const sax = S.instrument === 'saxo';
   const txt = curTxt();
+  ov.classList.toggle('prep', AT.state === 'prep');
+  if (AT.state !== 'prep') ov.style.height = '';
   if (AT.state === 'play') { ov.hidden = true; ov.innerHTML = ''; return; }
   ov.hidden = false;
   if (AT.state === 'ready') {
@@ -1029,8 +1044,11 @@ function atrilUi() {
   }
   if (AT.state === 'prep') {
     atrilStatus(AT.mode === 'espera' ? '👂 Preparada…' : '🎶 Preparada…');
-    ov.innerHTML = `<div class="at-panel at-prep">${mascot(110, 'escucha')}<h2>${txt ? txt.coge : '¡Prepárate! 🎵'}</h2><div class="at-count" id="at-count">3</div>
-      <p class="sub" id="at-prep-t">${AT.mode === 'espera' ? 'Cuando acabe la cuenta, toca la primera nota.' : atrilSongOn() ? 'Empieza la canción: cuenta los cuatro golpes y entra tú.' : 'Después oirás cuatro golpes y empieza la canción.'}</p></div>`;
+    // una franja arriba (encima del título): la partitura y la primera nota se ven enteras mientras se prepara
+    ov.style.height = (document.querySelector('.at-top')?.offsetHeight || 72) + 'px';
+    ov.innerHTML = `<div class="at-prepbar">${mascot(54, 'escucha')}<div class="at-prep-txt"><b>${txt ? txt.coge : '¡Prepárate! 🎵'}</b>
+      <span id="at-prep-t">${AT.mode === 'espera' ? 'Mira la primera nota: cuando acabe la cuenta, tócala.' : atrilSongOn() ? 'Mira cómo empieza. Luego suena la canción: cuenta los cuatro golpes y entra tú.' : 'Mira cómo empieza. Luego oirás cuatro golpes y empieza la canción.'}</span></div>
+      <div class="at-count" id="at-count">${AT.prepN || 3}</div></div>`;
     return;
   }
   if (AT.state === 'done') {
@@ -1060,6 +1078,11 @@ async function atrilStart(mode) {
   atrilWake();
   pzScore?.clear(); pzScore?.clearMarks();
   AT.idx = -1; atrilSide(-1);
+  // la primera nota ya marcada en la partitura (y a la vista) mientras se prepara
+  const first = (S.pieceShowParsed || S.pieceParsed).order.findIndex((x) => !x.rest);
+  if (first >= 0) pzScore?.setIndex(first);
+  // con música hay que coger el instrumento y mirar cómo empieza: 5 s; «Te espero» espera a la primera nota: 3 s
+  AT.prepN = mode === 'tempo' ? 5 : 3;
   AT.state = 'prep'; atrilUi();
   const run = (AT.run = (AT.run || 0) + 1);
   const said = `${S.pieceOrig?.id || S.piece?.id}:${mode}`;
@@ -1072,7 +1095,7 @@ async function atrilStart(mode) {
     await Promise.race([profe.say(id, { prio: 2 }), sleep(9000)]);
     if (AT.run !== run || AT.state !== 'prep' || S.screen !== 'atril') return;
   }
-  let n = 3;
+  let n = AT.prepN;
   AT.prepTimer = setInterval(() => {
     n--;
     const c = document.getElementById('at-count');
@@ -2357,7 +2380,7 @@ async function songRecord(kind, { track = null, fixBar = null } = {}) {
   const bs = barSec(song);
   liveRec = { kind, style, startBar: fromBar, bs, track, fixBar };
   if (kind === 'teclado') kbNotes = []; else audio.recorder.start();
-  const firstBar = audio.transport.start({ ...opts, endBar, ending: false, countIn: 1, metronome: metro });
+  const firstBar = audio.transport.start({ ...opts, endBar, ending: false, countIn: COUNT_IN, metronome: metro });
   liveRec.firstBar = firstBar;
   showRecOverlay(fixBar !== null ? `Repite el compás ${fixBar + 1}` : `Grabando ${KIND[kind].label.toLowerCase()}`, () => finishSongRec());
   if (endBar !== undefined) {

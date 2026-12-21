@@ -1,5 +1,5 @@
 // Funciona sin conexión después de la primera visita. Nada de lo que se graba pasa por aquí.
-const VERSION = 'mpc-v21';
+const VERSION = 'mpc-v22';
 const SOUNDS = 'mpc-sonidos-1'; // estable: no se borra al publicar
 const CORCHI = 'mpc-corchi-1'; // el reconocedor de voz de Corchi (unos 45 MB): estable, solo se baja si se usa
 const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'samples/manifest.json',
