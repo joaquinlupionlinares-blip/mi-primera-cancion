@@ -1,0 +1,906 @@
+{
+ "dur": {
+  "hola_primera": 8.78,
+  "hola_manana": 2.32,
+  "hola_tarde": 2.81,
+  "hola_noche": 4.92,
+  "hola_vuelta": 2.48,
+  "hola_seguido": 4.02,
+  "guia_home": 9.41,
+  "guia_repertorio": 5.95,
+  "guia_sacar": 9.07,
+  "guia_pieza": 9.96,
+  "guia_atril": 9.5,
+  "guia_afinador": 6.94,
+  "guia_bases": 4.84,
+  "guia_ensayo": 6.45,
+  "guia_editor": 6.8,
+  "guia_canciones": 4.75,
+  "sacar_lista": 3.72,
+  "sacar_espera": 2.0,
+  "prep_saxo": 5.31,
+  "prep_flauta": 4.91,
+  "prep_guitarra": 4.67,
+  "prep_otro": 2.19,
+  "espera_empieza": 4.58,
+  "musica_empieza": 5.55,
+  "musica_base": 4.16,
+  "pista_1": 3.31,
+  "pista_2": 3.96,
+  "pista_3": 4.07,
+  "racha_1": 2.04,
+  "racha_2": 1.98,
+  "racha_3": 1.98,
+  "mitad": 1.24,
+  "repetida": 6.23,
+  "repetida_guitarra": 5.35,
+  "animo_1": 4.93,
+  "animo_2": 3.93,
+  "animo_3": 4.19,
+  "fin_3": 5.19,
+  "fin_3b": 4.75,
+  "fin_2": 4.15,
+  "fin_1": 4.53,
+  "fin_musica": 5.74,
+  "fin_otra": 3.5,
+  "nota_baja_saxo": 9.01,
+  "nota_alta_saxo": 8.96,
+  "nota_baja_flauta": 7.97,
+  "nota_alta_flauta": 7.35,
+  "nota_baja_guitarra": 5.8,
+  "nota_alta_guitarra": 7.28,
+  "dudas": 8.14,
+  "fallos_muchos": 6.01,
+  "afin_ok": 3.16,
+  "afin_baja_saxo": 4.11,
+  "afin_pocobaja_saxo": 3.87,
+  "afin_alta_saxo": 3.2,
+  "afin_pocoalta_saxo": 2.83,
+  "afin_baja_flauta": 3.33,
+  "afin_alta_flauta": 4.99,
+  "afin_baja_guitarra": 5.46,
+  "afin_alta_guitarra": 3.43,
+  "afin_sopla": 4.57,
+  "hito_primera": 3.4,
+  "hito_10": 3.78,
+  "hito_25": 3.47,
+  "hito_50": 3.17,
+  "grabada": 5.9,
+  "creada": 3.89,
+  "c_saxo_resp": 8.29,
+  "c_saxo_emb": 9.65,
+  "c_saxo_morder": 8.87,
+  "c_saxo_lengua": 8.68,
+  "c_saxo_postura": 8.05,
+  "c_saxo_dedos": 8.19,
+  "c_saxo_octava": 9.43,
+  "c_saxo_grave": 7.62,
+  "c_saxo_cana": 8.95,
+  "c_saxo_limpiar": 8.7,
+  "c_saxo_largas": 8.75,
+  "c_flauta_soplo": 7.59,
+  "c_flauta_yemas": 8.79,
+  "c_flauta_pulgar": 7.72,
+  "c_flauta_lengua": 5.75,
+  "c_flauta_manos": 7.63,
+  "c_guit_traste": 8.14,
+  "c_guit_pulgar": 6.0,
+  "c_guit_derecha": 8.4,
+  "c_guit_unas": 7.28,
+  "c_guit_afinar": 8.18,
+  "c_estudio_poco": 7.35,
+  "c_estudio_lento": 8.52,
+  "c_estudio_cantar": 7.24,
+  "c_estudio_escuchar": 7.71,
+  "c_estudio_trozos": 6.82,
+  "c_estudio_pulso": 6.23,
+  "c_estudio_grabarse": 7.23,
+  "c_estudio_descanso": 7.12,
+  "voz_activada": 3.41,
+  "ayuda_repite": 2.82,
+  "mal_Do": 2.87,
+  "suena_Do": 2.91,
+  "dura_Do": 5.42,
+  "mal_Dos": 3.08,
+  "suena_Dos": 3.7,
+  "dura_Dos": 5.41,
+  "mal_Reb": 3.15,
+  "suena_Reb": 3.54,
+  "dura_Reb": 5.31,
+  "mal_Re": 2.96,
+  "suena_Re": 1.99,
+  "dura_Re": 4.72,
+  "mal_Res": 2.64,
+  "suena_Res": 3.75,
+  "dura_Res": 5.68,
+  "mal_Mib": 2.14,
+  "suena_Mib": 3.3,
+  "dura_Mib": 5.54,
+  "mal_Mi": 2.74,
+  "suena_Mi": 2.94,
+  "dura_Mi": 4.9,
+  "mal_Fa": 1.75,
+  "suena_Fa": 2.4,
+  "dura_Fa": 4.9,
+  "mal_Fas": 2.64,
+  "suena_Fas": 2.99,
+  "dura_Fas": 5.41,
+  "mal_Solb": 2.14,
+  "suena_Solb": 2.74,
+  "dura_Solb": 5.44,
+  "mal_Sol": 1.89,
+  "suena_Sol": 4.17,
+  "dura_Sol": 5.12,
+  "mal_Sols": 4.23,
+  "suena_Sols": 3.88,
+  "dura_Sols": 5.79,
+  "mal_Lab": 2.27,
+  "suena_Lab": 2.56,
+  "dura_Lab": 6.06,
+  "mal_La": 1.8,
+  "suena_La": 3.3,
+  "dura_La": 4.78,
+  "mal_Las": 3.55,
+  "suena_Las": 2.87,
+  "dura_Las": 5.56,
+  "mal_Sib": 2.79,
+  "suena_Sib": 3.24,
+  "dura_Sib": 5.39,
+  "mal_Si": 2.11,
+  "suena_Si": 3.11,
+  "dura_Si": 4.73
+ },
+ "revision": {
+  "hola_primera": {
+   "error": 0.0,
+   "oido": "Hola, soy tu profe de música, voy a estar contigo mientras practicas. Te explico cada cosa, te escucho y te ayudo. ¿Empezamos?",
+   "intentos": 1
+  },
+  "hola_manana": {
+   "error": 0.0,
+   "oido": "¡Buenos días! ¿Qué tocamos hoy?",
+   "intentos": 1
+  },
+  "hola_tarde": {
+   "error": 0.0,
+   "oido": "Buenas tardes. ¿Qué te apetece tocar?",
+   "intentos": 1
+  },
+  "hola_noche": {
+   "error": 0.0,
+   "oido": "Buenas noches. Un ratito de música antes de dormir. Vale, tocamos suave.",
+   "intentos": 1
+  },
+  "hola_vuelta": {
+   "error": 0.0,
+   "oido": "que bien que hayas vuelto te echaba de menos.",
+   "intentos": 1
+  },
+  "hola_seguido": {
+   "error": 0.0,
+   "oido": "Otra vez por aquí, así se aprende un poquito cada día.",
+   "intentos": 1
+  },
+  "guia_home": {
+   "error": 0.0,
+   "oido": "Aquí empieza todo. En tocar canciones tienes tus partituras, en ensayar tocas con una base y en crear una canción haces la tuya. Abajo está el afinador.",
+   "intentos": 1
+  },
+  "guia_repertorio": {
+   "error": 0.0,
+   "oido": "Escribe arriba el nombre de la canción que te guste. Si no la tengo, la busco y te escribo su partitura.",
+   "intentos": 1
+  },
+  "guia_sacar": {
+   "error": 0.0,
+   "oido": "Estoy escuchando la canción para escribir sus notas. Tardo unos minutos. Mientras puedes afinar o tocar otra canción, te aviso cuando esté.",
+   "intentos": 1
+  },
+  "guia_pieza": {
+   "error": 0.067,
+   "oido": "Esta es tu partitura, cada nota tiene su color y su nombre. Si te parece difícil, elige más fácil. Cuando estés lista, pulsá modo a trir y pon la tablet delante.",
+   "intentos": 1
+  },
+  "guia_atril": {
+   "error": 0.074,
+   "oido": "Elige cómo quieres tocar. Conte espero, yo escucho y avanzo cuando toques cada nota bien. Con música suena la canción y las notas van con ella.",
+   "intentos": 1
+  },
+  "guia_afinador": {
+   "error": 0.0,
+   "oido": "vamos a afinar, toca una nota larga y tranquila y mira la aguja si está en el centro, perfecto.",
+   "intentos": 1
+  },
+  "guia_bases": {
+   "error": 0.0,
+   "oido": "Elige una base y toca encima lo que quieras. Es perfecto para inventar melodías.",
+   "intentos": 1
+  },
+  "guia_ensayo": {
+   "error": 0.0,
+   "oido": "pulsa empezar y toca con la base. Puedes grabarte y luego escucharte. Así se aprende muchísimo.",
+   "intentos": 1
+  },
+  "guia_editor": {
+   "error": 0.048,
+   "oido": "Aquí escribes tu propia melodía. Elige cuánto dura cada nota y toca las teclas. Luego la puedes tocar en el atrid.",
+   "intentos": 1
+  },
+  "guia_canciones": {
+   "error": 0.0,
+   "oido": "Aquí están las canciones que has creado tú, eres compositora.",
+   "intentos": 1
+  },
+  "sacar_lista": {
+   "error": 0.0,
+   "oido": "Ya tengo tu partitura, ven a verla.",
+   "intentos": 2
+  },
+  "sacar_espera": {
+   "error": 0.0,
+   "oido": "Sigo escuchando, ya queda poco.",
+   "intentos": 1
+  },
+  "prep_saxo": {
+   "error": 0.0,
+   "oido": "Coge el saxo, espalda recta, hombros sueltos y respira hondo.",
+   "intentos": 1
+  },
+  "prep_flauta": {
+   "error": 0.0,
+   "oido": "Cóge la flauta, mano izquierda arriba, mano derecha abajo y respira tranquila.",
+   "intentos": 1
+  },
+  "prep_guitarra": {
+   "error": 0.0,
+   "oido": "Coge la guitarra, espalda recta y la mano izquierda relajada.",
+   "intentos": 1
+  },
+  "prep_otro": {
+   "error": 0.0,
+   "oido": "Prepárate, respira hondo.",
+   "intentos": 1
+  },
+  "espera_empieza": {
+   "error": 0.0,
+   "oido": "te escucho. Cuando quieras toca la primera nota, sin prisa.",
+   "intentos": 1
+  },
+  "musica_empieza": {
+   "error": 0.0,
+   "oido": "Escucha el principio de la canción y cuenta los golpes. Entras en el cuatro.",
+   "intentos": 1
+  },
+  "musica_base": {
+   "error": 0.0,
+   "oido": "Oirás cuatro golpes y luego empieza la canción. Atenta.",
+   "intentos": 1
+  },
+  "pista_1": {
+   "error": 0.0,
+   "oido": "Escucha cómo suena. Ahora tú.",
+   "intentos": 1
+  },
+  "pista_2": {
+   "error": 0.0,
+   "oido": "Mira la digitación de al lado, despacito, que no hay prisa.",
+   "intentos": 1
+  },
+  "pista_3": {
+   "error": 0.0,
+   "oido": "Te la pongo otra vez. Escúchala y cántala por dentro antes de tocar.",
+   "intentos": 1
+  },
+  "racha_1": {
+   "error": 0.0,
+   "oido": "¡Qué bien suena!",
+   "intentos": 1
+  },
+  "racha_2": {
+   "error": 0.0,
+   "oido": "Eso es. Sigue así.",
+   "intentos": 1
+  },
+  "racha_3": {
+   "error": 0.0,
+   "oido": "Muy bien, vas genial.",
+   "intentos": 2
+  },
+  "mitad": {
+   "error": 0.0,
+   "oido": "Vas por la mitad.",
+   "intentos": 1
+  },
+  "repetida": {
+   "error": 0.0,
+   "oido": "Cuando dos notas son iguales, dale un golpecito de lengua, tú, tú, así sé que son dos.",
+   "intentos": 1
+  },
+  "repetida_guitarra": {
+   "error": 0.067,
+   "oido": "Cuanto dos notas son iguales, pulsa la cuerda otra vez, así sé que son dos.",
+   "intentos": 1
+  },
+  "animo_1": {
+   "error": 0.0,
+   "oido": "No pasa nada. Los músicos también se equivocan. Respira y otra vez.",
+   "intentos": 1
+  },
+  "animo_2": {
+   "error": 0.25,
+   "oido": "Tranquila, busca la nota de espacio mirando la digitación.",
+   "intentos": 3
+  },
+  "animo_3": {
+   "error": 0.0,
+   "oido": "Esta nota es difícil. Escúchala bien y prueba sin prisa.",
+   "intentos": 1
+  },
+  "fin_3": {
+   "error": 0.0,
+   "oido": "Perfecta, tres estrellas, se nota que has practicado.",
+   "intentos": 1
+  },
+  "fin_3b": {
+   "error": 0.0,
+   "oido": "¡Bravo! ¡Casi sin fallos! Así toca una música de verdad.",
+   "intentos": 1
+  },
+  "fin_2": {
+   "error": 0.0,
+   "oido": "Muy bien, dos estrellas, unos pocos fallos, la próxima, tres.",
+   "intentos": 1
+  },
+  "fin_1": {
+   "error": 0.071,
+   "oido": "La has tocado entera. Eso es no más difícil. Cada vez te saldrá mejor.",
+   "intentos": 1
+  },
+  "fin_musica": {
+   "error": 0.0,
+   "oido": "¿Has tocado con la canción de verdad como en un grupo? Prueba te espero para ganar estrellas.",
+   "intentos": 2
+  },
+  "fin_otra": {
+   "error": 0.0,
+   "oido": "Si quieres otra vez, toca una nota larga y empezamos.",
+   "intentos": 1
+  },
+  "nota_baja_saxo": {
+   "error": 0.0,
+   "oido": "Un consejo. Algunas notas te han salido un poquito bajitas. Apoya el aire desde la tripa y mantén las comisuras firmes, como cuando dices u.",
+   "intentos": 2
+  },
+  "nota_alta_saxo": {
+   "error": 0.0,
+   "oido": "Un consejo, algunas notas te han salido un poquito altas, eso es que muerdes la boquilla, relaja la mandíbula, el labio de abajo solo abraza la caña.",
+   "intentos": 1
+  },
+  "nota_baja_flauta": {
+   "error": 0.0,
+   "oido": "Un consejo, algunas notas te han salido un poquito bajitas, sopla un pelín más sin forzar y tapa bien los agujeros con las yemas.",
+   "intentos": 1
+  },
+  "nota_alta_flauta": {
+   "error": 0.0,
+   "oido": "Un consejo, algunas notas te han salido un poquito altas. En la flauta hay que soplar suave, como si dijeras tú muy bajito.",
+   "intentos": 1
+  },
+  "nota_baja_guitarra": {
+   "error": 0.071,
+   "oido": "Un consejo, alguna cuerda suena un poquito baja. Afinemos antes de la próxima, ¿vale?",
+   "intentos": 1
+  },
+  "nota_alta_guitarra": {
+   "error": 0.0,
+   "oido": "Un consejo, alguna nota suena un poquito alta. No aprietes tanto la cuerda, basta con pisar justo detrás del traste.",
+   "intentos": 1
+  },
+  "dudas": {
+   "error": 0.0,
+   "oido": "Algunos cambios de nota te han costado, haz una cosa, toca solo ese trocito, despacio, tres veces seguidas bien, luego la canción entera.",
+   "intentos": 1
+  },
+  "fallos_muchos": {
+   "error": 0.0,
+   "oido": "Esta canción tiene su dificultad. Prueba la versión más fácil y cuando te salga, vuelves a la completa.",
+   "intentos": 1
+  },
+  "afin_ok": {
+   "error": 0.0,
+   "oido": "Afinado, así está perfecto.",
+   "intentos": 1
+  },
+  "afin_baja_saxo": {
+   "error": 0.0,
+   "oido": "Suena bajita, mete la boquilla un poco más en el tudel.",
+   "intentos": 1
+  },
+  "afin_pocobaja_saxo": {
+   "error": 0.125,
+   "oido": "Un poquito bajita, mete la boquilla a una pizca.",
+   "intentos": 3
+  },
+  "afin_alta_saxo": {
+   "error": 0.0,
+   "oido": "Suena alta, saca la boquilla un poco del tudel.",
+   "intentos": 1
+  },
+  "afin_pocoalta_saxo": {
+   "error": 0.0,
+   "oido": "Un poquito alta, saca la boquilla una pizca.",
+   "intentos": 1
+  },
+  "afin_baja_flauta": {
+   "error": 0.0,
+   "oido": "Suena bajita, mete un poco la cabeza de la flauta.",
+   "intentos": 1
+  },
+  "afin_alta_flauta": {
+   "error": 0.0,
+   "oido": "Suena alta, saca un poco la cabeza de la flauta o sopla más suave.",
+   "intentos": 1
+  },
+  "afin_baja_guitarra": {
+   "error": 0.0,
+   "oido": "Esta cuerda está bajita. Tensa la clavija poco a poco.",
+   "intentos": 2
+  },
+  "afin_alta_guitarra": {
+   "error": 0.0,
+   "oido": "Esta cuerda está alta. Afloja la clavija poco a poco.",
+   "intentos": 1
+  },
+  "afin_sopla": {
+   "error": 0.0,
+   "oido": "Toca una nota larga y tranquila. Te estoy escuchando.",
+   "intentos": 1
+  },
+  "hito_primera": {
+   "error": 0.0,
+   "oido": "Tu primera estrella. Esto es solo el principio.",
+   "intentos": 1
+  },
+  "hito_10": {
+   "error": 0.0,
+   "oido": "Ya tienes diez estrellas, estoy muy orgullosa de ti.",
+   "intentos": 1
+  },
+  "hito_25": {
+   "error": 0.143,
+   "oido": "25 estrellas prácticas como en el conservatorio.",
+   "intentos": 3
+  },
+  "hito_50": {
+   "error": 0.143,
+   "oido": "50 estrellas, eres una música de verdad.",
+   "intentos": 3
+  },
+  "grabada": {
+   "error": 0.0,
+   "oido": "¡Grabación guardada! Escúchate, los músicos aprenden muchísimo escuchándose.",
+   "intentos": 1
+  },
+  "creada": {
+   "error": 0.0,
+   "oido": "Tu melodía está guardada. Ahora, tócala en el atril.",
+   "intentos": 2
+  },
+  "c_saxo_resp": {
+   "error": 0.0,
+   "oido": "Consejo de la profe, para respirar, coge el aire por las comisuras de la boca y llena primero la tripa, sin subir los hombros.",
+   "intentos": 1
+  },
+  "c_saxo_emb": {
+   "error": 0.032,
+   "oido": "Consejo de la Profe. El labio de abajo cubre un poquito los dientes. Los dientes de arriba se apoyan en la boquilla y las comisulas firmes, nada de hinchar los mofletes.",
+   "intentos": 1
+  },
+  "c_saxo_morder": {
+   "error": 0.0,
+   "oido": "Consejo de la profe, no muerdas la boquilla. Si suena chillón o desafinado hacia arriba, relaja la mandíbula y sopla con más aire.",
+   "intentos": 1
+  },
+  "c_saxo_lengua": {
+   "error": 0.0,
+   "oido": "Consejo de la profe, cada nota empieza con un golpecito suave de lengua en la caña, como si dijeras tú, para algo más suave, du.",
+   "intentos": 1
+  },
+  "c_saxo_postura": {
+   "error": 0.0,
+   "oido": "Consejo de la profe. Ajusta la correa para que la boquilla llegue sola a tu boca. Es el saxo el que viene a ti, no tú la que te agachas.",
+   "intentos": 1
+  },
+  "c_saxo_dedos": {
+   "error": 0.0,
+   "oido": "Consejo de la profe, dedos curvados y muy cerquita de las llaves, cuanto menos los levantes, más rápido tocarás.",
+   "intentos": 1
+  },
+  "c_saxo_octava": {
+   "error": 0.0,
+   "oido": "Consejo de la profe, el pulgar izquierdo descansa junto a la llave de octava. Para las notas agudas solo hay que moverlo un poquito.",
+   "intentos": 1
+  },
+  "c_saxo_grave": {
+   "error": 0.0,
+   "oido": "Consejo de la profe, si las notas graves no salen, abre la garganta como si bostezaras, y sopla aire calentito y lento.",
+   "intentos": 1
+  },
+  "c_saxo_cana": {
+   "error": 0.0,
+   "oido": "Consejo de la profe, humedece la caña en la boca antes de tocar, y al terminar, guárdala en su cajita para que no se rompa.",
+   "intentos": 1
+  },
+  "c_saxo_limpiar": {
+   "error": 0.04,
+   "oido": "Consejo de la profe, al terminar, pase el limpiador por dentro del saxo y pon el capuchón a la boquilla. Tu saxo te lo agradecerá.",
+   "intentos": 1
+  },
+  "c_saxo_largas": {
+   "error": 0.0,
+   "oido": "Consejo de la profe, calienta con notas largas, toca un sol contando hasta ocho, con el sonido siempre igual de bonito.",
+   "intentos": 1
+  },
+  "c_flauta_soplo": {
+   "error": 0.053,
+   "oido": "Consejo de la profe. La flauta dulce se toca con muy poquito aire. Si chilla es que soblas demasiado.",
+   "intentos": 1
+  },
+  "c_flauta_yemas": {
+   "error": 0.0,
+   "oido": "Consejo de la profe. Tapa los agujeros con las yemas de los dedos, planas y sin apretar. Si se escapa un poco de aire, la nota suena rara.",
+   "intentos": 1
+  },
+  "c_flauta_pulgar": {
+   "error": 0.0,
+   "oido": "Consejo de la profe. El pulgar izquierdo tapa el agujero de atrás. En las notas agudas se abre solo una rendijita.",
+   "intentos": 2
+  },
+  "c_flauta_lengua": {
+   "error": 0.0,
+   "oido": "Consejo de la profe, empieza cada nota diciendo tú, muy suave, con la punta de la lengua.",
+   "intentos": 1
+  },
+  "c_flauta_manos": {
+   "error": 0.0,
+   "oido": "Consejo de la profe. Mano izquierda arriba, mano derecha abajo. Siempre así, aunque una nota solo use la izquierda.",
+   "intentos": 1
+  },
+  "c_guit_traste": {
+   "error": 0.0,
+   "oido": "Consejo de la profe, pisa la cuerda justo detrás del traste, con la punta del dedo, así suena limpio y cuesta menos.",
+   "intentos": 1
+  },
+  "c_guit_pulgar": {
+   "error": 0.0,
+   "oido": "Consejo de la profe. El pulgar de la mano izquierda va detrás del mástil, no asomando por arriba.",
+   "intentos": 1
+  },
+  "c_guit_derecha": {
+   "error": 0.0,
+   "oido": "Consejo de la profe, con la mano derecha, el pulgar toca las cuerdas gordas y los dedos índice y medio se turnan en las finas.",
+   "intentos": 1
+  },
+  "c_guit_unas": {
+   "error": 0.0,
+   "oido": "Consejo de la Profe, las uñas de la mano izquierda, bien cortitas, si no, la cuerda no se pisa bien.",
+   "intentos": 1
+  },
+  "c_guit_afinar": {
+   "error": 0.0,
+   "oido": "Consejo de la profe, afina siempre antes de tocar. Una guitarra desafinada hace que todo suene mal, aunque lo toques perfecto.",
+   "intentos": 2
+  },
+  "c_estudio_poco": {
+   "error": 0.0,
+   "oido": "Consejo de la Profe, mejor quince minutos cada día que dos horas un solo día, los dedos aprenden durmiendo.",
+   "intentos": 1
+  },
+  "c_estudio_lento": {
+   "error": 0.0,
+   "oido": "Consejo de la profe, lo difícil se practica despacio, cuando te salga tres veces seguidas bien ya puedes ir más rápido.",
+   "intentos": 1
+  },
+  "c_estudio_cantar": {
+   "error": 0.0,
+   "oido": "Consejo de la profe. Canta la melodía antes de tocarla. Si la tienes en la cabeza, los dedos la encuentran antes.",
+   "intentos": 1
+  },
+  "c_estudio_escuchar": {
+   "error": 0.0,
+   "oido": "Consejo de la profe. Escucha la canción original varias veces. Fíjate en dónde respira la cantante. Ahí respiras tú.",
+   "intentos": 1
+  },
+  "c_estudio_trozos": {
+   "error": 0.05,
+   "oido": "Consejo de la profe, divide la canción en trocitos y aprendelos uno a uno, luego los juntas como un puzzle.",
+   "intentos": 1
+  },
+  "c_estudio_pulso": {
+   "error": 0.0,
+   "oido": "Consejo de la profe, mueve un poquito el pie con el pulso de la música, así nunca te pierdes.",
+   "intentos": 1
+  },
+  "c_estudio_grabarse": {
+   "error": 0.056,
+   "oido": "Consejo de la profe, grávate de vez en cuando y escúchate. Oirás cosas que mientras tocas no notas.",
+   "intentos": 2
+  },
+  "c_estudio_descanso": {
+   "error": 0.0,
+   "oido": "Consejo de la Profe, si te cansas o te duelen los labios, descansa un minuto, descansar también es practicar.",
+   "intentos": 1
+  },
+  "voz_activada": {
+   "error": 0.0,
+   "oido": "Aquí estoy, te acompaño mientras tocas.",
+   "intentos": 1
+  },
+  "ayuda_repite": {
+   "error": 0.0,
+   "oido": "Te lo explico otra vez.",
+   "intentos": 1
+  },
+  "mal_Do": {
+   "error": 0.0,
+   "oido": "Esa no es. Busca el DO.",
+   "intentos": 1
+  },
+  "suena_Do": {
+   "error": 0.0,
+   "oido": "Así suena el do, ahora tú.",
+   "intentos": 2
+  },
+  "dura_Do": {
+   "error": 0.067,
+   "oido": "La nota que más te ha costado ha sido el doh, repásala mirando su digitación.",
+   "intentos": 1
+  },
+  "mal_Dos": {
+   "error": 0.143,
+   "oido": "Esa no es. Busca el dos sostenido.",
+   "intentos": 3
+  },
+  "suena_Dos": {
+   "error": 0.286,
+   "oido": "Así suena el dosostenido, ahora tú.",
+   "intentos": 3
+  },
+  "dura_Dos": {
+   "error": 0.125,
+   "oido": "La nota que más te ha costado ha sido el dosostenido, repásala mirando su digitación.",
+   "intentos": 3
+  },
+  "mal_Reb": {
+   "error": 0.286,
+   "oido": "Esa no es. BUSCA EL REBEMOL.",
+   "intentos": 3
+  },
+  "suena_Reb": {
+   "error": 0.286,
+   "oido": "Así suena el rebemol. Ahora tú.",
+   "intentos": 4,
+   "revisado_medium": true
+  },
+  "dura_Reb": {
+   "error": 0.125,
+   "oido": "La nota que más te ha costado ha sido el revémol, repásala mirando su digitación.",
+   "intentos": 3
+  },
+  "mal_Re": {
+   "error": 0.167,
+   "oido": "Esa no es. Busca el rey.",
+   "intentos": 3
+  },
+  "suena_Re": {
+   "error": 0.0,
+   "oido": "Así suena el re, ahora tú.",
+   "intentos": 1
+  },
+  "dura_Re": {
+   "error": 0.0,
+   "oido": "La nota que más te ha costado ha sido el RE, repásala mirando su digitación.",
+   "intentos": 1
+  },
+  "mal_Res": {
+   "error": 0.286,
+   "oido": "Esa no es. Busca el resostenido.",
+   "intentos": 3
+  },
+  "suena_Res": {
+   "error": 0.286,
+   "oido": "Así suena el resostenido. Ahora tú.",
+   "intentos": 3
+  },
+  "dura_Res": {
+   "error": 0.125,
+   "oido": "La nota que más te ha costado ha sido el resostenido, repásala mirando su digitación.",
+   "intentos": 3
+  },
+  "mal_Mib": {
+   "error": 0.0,
+   "oido": "Esa no es. Busca el mi bemol.",
+   "intentos": 2
+  },
+  "suena_Mib": {
+   "error": 0.0,
+   "oido": "Así suena el mi bemol. Ahora tú.",
+   "intentos": 3
+  },
+  "dura_Mib": {
+   "error": 0.125,
+   "oido": "La nota que más te ha costado ha sido el mibe-mol, repásala mirando su digitación.",
+   "intentos": 3
+  },
+  "mal_Mi": {
+   "error": 0.0,
+   "oido": "Esa no es. Busca el mí.",
+   "intentos": 3
+  },
+  "suena_Mi": {
+   "error": 0.0,
+   "oido": "Así suena el mí, ahora tú.",
+   "intentos": 1
+  },
+  "dura_Mi": {
+   "error": 0.0,
+   "oido": "La nota que más te ha costado ha sido el mí, repásala mirando su digitación.",
+   "intentos": 1
+  },
+  "mal_Fa": {
+   "error": 0.333,
+   "oido": "¡Esa no es! ¡Busca Alfá!",
+   "intentos": 4,
+   "revisado_medium": true
+  },
+  "suena_Fa": {
+   "error": 0.0,
+   "oido": "Así suena el FA. Ahora tú.",
+   "intentos": 1
+  },
+  "dura_Fa": {
+   "error": 0.0,
+   "oido": "La nota que más te ha costado ha sido el FA, repásala mirando su digitación.",
+   "intentos": 1
+  },
+  "mal_Fas": {
+   "error": 0.0,
+   "oido": "Esa no es. Busca el FA sostenido.",
+   "intentos": 1
+  },
+  "suena_Fas": {
+   "error": 0.0,
+   "oido": "Así suena el fa sostenido. Ahora tú.",
+   "intentos": 3
+  },
+  "dura_Fas": {
+   "error": 0.0,
+   "oido": "La nota que más te ha costado ha sido el fa sostenido, repásala mirando su digitación.",
+   "intentos": 1
+  },
+  "mal_Solb": {
+   "error": 0.0,
+   "oido": "Esa no es. Busca el sol bémol.",
+   "intentos": 2
+  },
+  "suena_Solb": {
+   "error": 0.0,
+   "oido": "Así suena el sol bemol. Ahora tú.",
+   "intentos": 2
+  },
+  "dura_Solb": {
+   "error": 0.0,
+   "oido": "La nota que más te ha costado ha sido el sol bemol, repásala mirando su digitación.",
+   "intentos": 1
+  },
+  "mal_Sol": {
+   "error": 0.0,
+   "oido": "Esa no es. Busca el sol.",
+   "intentos": 2
+  },
+  "suena_Sol": {
+   "error": 0.0,
+   "oido": "Así suena el sol. Ahora tú.",
+   "intentos": 3
+  },
+  "dura_Sol": {
+   "error": 0.0,
+   "oido": "La nota que más te ha costado ha sido el sol, repásala mirando su digitación.",
+   "intentos": 2
+  },
+  "mal_Sols": {
+   "error": 0.0,
+   "oido": "Esa no es. Busca el sol sostenido.",
+   "intentos": 1
+  },
+  "suena_Sols": {
+   "error": 0.0,
+   "oido": "Así suena el sol sostenido, ahora tú.",
+   "intentos": 1
+  },
+  "dura_Sols": {
+   "error": 0.0,
+   "oido": "La nota que más te ha costado ha sido el sol sostenido, repásala mirando su digitación.",
+   "intentos": 1
+  },
+  "mal_Lab": {
+   "error": 0.286,
+   "oido": "Esa no es. Busca el labemol.",
+   "intentos": 3
+  },
+  "suena_Lab": {
+   "error": 0.286,
+   "oido": "Así suena el labemol. Ahora tú.",
+   "intentos": 3
+  },
+  "dura_Lab": {
+   "error": 0.125,
+   "oido": "La nota que más te ha costado ha sido el labemol, repásala mirando su digitación.",
+   "intentos": 3
+  },
+  "mal_La": {
+   "error": 0.0,
+   "oido": "Esa no es. Busca él la.",
+   "intentos": 3,
+   "revisado_medium": true
+  },
+  "suena_La": {
+   "error": 0.167,
+   "oido": "Así suena el A, ahora tú.",
+   "intentos": 3
+  },
+  "dura_La": {
+   "error": 0.067,
+   "oido": "La nota que más te ha costado ha sido el A, repásala mirando su digitación.",
+   "intentos": 1
+  },
+  "mal_Las": {
+   "error": 0.143,
+   "oido": "Esa no es. Busca la sostenido.",
+   "intentos": 3
+  },
+  "suena_Las": {
+   "error": 0.0,
+   "oido": "Así suena el la sostenido. Ahora tú.",
+   "intentos": 2
+  },
+  "dura_Las": {
+   "error": 0.0,
+   "oido": "La nota que más te ha costado ha sido el la sostenido, repásala mirando su digitación.",
+   "intentos": 1
+  },
+  "mal_Sib": {
+   "error": 0.0,
+   "oido": "Esa no es Busca el si bemol.",
+   "intentos": 1
+  },
+  "suena_Sib": {
+   "error": 0.0,
+   "oido": "Así suena el si bemol, ahora tú.",
+   "intentos": 1
+  },
+  "dura_Sib": {
+   "error": 0.0,
+   "oido": "La nota que más te ha costado ha sido el si bemol, repásala mirando su digitación.",
+   "intentos": 1
+  },
+  "mal_Si": {
+   "error": 0.0,
+   "oido": "Esa no es. Busca el sí.",
+   "intentos": 1
+  },
+  "suena_Si": {
+   "error": 0.0,
+   "oido": "Así suena el sí, ahora tú.",
+   "intentos": 3
+  },
+  "dura_Si": {
+   "error": 0.0,
+   "oido": "La nota que más te ha costado ha sido el sí, repásala mirando su digitación.",
+   "intentos": 1
+  }
+ },
+ "motor": "chatter · ref ref_sharvard.wav",
+ "v": "72c56a72",
+ "version": "72c56a72"
+}
