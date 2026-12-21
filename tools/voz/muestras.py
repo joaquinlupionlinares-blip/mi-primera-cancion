@@ -90,6 +90,24 @@ def chatter():
         guardar("chatter_" + (Path(r).stem if r else "base"), trozos, m.sr)
 
 
+def f5():
+    """F5-TTS con el modelo entrenado en español (jpgallegoar/F5-Spanish, CC BY-NC 4.0). Voz de partida: sintética."""
+    from huggingface_hub import hf_hub_download, list_repo_files
+    from f5_tts.api import F5TTS
+    repo = "jpgallegoar/F5-Spanish"
+    files = list_repo_files(repo)
+    ckpt = sorted(f for f in files if f.endswith(".safetensors"))[-1]
+    vocab = [f for f in files if f.endswith("vocab.txt")][0]
+    print("  modelo:", ckpt, flush=True)
+    tts = F5TTS(model="F5TTS_Base", ckpt_file=hf_hub_download(repo, ckpt), vocab_file=hf_hub_download(repo, vocab), device="cpu")
+    for r in sorted(SALIDA.glob("ref_f5_*.wav")):
+        trozos = []
+        for f in FRASES:
+            wav, sr, _ = tts.infer(ref_file=str(r), ref_text=FRASES[0], gen_text=f, nfe_step=32, speed=0.95, seed=7)
+            trozos.append(wav)
+        guardar("f5_" + r.stem.replace("ref_f5_", ""), trozos, sr)
+
+
 if __name__ == "__main__":
     motor = sys.argv[1]
     t = time.time()

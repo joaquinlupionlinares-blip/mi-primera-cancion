@@ -60,7 +60,9 @@ class Chatter:
     def __init__(self, ref=None, exag=0.5, cfg=0.5, **_):
         import torch
         from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+        torch.set_num_threads(max(1, (os.cpu_count() or 4) - 1))
         self.torch = torch
+        self.intentos = 3  # cada intento cuesta ~2 min en el procesador
         self.m = ChatterboxMultilingualTTS.from_pretrained(device="cpu")
         self.sr = self.m.sr
         self.ref, self.exag, self.cfg = ref, exag, cfg
@@ -69,7 +71,8 @@ class Chatter:
 
     def decir(self, texto, intento):
         self.torch.manual_seed(1234 + intento * 7919)
-        w = self.m.generate(texto, language_id="es", exaggeration=self.exag, cfg_weight=self.cfg, temperature=0.7 if intento == 0 else 0.6)
+        kw = {} if intento == 0 else {"temperature": 0.6}  # el primer intento, igual que la muestra elegida
+        w = self.m.generate(texto, language_id="es", exaggeration=self.exag, cfg_weight=self.cfg, **kw)
         return w.squeeze(0).numpy()
 
 
@@ -164,7 +167,7 @@ def main():
     t0 = time.time()
     for n, (fid, texto) in enumerate(lista, 1):
         mejor = None
-        for intento in range(4):
+        for intento in range(getattr(motor, "intentos", 4)):
             audio = pulir(motor.decir(texto, intento), motor.sr)
             y16 = librosa.resample(audio, orig_sr=motor.sr, target_sr=16000)
             segs, _ = asr.transcribe(y16, language="es", beam_size=5, initial_prompt=a.nombre or None)
