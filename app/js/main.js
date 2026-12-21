@@ -2637,6 +2637,7 @@ async function profeScreen(screen) {
   if (!profe.on) return;
   const seen = await profeSeenGet();
   if (S.screen !== screen) return;
+  if (screen === 'home' && !seen.hola && !S.kid.name) return; // la portada la explica al presentarse, cuando escriba su nombre
   const g = PROFE_GUIA[screen];
   if (g && !seen.screens[screen]) {
     seen.screens[screen] = Date.now(); profeSeenSave();
@@ -2673,7 +2674,8 @@ async function profePresent() {
   const seen = await profeSeenGet();
   const t = Date.now();
   seen.hola = t; seen.last = t; seen.screens.home = t; profeSeenSave();
-  profe.next = null;
+  profe.pending = null; profe.next = null; // nada guardado de antes puede sonar a la vez
+  profe.stop();
   profe.say('hola_primera', { prio: 3 });
   if (S.screen === 'home') profe.say('guia_home', { queue: true, ok: () => S.screen === 'home' });
 }

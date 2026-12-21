@@ -1322,9 +1322,9 @@ async function flowProfe() {
   try {
     // la profe encendida en esta prueba; se apunta cada frase que empieza a sonar
     await ctx.addInitScript(() => {
-      window.__profeOn = true; window.__said = [];
+      window.__profeOn = true; window.__said = []; window.__maxAt = 0; const els = new Set();
       const play = HTMLMediaElement.prototype.play;
-      HTMLMediaElement.prototype.play = function () { const s = String(this.src || ''); if (/voz\/|^blob:/.test(s)) window.__said.push(s.startsWith('blob:') ? 'blob:' + (window.__mpc?.profe?.cur?.id || '') : s.split('/').pop().split('?')[0].replace('.mp3', '')); return play.call(this); };
+      HTMLMediaElement.prototype.play = function () { const s = String(this.src || ''); if (/voz\/|^blob:/.test(s)) { els.add(this); const on = [...els].filter((e) => e !== this && !e.paused && !e.ended); if (on.length) (window.__overlap ||= []).push(on.map((e) => String(e.src).split('/').pop().slice(0, 30)).join('+') + ' ← ' + s.split('/').pop().slice(0, 30) + ' @' + (window.__mpc?.S?.screen || '')); window.__maxAt = Math.max(window.__maxAt, on.length + 1); } if (/voz\/|^blob:/.test(s)) window.__said.push(s.startsWith('blob:') ? 'blob:' + (window.__mpc?.profe?.cur?.id || '') : s.split('/').pop().split('?')[0].replace('.mp3', '')); return play.call(this); };
     });
     const said = () => S(p, () => window.__said.slice());
     const waitSaid = (id, ms = 20000) => waitFor(p, (x) => window.__said.includes(x), ms, id);
@@ -1363,6 +1363,30 @@ async function flowProfe() {
     await p.waitForTimeout(500);
     await S(p, () => window.__mpc.profe.stop());
     rec(F, 'Al poner otro nombre vuelve a presentarse; con el mismo nombre no', same === 0 && again, JSON.stringify({ same, said: await said() }));
+
+    // nunca dos voces a la vez: una frase sin nombre y, enseguida, otra con nombre (que tarda más en cargar de la memoria)
+    await S(p, () => { window.__mpc.profe.stop(); window.__said.length = 0; window.__maxAt = 0; });
+    const race = await S(p, async () => {
+      const P = window.__mpc.profe; const out = {};
+      // la del nombre todavía no está guardada en esta prueba: se usa una frase sin nombre que carga igual de despacio
+      const slow = P._src.bind(P); P._src = async (id) => { if (id === 'fin_3') await new Promise((r) => setTimeout(r, 400)); return slow(id); };
+      P.say('guia_home'); P.say('fin_3', { prio: 3 }); // la importante corta a la que cargaba
+      await new Promise((r) => setTimeout(r, 1500)); out.a = P.cur?.id;
+      P.stop(); await new Promise((r) => setTimeout(r, 300));
+      P.say('fin_3'); P.say('guia_home'); // misma importancia: la segunda no se pisa con la primera
+      await new Promise((r) => setTimeout(r, 1500)); out.b = P.cur?.id;
+      P.stop(); await new Promise((r) => setTimeout(r, 300));
+      // el aviso de seguridad da una frase por acabada antes de tiempo (como en una tablet lenta): debe callarla
+      P._src = async (id) => { const r = await slow(id); return id === 'guia_home' ? { ...r, dur: 0.3 } : r; };
+      P.say('guia_home');
+      await new Promise((r) => setTimeout(r, 3600));
+      out.c = P.cur?.id || null;
+      P.say('fin_3');
+      await new Promise((r) => setTimeout(r, 1200)); out.d = P.cur?.id;
+      P.stop(); P._src = slow;
+      return { ...out, maxAt: window.__maxAt, said: window.__said.slice() };
+    });
+    rec(F, 'Nunca suenan dos frases a la vez, aunque una tarde más en cargar (la importante corta a la otra)', race.a === 'fin_3' && race.b === 'fin_3' && race.c === null && race.d === 'fin_3' && race.maxAt === 1 && race.said.join() === 'fin_3,fin_3,guia_home,fin_3', JSON.stringify(race));
 
     // apagar y encender la voz (se guarda)
     await act(p, 'profe-toggle');
@@ -1436,12 +1460,16 @@ async function flowProfe() {
       sync.r?.ok && sync.r.n === 2 && sync.named && sync.ok && sync.src === 'blob:hola_manana' && !sync.other && sync.stored, JSON.stringify(sync));
 
     // afinador: dice el consejo en voz alta
+    const maxBefore = await S(p, () => window.__maxAt); // al recargar la página el contador vuelve a cero
+    const overBefore = await S(p, () => window.__overlap || []); if (overBefore.length) console.log('solapes antes de recargar:', JSON.stringify(overBefore));
     await p.goto(URL0);
     await p.waitForSelector('[data-act="go-afinador"]');
     await p.mouse.click(8, 8); // primer toque (en una esquina vacía)
     await act(p, 'go-afinador');
     const tuned = await waitFor(p, () => window.__said.some((s) => /^afin_/.test(s)), 30000);
     rec(F, 'Afinador: la profe dice el consejo (más alta, más baja, afinado)', tuned, JSON.stringify((await said()).filter((s) => /^afin_|guia_afin/.test(s))));
+    const maxAll = Math.max(maxBefore, await S(p, () => window.__maxAt));
+    rec(F, 'En todo el recorrido (presentación, atril, felicitación, afinador…) nunca sonaron dos frases a la vez', maxAll === 1, 'máximo a la vez: ' + maxAll + ' ' + JSON.stringify(await S(p, () => window.__overlap || [])));
     rec(F, 'Sin errores de JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
   } catch (e) {
     rec(F, 'Recorrido completo', false, e.message.split('\n')[0]);
