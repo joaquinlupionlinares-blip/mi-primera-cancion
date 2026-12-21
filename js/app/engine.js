@@ -65,6 +65,7 @@ export async function loadStyleSounds(style, onProgress) {
 }
 
 export async function openMic() {
+  if (!audio.ctx) await ensureAudio(); // abrir el micro lo primero (p. ej. el afinador nada más abrir la app) dejaba el análisis sordo
   if (!audio.recorder) audio.recorder = new Recorder(audio.ctx);
   setSession('play-and-record');
   const report = await audio.recorder.open(audio.testStream || undefined);

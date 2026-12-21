@@ -870,6 +870,7 @@ const AT_SRC = [['mix', '🎤', 'La canción'], ['inst', '🎷', 'Sin voz: tú c
 
 function kidSave(patch) {
   S.kid = { ...S.kid, ...patch };
+  if ('name' in patch) profe.setKid(S.kid.name); // las frases con su nombre valen en cuanto lo escribe
   db.setMeta('kid', S.kid).catch(() => {});
 }
 
@@ -1059,6 +1060,9 @@ async function atrilStart(mode) {
   if (AT.prepSaid !== said) {
     AT.prepSaid = said;
     const id = mode === 'espera' ? (['saxo', 'flauta', 'guitarra'].includes(S.instrument) ? 'prep_' + S.instrument : 'prep_otro') : atrilSongOn() ? 'musica_empieza' : 'musica_base';
+    profe.next = null; // lo que quedaba por explicar ya no toca: empieza a tocar
+    for (let t0 = performance.now(); profe.speaking() && (profe.cur?.prio || 0) >= 2 && performance.now() - t0 < 8000;) await sleep(150);
+    if (AT.run !== run || AT.state !== 'prep' || S.screen !== 'atril') return;
     await Promise.race([profe.say(id, { prio: 2 }), sleep(9000)]);
     if (AT.run !== run || AT.state !== 'prep' || S.screen !== 'atril') return;
   }
@@ -2838,7 +2842,7 @@ const A = {
   'p-metro': () => { S.p.metronome = !S.p.metronome; audio.transport?.setMetronome(S.p.metronome || S.p.baseMode === 'metro'); rerenderPractice(); },
   'p-energy': () => { S.p.energy = S.p.energy ? 0 : 1; liveArr(); rerenderPractice(); },
   'p-rhythm': () => { S.p.rhythm++; liveArr(); rerenderPractice(); },
-  'go-afinador': () => { audio.transport.stop(); S.tunerFrom = ['pieza', 'home'].includes(S.screen) ? S.screen : 'ensayo'; go('afinador'); },
+  'go-afinador': () => { audio.transport?.stop(); S.tunerFrom = ['pieza', 'home'].includes(S.screen) ? S.screen : 'ensayo'; go('afinador'); },
   atril: () => { AT.state = 'ready'; AT.mode = null; S.p.sel = null; document.documentElement.requestFullscreen?.().catch(() => {}); go('atril'); },
   'atril-go': (el) => atrilStart(el.dataset.id),
   'atril-stop': () => { atrilStop(); AT.state = 'ready'; atrilUi(); },
