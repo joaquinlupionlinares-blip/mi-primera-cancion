@@ -1,6 +1,6 @@
 {
  "dur": {
-  "hola_primera": 8.78,
+  "hola_primera": 10.92,
   "hola_manana": 2.32,
   "hola_tarde": 2.81,
   "hola_noche": 4.92,
@@ -148,12 +148,32 @@
   "dura_Sib": 5.39,
   "mal_Si": 2.11,
   "suena_Si": 3.11,
-  "dura_Si": 4.73
+  "dura_Si": 4.73,
+  "corchi_llamada": 1.49,
+  "corchi_hola": 4.61,
+  "corchi_no_entiendo": 5.44,
+  "corchi_ayuda": 8.87,
+  "corchi_gracias": 2.63,
+  "corchi_vale": 1.15,
+  "corchi_vamos": 0.85,
+  "corchi_nohice": 5.12,
+  "r_afinar": 4.83,
+  "r_ensayar": 6.12,
+  "r_canciones": 4.25,
+  "r_buscar": 5.14,
+  "r_sacar": 6.12,
+  "r_crear": 6.69,
+  "r_mias": 4.86,
+  "r_grabar": 5.58,
+  "r_facil": 5.65,
+  "r_lento": 7.29,
+  "r_atril": 8.35,
+  "r_digitacion": 6.3
  },
  "revision": {
   "hola_primera": {
-   "error": 0.0,
-   "oido": "Hola, soy tu profe de música, voy a estar contigo mientras practicas. Te explico cada cosa, te escucho y te ayudo. ¿Empezamos?",
+   "error": 0.067,
+   "oido": "Hola, soy Korchi, tu profe de música. Voy a estar contigo mientras practicas, te explico cada cosa, te escucho y te ayudo. Si necesitas algo, di Korchi y pregúntame, ¿empezamos?",
    "intentos": 1
   },
   "hola_manana": {
@@ -898,9 +918,109 @@
    "error": 0.0,
    "oido": "La nota que más te ha costado ha sido el sí, repásala mirando su digitación.",
    "intentos": 1
+  },
+  "corchi_llamada": {
+   "error": 0.0,
+   "oido": "¿Sí? ¿Dime?",
+   "intentos": 1
+  },
+  "corchi_hola": {
+   "error": 0.0,
+   "oido": "Hola, aquí estoy. Pregúntame lo que quieras.",
+   "intentos": 1
+  },
+  "corchi_no_entiendo": {
+   "error": 0.0,
+   "oido": "Perdona, no te he entendido. Prueba a decir, corchi, como afino.",
+   "intentos": 1
+  },
+  "corchi_ayuda": {
+   "error": 0.048,
+   "oido": "Puedes preguntarme cómo afinar, cómo ensayar, dónde están tus canciones o cómo sacar una canción nueva. Sólo di corci y pregúntame.",
+   "intentos": 1
+  },
+  "corchi_gracias": {
+   "error": 0.0,
+   "oido": "De nada. Para eso estoy.",
+   "intentos": 1
+  },
+  "corchi_vale": {
+   "error": 0.0,
+   "oido": "Vale, me callo.",
+   "intentos": 1
+  },
+  "corchi_vamos": {
+   "error": 0.0,
+   "oido": "¡Vamos!",
+   "intentos": 2
+  },
+  "corchi_nohice": {
+   "error": 0.0,
+   "oido": "Todavía no te he oído tocar. Toca una canción en el atril y te lo digo.",
+   "intentos": 1
+  },
+  "r_afinar": {
+   "error": 0.0,
+   "oido": "Para afinar, en el inicio pulsa, afinar el saxo. Te llevo? Di. Vamos.",
+   "intentos": 1
+  },
+  "r_ensayar": {
+   "error": 0.0,
+   "oido": "Para ensayar, pulsa ensayar, elige una base y toca encima. ¿Te llevo? Dí, vamos.",
+   "intentos": 1
+  },
+  "r_canciones": {
+   "error": 0.0,
+   "oido": "Tus partituras están en tocar canciones. ¡Te llevo, di, vamos!",
+   "intentos": 1
+  },
+  "r_buscar": {
+   "error": 0.067,
+   "oido": "Escribe el nombre de la canción arriba en busca de una canción, te la busco enseguida.",
+   "intentos": 1
+  },
+  "r_sacar": {
+   "error": 0.048,
+   "oido": "Escribe el nombre de la canción en busca de una canción. Si no la tengo, la escucho y te escribo la partitura.",
+   "intentos": 1
+  },
+  "r_crear": {
+   "error": 0.0,
+   "oido": "para inventar tu propia canción, pulsa crear una canción. Te llevo, di, vamos.",
+   "intentos": 2
+  },
+  "r_mias": {
+   "error": 0.0,
+   "oido": "Las canciones que has creado están en mis canciones. ¿Te llevo? Di, vamos.",
+   "intentos": 1
+  },
+  "r_grabar": {
+   "error": 0.0,
+   "oido": "Para grabarte entra en ensayar, elige una base y pulsa grabar, luego te puedes escuchar.",
+   "intentos": 1
+  },
+  "r_facil": {
+   "error": 0.059,
+   "oido": "Si te cuesta, abre la canción y elige más fácil. Tiene menos notas, pero el mismo origno.",
+   "intentos": 1
+  },
+  "r_lento": {
+   "error": 0.0,
+   "oido": "En el atril, con con música, pulsa lento y la canción irá más despacio y con te espero, vas a tu ritmo.",
+   "intentos": 1
+  },
+  "r_atril": {
+   "error": 0.083,
+   "oido": "El atril pone la partitura grande para tocar con la tablet delante. Conte espero, te escucho y avanzo cuando tocas bien cada nota.",
+   "intentos": 3
+  },
+  "r_digitacion": {
+   "error": 0.048,
+   "oido": "El lado de cada nota tienes el dibujo de los dedos. Los círculos rellenos son las llaves que tienes que tapar.",
+   "intentos": 1
   }
  },
  "motor": "chatter · ref ref_sharvard.wav",
- "v": "72c56a72",
- "version": "72c56a72"
+ "v": "b75af729",
+ "version": "b75af729"
 }

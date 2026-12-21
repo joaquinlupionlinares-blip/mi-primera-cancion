@@ -27,6 +27,7 @@ import { createSong, songStyle, barSec, fitLength, addTrack, addTake, activeTake
 import { activeLoudness, findIssues, melodyNotes, yin, StableTuner } from './dsp/analysis.js';
 import { harmonize, proposals } from './music/accompany.js';
 import { profe, noteKey, greetingId, feedbackIds } from './app/profe.js';
+import { corchi } from './app/corchi.js';
 
 const app = document.getElementById('app');
 const S = {
@@ -45,6 +46,7 @@ const TARGET_LOUD = 0.2; // sonoridad (antes del bus maestro) a la que se iguala
 
 // ============================================================ navegación
 function go(screen) {
+  corchi.pause(); // suelta el micrófono antes de que la pantalla nueva lo pida
   stopAll();
   clearToast();
   S.screen = screen;
@@ -53,6 +55,7 @@ function go(screen) {
   window.scrollTo(0, 0);
   history.pushState({ screen }, '');
   profeScreen(screen);
+  corchi.update();
 }
 /** Entrada suave de la pantalla nueva (solo opacidad y un poco de desplazamiento). */
 function enter(back = false) {
@@ -61,7 +64,7 @@ function enter(back = false) {
   app.classList.add(back ? 'enter-back' : 'enter');
 }
 app.addEventListener('animationend', (e) => { if (e.target === app) app.classList.remove('enter', 'enter-back'); });
-window.addEventListener('popstate', () => { stopAll(); closeAllModals(); S.screen = backOf(S.screen); render(); enter(true); });
+window.addEventListener('popstate', () => { corchi.pause(); stopAll(); closeAllModals(); S.screen = backOf(S.screen); render(); enter(true); corchi.update(); });
 const backOf = (s) => ({ instrumento: 'home', bases: S.mode === 'ensayar' ? 'instrumento' : 'home', ensayo: 'bases', cancion: 'home', canciones: 'home', afinador: S.tunerFrom, repertorio: 'home', pieza: 'repertorio', atril: 'pieza', editor: 'repertorio', sacar: 'repertorio' }[s] || 'home');
 
 function stopAll() {
@@ -79,7 +82,7 @@ function render() {
   pzScore = null;
   const f = { home, instrumento, bases, ensayo, cancion, canciones, afinador, repertorio, pieza, editor, sacar, atril }[S.screen] || home;
   app.dataset.screen = S.screen in { home: 1, instrumento: 1, bases: 1, canciones: 1, repertorio: 1, pieza: 1, atril: 1 } ? S.screen : 'otra';
-  app.innerHTML = devText(f()) + (profe.on && S.screen !== 'atril' && PROFE_GUIA[S.screen] ? '<button class="profe-fab" data-act="profe-help" aria-label="La profe te lo explica"><span aria-hidden="true">🗣️</span></button>' : '');
+  app.innerHTML = devText(f()) + (profe.on && S.screen !== 'atril' && PROFE_GUIA[S.screen] ? `<button class="profe-fab" data-act="profe-help" data-corchi="${corchi.on ? corchi.state : 'off'}" aria-label="La profe te lo explica"><span aria-hidden="true">🗣️</span></button>` : '');
   after[S.screen]?.();
 }
 const after = {};
@@ -909,6 +912,8 @@ function atril() {
 }
 
 after.atril = async () => {
+  AT.song = null; // la grabación del atril anterior podía estar en otro tono (otro instrumento u otra canción)
+  const tok = (AT.songTok = {});
   const el = document.getElementById('atril-score');
   const sc = document.getElementById('atril-scroll');
   if (!el) return;
@@ -922,8 +927,9 @@ after.atril = async () => {
   } catch (e) { el.innerHTML = `<p class="sub center">${esc(e.message)}</p>`; }
   // la grabación de la canción, si se guardó al sacarla (para tocar encima)
   const pc = S.piece;
-  AT.song = pc?.from?.clip && pc.from.beats?.length ? await songAudioFor(pc).catch(() => null) : null;
-  if (S.screen !== 'atril') return;
+  const song = pc?.from?.clip && pc.from.beats?.length ? await songAudioFor(pc).catch(() => null) : null;
+  if (S.screen !== 'atril' || AT.songTok !== tok) return;
+  AT.song = song;
   if (AT.song && !S.p.src) S.p.src = 'mix';
   AT.idx = -1;
   atrilSide(-1);
@@ -1313,11 +1319,13 @@ async function profeDone(stars, before, after) {
   const still = () => S.screen === 'atril' && AT.state === 'done';
   const fin = mode !== 'espera' ? 'fin_musica' : stars >= 3 ? ['fin_3', 'fin_3b'] : stars === 2 ? 'fin_2' : 'fin_1';
   await profe.say(fin, { prio: 2 });
+  profeLastFin = [profe.recent[0]]; // para «Corchi, ¿cómo lo he hecho?»
   if (mode === 'espera' && AT.stat && still()) {
     const order = (S.pieceShowParsed || S.pieceParsed).order;
     const tg = AT.lastTargets || [];
     const notes = AT.stat.map((st, k) => ({ ...st, name: order[tg[k]?.i]?.name }));
     const ids = feedbackIds(notes, { inst: S.instrument, stars, hasEasy: !!easyOf(S.pieceOrig), isEasy: pieceVer() === 'facil' });
+    profeLastFin.push(...ids);
     for (const fid of ids) { if (!still()) return; await sleep(500); await profe.say(fid, { prio: 1 }); }
   }
   const hito = [[1, 'hito_primera'], [10, 'hito_10'], [25, 'hito_25'], [50, 'hito_50']].find(([n]) => before < n && after >= n);
@@ -2608,12 +2616,15 @@ salida: ${((audio.ctx.outputLatency || 0) * 1000).toFixed(0)} ms + base ${((audi
       <button class="btn quiet" data-sync>⏱️ Volver a medir la sincronía (sin auriculares)</button>
       <button class="btn quiet" data-mic>🎙️ Repetir la prueba del micro</button>
       <button class="btn quiet" data-profe>${profe.on ? '🔇 Apagar la voz de la profe' : '🗣️ Encender la voz de la profe'}</button>
+      <button class="btn quiet" data-corchi>${corchi.on ? '🙉 Que Corchi no escuche' : '👂 Que Corchi escuche («Corchi, ¿cómo afino?»)'}</button>
+      <p class="sub" style="font-size:14px">Corchi escucha solo en los menús, con la profe encendida y con permiso de micrófono; reconoce la voz dentro de la tablet (no sale de ella). Estado: ${{ off: 'sin escuchar', cargando: 'preparándose (la primera vez descarga 40 MB)', escucha: 'escuchando', atento: 'atenta', error: 'no ha podido arrancar' }[corchi.state] || corchi.state}${corchi.heard ? ` · lo último que entendió: «${esc(corchi.heard)}»` : ''}.</p>
       <a class="btn quiet" href="creditos.html" target="_blank" rel="noopener">📜 Sonidos, licencias y créditos</a>
       <button class="btn primary" data-close>Cerrar</button>
     </div>`);
   m.el.querySelector('[data-close]').onclick = () => m.close();
   m.el.querySelector('[data-sync]').onclick = async () => { if (!(await ensureMic())) return; const l = await measureSync(); toast(l ? `Sincronía medida: ${(l * 1000).toFixed(0)} ms` : 'No se oyeron los toques (¿auriculares puestos?). Se usa la estimación.', 4000); m.close(); };
-  m.el.querySelector('[data-profe]').onclick = () => { profe.setOn(!profe.on); m.close(); render(); if (profe.on) profe.say('voz_activada', { prio: 3 }); };
+  m.el.querySelector('[data-profe]').onclick = () => { profe.setOn(!profe.on); m.close(); render(); if (profe.on) profe.say('voz_activada', { prio: 3 }); corchi.update(); };
+  m.el.querySelector('[data-corchi]').onclick = () => { corchi.setOn(!corchi.on); m.close(); render(); };
   m.el.querySelector('[data-mic]').onclick = async () => { m.close(); if (await ensureMic()) { await micTest({}); S.micChecked = true; } };
 }
 const fmt = (v) => (v === undefined ? 'no informado' : v ? 'SÍ' : 'no');
@@ -2687,6 +2698,79 @@ function kidNameSet(v) {
   if (changed) profePresent();
 }
 
+// ============================================================ Corchi (la profe que escucha)
+let profeLastFin = null; // lo que dijo al acabar la última canción
+const CORCHI_MENUS = ['home', 'repertorio', 'pieza', 'canciones', 'instrumento', 'bases'];
+// Qué botón señala cada respuesta y adónde la lleva si dice «vamos»
+const CORCHI_IR = {
+  afinar: { sel: '[data-act="go-afinador"]', act: 'go-afinador' },
+  ensayar: { sel: '[data-act="go-ensayar"]', act: 'go-ensayar' },
+  grabar: { sel: '[data-act="go-ensayar"]', act: 'go-ensayar' },
+  canciones: { sel: '.tile[data-act="go-repertorio"]', act: 'go-repertorio' },
+  crear: { sel: '[data-act="go-crear"]', act: 'go-crear' },
+  mias: { sel: '[data-act="go-canciones"]', act: 'go-canciones' },
+  buscar: { sel: '[data-act="go-buscar"], #rep-q', act: 'go-buscar' },
+  sacar: { sel: '[data-act="go-buscar"], #rep-q, [data-act="go-sacar"]', act: 'go-buscar' },
+  facil: { sel: '[data-act="pz-ver"][data-id="facil"]' },
+  atril: { sel: '[data-act="atril"]' },
+};
+let corchiIr = null; // { act | el, hasta }
+let recMod = null;
+async function corchiCanListen() {
+  if (!profe.on || !CORCHI_MENUS.includes(S.screen) || liveRec) return false;
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return false; // tras el primer toque
+  recMod ||= await import('./audio/recorder.js');
+  return (await recMod.Recorder.permissionState()) === 'granted'; // nunca pide el permiso por su cuenta
+}
+/** Pone a brillar los botones que hay que pulsar (los que se ven en esta pantalla). */
+function corchiSenala(sel) {
+  const els = [...document.querySelectorAll(sel)].filter((e) => e.offsetParent);
+  els.forEach((e) => { e.classList.remove('corchi-mira'); void e.offsetWidth; e.classList.add('corchi-mira'); });
+  els[0]?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  setTimeout(() => els.forEach((e) => e.classList.remove('corchi-mira')), 9000);
+  return els[0] || null;
+}
+function corchiRun(t) {
+  if (t.act) return A[t.act]?.();
+  if (t.el?.isConnected) t.el.click();
+}
+/** Lo que hace Corchi con cada cosa que entiende. Devuelve la promesa de lo que dice. */
+async function corchiDo(intent) {
+  const say = (id) => profe.say(id, { prio: 3 });
+  const ir = corchiIr && performance.now() < corchiIr.hasta ? corchiIr : null;
+  corchiIr = null;
+  switch (intent) {
+    case 'callar': profe.stop(); return say('corchi_vale');
+    case 'repetir': { const last = profe.recent.find((id) => !/^corchi_/.test(id)); return say(last || 'corchi_no_entiendo'); }
+    case 'llamada': return say('corchi_llamada');
+    case 'hola': return say('corchi_hola');
+    case 'gracias': return say('corchi_gracias');
+    case 'ayuda': return say('corchi_ayuda');
+    case 'no_entiendo': return say('corchi_no_entiendo');
+    case 'comolohice': {
+      if (!profeLastFin?.length) return say('corchi_nohice');
+      for (const id of profeLastFin) await say(id);
+      return true;
+    }
+    case 'inicio': if (S.screen !== 'home') go('home'); return say('corchi_vamos');
+    case 'llevame': {
+      if (!ir) return say('corchi_no_entiendo');
+      corchiRun(ir);
+      return say('corchi_vamos');
+    }
+    default: {
+      const t = CORCHI_IR[intent];
+      const el = t ? corchiSenala(t.sel) : null;
+      if (t && (t.act || el)) corchiIr = { act: t.act, el, hasta: performance.now() + 25000 };
+      return say('r_' + intent);
+    }
+  }
+}
+function corchiStateUi(st) {
+  const b = document.querySelector('.profe-fab');
+  if (b) b.dataset.corchi = corchi.on ? st : 'off';
+}
+
 /** Trae del ordenador de casa las frases que dicen su nombre (si las tiene preparadas). */
 async function profeSync() {
   if (!S.srv) return null;
@@ -2696,7 +2780,7 @@ async function profeSync() {
 // ============================================================ acciones
 const A = {
   'profe-help': () => { const g = PROFE_GUIA[S.screen]; if (g) profe.say(g, { prio: 3 }); },
-  'profe-toggle': () => { profe.setOn(!profe.on); render(); if (profe.on) profe.say('voz_activada', { prio: 3 }); },
+  'profe-toggle': () => { profe.setOn(!profe.on); render(); if (profe.on) profe.say('voz_activada', { prio: 3 }); corchi.update(); },
   back: () => history.back(),
   'go-ensayar': () => { S.mode = 'ensayar'; S.piece = null; S.custom = null; ensureAudio().catch(() => {}); go('instrumento'); },
   'go-crear': () => { S.mode = 'crear'; S.piece = null; S.custom = null; S.styleId = null; ensureAudio().catch(() => {}); go('bases'); },
@@ -3080,6 +3164,9 @@ render();
 firstRun();
 const kidReady = db.getMeta('kid').then((v) => { if (v) { S.kid = { name: v.name || '', stars: v.stars || {} }; if (S.screen === 'home' || S.screen === 'repertorio') render(); } }).catch(() => {});
 Promise.all([profe.init(db), kidReady]).then(() => { profe.setKid(S.kid.name); if (S.screen === 'home') render(); profeGreet(); }).catch(() => {});
+// Corchi: después de la profe; escucha en cuanto la niña toque la pantalla por primera vez (y haya permiso de micro)
+corchi.init({ db, getCtx: async () => { await ensureAudio(); return audio.ctx; }, canListen: corchiCanListen, speaking: () => profe.speaking(), onIntent: corchiDo, onState: corchiStateUi })
+  .then(() => { corchi.update(); addEventListener('pointerdown', () => setTimeout(() => corchi.update(), 300), { once: true, capture: true }); }).catch(() => {});
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.screen === 'atril' && AT.state !== 'ready') atrilWake(); });
 let atrilResize = 0;
 addEventListener('resize', () => { if (S.screen !== 'atril' || AT.state === 'play' || AT.state === 'prep') return; clearTimeout(atrilResize); atrilResize = setTimeout(() => { if (S.screen === 'atril') render(); }, 250); });
@@ -3134,4 +3221,4 @@ function openShared() {
   history.pushState({ screen: 'sacar' }, '');
 }
 // Ganchos para las pruebas automáticas
-window.__mpc = { S, audio, db, A, render, go, songRecord, finishSongRec, practiceRecord, openSong, AT, atrilFeed, warmOffline, profe, profeSync };
+window.__mpc = { S, audio, db, A, render, go, songRecord, finishSongRec, practiceRecord, openSong, AT, atrilFeed, warmOffline, profe, profeSync, corchi, corchiDo };
