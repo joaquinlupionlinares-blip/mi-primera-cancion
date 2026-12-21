@@ -6,7 +6,7 @@
 // Sin Playwright: connectOverCDP espera a TODAS las pestañas del Chrome de Android y se queda colgado si alguna
 // está congelada en segundo plano. Aquí se habla el protocolo de depuración solo con la pestaña que se abre.
 import { execFileSync, spawn } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { serve } from '../../tools/serve.mjs';
@@ -18,6 +18,11 @@ const ADB = join(process.env.LOCALAPPDATA, 'Android', 'Sdk', 'platform-tools', '
 const adb = (...a) => execFileSync(ADB, a, { encoding: 'utf8' }).trim();
 const APP_PORT = 41878, VOZ_PORT = 41993, CDP_PORT = 9333;
 const KEY = readFileSync(join(ROOT, 'server', 'datos', 'clave.txt'), 'utf8').trim();
+// el nombre de la niña no va en el repositorio: se lee del índice privado de sus frases (server/datos/voz/<nombre>/)
+const VOZ = join(ROOT, 'server', 'datos', 'voz');
+const NOMBRE = (existsSync(VOZ) ? readdirSync(VOZ) : []).map((d) => join(VOZ, d, 'indice.json')).filter(existsSync)
+  .map((f) => JSON.parse(readFileSync(f, 'utf8')).nombre).find(Boolean);
+if (!NOMBRE) { console.log('No hay frases con nombre en server/datos/voz (genera con tools/voz/generar.py --nombre).'); process.exit(2); }
 const rows = [];
 const rec = (name, ok, detail = '') => { rows.push({ name, ok, detail }); console.log(`${ok ? '✔' : '✘'} ${name}${detail ? ' — ' + detail : ''}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -99,13 +104,13 @@ try {
   page = await openTab(`http://127.0.0.1:${CDP_PORT}`, `http://localhost:${APP_PORT}/`);
   await page.waitForSelector('.home-big', { timeout: 30000 });
   // preparar este origen de prueba: nombre, emparejado con el servidor de prueba, y la profe como la primera vez
-  await page.evaluate(async ({ u, k }) => {
+  await page.evaluate(async ({ u, k, nombre }) => {
     const db = window.__mpc.db;
-    await db.setMeta('kid', { name: 'Brianna', stars: {} });
+    await db.setMeta('kid', { name: nombre, stars: {} });
     await db.setMeta('servidor', { u, k });
     await db.setMeta('profeVisto', null);
     await db.setMeta('micExplained', true);
-  }, { u: `http://localhost:${VOZ_PORT}`, k: KEY });
+  }, { u: `http://localhost:${VOZ_PORT}`, k: KEY, nombre: NOMBRE });
   await page.reload();
   await page.waitForSelector('.home-big', { timeout: 30000 });
   const ix = await page.evaluate(async () => { for (let i = 0; i < 50 && !Object.keys(window.__mpc.profe.dur).length; i++) await new Promise((r) => setTimeout(r, 200)); return { n: Object.keys(window.__mpc.profe.dur).length, on: window.__mpc.profe.on }; });

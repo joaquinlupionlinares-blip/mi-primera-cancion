@@ -15,10 +15,12 @@ os.environ.setdefault("COQUI_TOS_AGREED", "1")
 SALIDA = AQUI / "muestras"
 SALIDA.mkdir(exist_ok=True)
 
+# el nombre no va en el repositorio público: se pasa con MPC_NOMBRE
+NOMBRE = os.environ.get("MPC_NOMBRE", "Lucía")
 FRASES = [
-    "¡Hola, Brianna! Soy tu profe de música. ¿Preparada? Hoy vamos a tocar tu canción favorita.",
+    f"¡Hola, {NOMBRE}! Soy tu profe de música. ¿Preparada? Hoy vamos a tocar tu canción favorita.",
     "Muy bien. Esa nota ha sonado un poquito bajita: apoya bien el aire desde la tripa, y no aflojes los labios.",
-    "¡Perfecta, Brianna! Tres estrellas. Se nota que has practicado. ¿La tocamos otra vez?",
+    f"¡Perfecta, {NOMBRE}! Tres estrellas. Se nota que has practicado. ¿La tocamos otra vez?",
 ]
 
 

@@ -1,6 +1,6 @@
 // Fondo de pantalla para la tablet, a juego con la app: degradado, dibujos de instrumentos,
 // un pentagrama ondulado con notas de colores y Corchi. Dibujo original.
-// Uso: node tools/make_wallpaper.mjs [ancho] [alto] [margen] [--nombre=Brianna]   → entrega/fondo_tablet_<ancho>x<alto>[_giro][_nombre].png
+// Uso: node tools/make_wallpaper.mjs [ancho] [alto] [margen] [--nombre=<nombre>]   → entrega/fondo_tablet_<ancho>x<alto>[_giro][_nombre].png
 // margen: zona que se recorta al girar la tablet (en una imagen cuadrada, (lado − lado corto de la pantalla) / 2).
 import { chromium } from 'playwright';
 import { readFileSync, mkdirSync } from 'node:fs';

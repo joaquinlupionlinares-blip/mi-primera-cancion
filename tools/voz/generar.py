@@ -1,6 +1,6 @@
 """Genera todas las frases de la profe con la voz elegida y las revisa con Whisper.
 
-Uso: <python del entorno del motor> generar.py <motor> [--nombre Brianna] [--solo id1,id2] [--ref ruta.wav]
+Uso: <python del entorno del motor> generar.py <motor> [--nombre <nombre>] [--solo id1,id2] [--ref ruta.wav]
   motor: kokoro | chatter | xtts
 Sin --nombre: las frases sin nombre → app/voz/<id>.mp3 + app/voz/indice.json (van en la app publicada).
 Con --nombre: solo las que dicen el nombre → server/datos/voz/<nombre>/ (privadas, las da el ordenador de casa).

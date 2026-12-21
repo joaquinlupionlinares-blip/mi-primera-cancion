@@ -12,6 +12,7 @@ AQUI = Path(__file__).resolve().parent
 os.environ.setdefault("HF_HOME", str(AQUI / "hf"))
 os.environ.setdefault("TORCH_HOME", str(AQUI / "modelos" / "torch"))
 import numpy as np
+NOMBRE = os.environ.get("MPC_NOMBRE", "Lucía")  # el nombre no va en el repositorio público
 import librosa
 import torch
 
@@ -47,15 +48,15 @@ def main():
         y, sr = librosa.load(f, sr=16000)
         with torch.no_grad():
             mos = float(utmos(torch.from_numpy(y).unsqueeze(0), 16000).item())
-        segs, _ = asr.transcribe(y.astype(np.float32), language="es", beam_size=5, initial_prompt="Brianna")
+        segs, _ = asr.transcribe(y.astype(np.float32), language="es", beam_size=5, initial_prompt=NOMBRE)
         txt = " ".join(s.text.strip() for s in segs)
         f0, v, _ = librosa.pyin(y, fmin=70, fmax=450, sr=16000, frame_length=1024)
         f0 = f0[v & ~np.isnan(f0)]
         st = float(np.std(12 * np.log2(f0 / np.median(f0)))) if len(f0) else 0
         filas.append({"voz": f.stem, "utmos": round(mos, 2), "wer": round(wer(REF, txt), 3) if REF else None,
-                      "brianna": "brian" in txt.lower(), "hz": round(float(np.median(f0)) if len(f0) else 0),
+                      "nombre": NOMBRE[:4].lower() in txt.lower(), "hz": round(float(np.median(f0)) if len(f0) else 0),
                       "entonacion_st": round(st, 2), "texto": txt})
-        print(f"{f.stem:40s} UTMOS {mos:4.2f}  error {filas[-1]['wer']}  Brianna {filas[-1]['brianna']}  {filas[-1]['hz']} Hz  ent {st:.1f}", flush=True)
+        print(f"{f.stem:40s} UTMOS {mos:4.2f}  error {filas[-1]['wer']}  nombre {filas[-1]['nombre']}  {filas[-1]['hz']} Hz  ent {st:.1f}", flush=True)
     (CARPETA / "medidas.json").write_text(json.dumps(filas, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
