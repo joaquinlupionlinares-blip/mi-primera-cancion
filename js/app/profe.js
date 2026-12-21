@@ -99,17 +99,25 @@ export const profe = {
   },
 
   async _play(id, prio) {
-    const src = await this._src(id);
-    if (!src) return false;
-    const el = new Audio(src.url);
-    const cur = { id, prio, el, url: src.blob ? src.url : '' };
+    // Cuenta como hablando desde que empieza a cargar: leer una frase con nombre de la memoria tarda, y en ese
+    // hueco otra frase no debe arrancar a la vez (en la tablet sonaban dos voces juntas).
+    const cur = { id, prio, el: null, url: '' };
     this.cur = cur;
+    this.until = now() + 30000;
+    const src = await this._src(id);
+    if (this.cur !== cur) { if (src?.blob) URL.revokeObjectURL(src.url); return false; } // la cortó otra más importante
+    if (!src) { this.cur = null; this.until = 0; return false; }
+    const el = new Audio(src.url);
+    cur.el = el; cur.url = src.blob ? src.url : '';
     this.until = now() + src.dur * 1000 + 250; // ya cuenta como hablando: que el micrófono no se adelante
     this.recent = [id, ...this.recent.filter((r) => r !== id)].slice(0, 6);
     return new Promise((resolve) => {
       let done = false;
       const end = (ok) => {
         if (done) return; done = true;
+        // si se da por acabada sin haber terminado (aviso de seguridad, error), que deje de sonar: si no, la
+        // siguiente frase arrancaría encima de esta
+        if (!el.ended) { try { el.pause(); } catch { /* nada */ } }
         if (this.cur === cur) { this.cur = null; this.until = now() + 200; this.lastEnd = now(); }
         if (cur.url) URL.revokeObjectURL(cur.url);
         resolve(ok);
@@ -119,8 +127,16 @@ export const profe = {
       cur.end = end;
       el.onended = () => end(true);
       el.onerror = () => end(false);
+      // por si el navegador no avisa del final: el plazo cuenta desde que suena de verdad (en una tablet lenta
+      // puede tardar en arrancar, y no hay que cortarla a medias)
+      let guard = setTimeout(() => end(false), src.dur * 1000 + 10000); // nunca llegó a sonar
+      el.onplaying = () => {
+        clearTimeout(guard);
+        const left = Math.max(0, src.dur - (el.currentTime || 0)) * 1000;
+        if (this.cur === cur) this.until = now() + left + 250;
+        guard = setTimeout(() => end(true), left + 2500);
+      };
       el.play().catch(() => end(false));
-      setTimeout(() => end(true), src.dur * 1000 + 4000); // por si el navegador no avisa del final
     });
   },
 
@@ -129,7 +145,7 @@ export const profe = {
     const c = this.cur;
     if (!c) return;
     this.cur = null;
-    try { c.el.pause(); c.el.removeAttribute('src'); c.el.load(); } catch { /* nada */ }
+    try { if (c.el) { c.el.pause(); c.el.removeAttribute('src'); c.el.load(); } } catch { /* nada */ }
     this.until = now() + 150;
     this.lastEnd = now();
     c.end?.(false);
