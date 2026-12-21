@@ -2657,6 +2657,7 @@ async function profeGreet() {
   const last = seen.last || 0, t = Date.now();
   seen.last = t;
   let id;
+  if (!seen.hola && !S.kid.name) return; // sin nombre todavía: se presenta cuando lo escriba (profePresent)
   if (!seen.hola) { id = 'hola_primera'; seen.hola = t; }
   else if (t - last > 3 * 86400e3) id = 'hola_vuelta';
   else if (new Date(last).toDateString() === new Date(t).toDateString() && t - last > 20 * 60e3 && Math.random() < 0.5) id = 'hola_seguido';
@@ -2664,6 +2665,24 @@ async function profeGreet() {
   profeSeenSave();
   profe.say(id, { prio: 2, early: true });
   if (!seen.screens.home) { seen.screens.home = t; profeSeenSave(); profe.say('guia_home', { queue: true, ok: () => S.screen === 'home' }); }
+}
+
+/** Al escribir un nombre nuevo, la profe se presenta llamándola por él y explica la portada. */
+async function profePresent() {
+  if (!profe.on) return;
+  const seen = await profeSeenGet();
+  const t = Date.now();
+  seen.hola = t; seen.last = t; seen.screens.home = t; profeSeenSave();
+  profe.next = null;
+  profe.say('hola_primera', { prio: 3 });
+  if (S.screen === 'home') profe.say('guia_home', { queue: true, ok: () => S.screen === 'home' });
+}
+/** Guarda el nombre; si es otro distinto del que había, la profe se presenta. */
+function kidNameSet(v) {
+  const norm = (x) => String(x || '').trim().toLowerCase();
+  const changed = !!norm(v) && norm(v) !== norm(S.kid.name);
+  kidSave({ name: v });
+  if (changed) profePresent();
 }
 
 /** Trae del ordenador de casa las frases que dicen su nombre (si las tiene preparadas). */
@@ -2853,8 +2872,8 @@ const A = {
   'atril-src': (el) => { S.p.src = el.dataset.id; atrilUi(); },
   'atril-opt': (el) => { if (AT.state === 'play') return; S.scoreOpts[el.dataset.id] = !S.scoreOpts[el.dataset.id]; render(); },
   'atril-size': () => { if (AT.state === 'play') return; AT.size = (AT.size + 1) % 3; render(); },
-  'hello-ok': () => { const v = (document.getElementById('hello-name')?.value || '').trim().slice(0, 20); if (!v) { document.getElementById('hello-name')?.focus(); return; } kidSave({ name: v }); toast(`¡Encantada, ${v}! 🎶`); render(); },
-  'hello-edit': async () => { const v = await askText({ title: '¿Cómo te llamas?', value: S.kid.name, placeholder: 'Tu nombre', ok: '¡Listo!', icon: '👋' }); if (v === null || v === undefined) return; kidSave({ name: String(v).trim().slice(0, 20) }); render(); },
+  'hello-ok': () => { const v = (document.getElementById('hello-name')?.value || '').trim().slice(0, 20); if (!v) { document.getElementById('hello-name')?.focus(); return; } kidNameSet(v); toast(`¡Encantada, ${v}! 🎶`); render(); },
+  'hello-edit': async () => { const v = await askText({ title: '¿Cómo te llamas?', value: S.kid.name, placeholder: 'Tu nombre', ok: '¡Listo!', icon: '👋' }); if (v === null || v === undefined) return; kidNameSet(String(v).trim().slice(0, 20)); render(); },
   'tune-ref': (el) => { tunerRef = Number(el.dataset.id); document.querySelectorAll('[data-act=tune-ref]').forEach((b) => b.classList.toggle('sel', b === el)); const f = document.querySelector('.tuner-fing'); if (f) f.innerHTML = tunerRefCard(tunerInst(), tunerRef); },
   'ref-tone': async () => {
     const id = tunerInst(), sp = INST[id], real = tunerRef - sp.T, inst = instSample(id, real);
