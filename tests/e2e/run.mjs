@@ -1299,7 +1299,136 @@ async function flowInstrumentos() {
   } finally { await b.close(); }
 }
 
-const flows = { sync: flowSync, pelicula: flowPelicula, partituras: flowPartituras, sacar: flowSacar, compartir: flowCompartir, casa: flowCasa, buscar: flowBuscar, atril: flowAtril, instrumentos: flowInstrumentos, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
+// ------------------------------------------------------------------ la profe (voz que guía, anima y corrige)
+async function flowProfe() {
+  const F = 'Chromium · La profe';
+  const fake = join(ROOT, 'tests', 'fixtures', 'sax_take.wav');
+  const PORT_VOZ = 41994;
+  const KEY = 'clave-de-prueba-' + 'v'.repeat(24);
+  const { readFileSync } = await import('node:fs');
+  // ordenador de casa de imitación: solo las frases con nombre (dos)
+  const named = { hola_manana: readFileSync(join(ROOT, 'app', 'voz', 'hola_manana.mp3')), fin_3: readFileSync(join(ROOT, 'app', 'voz', 'fin_3.mp3')) };
+  const casa = createServer((q, r) => {
+    const cors = { 'Access-Control-Allow-Origin': q.headers.origin || '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Private-Network': 'true' };
+    if (q.method === 'OPTIONS') { r.writeHead(204, cors); r.end(); return; }
+    if (q.headers.authorization !== `Bearer ${KEY}`) { r.writeHead(401, { ...cors, 'Content-Type': 'application/json' }); r.end('{}'); return; }
+    if (q.url === '/api/voz') { r.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); r.end(JSON.stringify({ nombre: 'Lucia', version: 't1', dur: { hola_manana: 1.5, fin_3: 3 } })); return; }
+    const id = q.url.split('/').pop();
+    if (named[id]) { r.writeHead(200, { ...cors, 'Content-Type': 'audio/mpeg' }); r.end(named[id]); return; }
+    r.writeHead(404, cors); r.end();
+  }).listen(PORT_VOZ, '127.0.0.1');
+  const extra = REMOTE ? ['--disable-features=LocalNetworkAccessChecks'] : [];
+  const { b, ctx, p, errors } = await newPage(chromium, devices['Galaxy Tab S4 landscape'], ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fake}`, '--autoplay-policy=no-user-gesture-required', ...extra]);
+  try {
+    // la profe encendida en esta prueba; se apunta cada frase que empieza a sonar
+    await ctx.addInitScript(() => {
+      window.__profeOn = true; window.__said = [];
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () { const s = String(this.src || ''); if (/voz\/|^blob:/.test(s)) window.__said.push(s.startsWith('blob:') ? 'blob:' + (window.__mpc?.profe?.cur?.id || '') : s.split('/').pop().split('?')[0].replace('.mp3', '')); return play.call(this); };
+    });
+    const said = () => S(p, () => window.__said.slice());
+    const waitSaid = (id, ms = 20000) => waitFor(p, (x) => window.__said.includes(x), ms, id);
+    await p.goto(URL0);
+    await p.waitForSelector('#hello-name');
+    await waitFor(p, () => Object.keys(window.__mpc.profe.dur || {}).length > 0, 10000);
+    const ix = await S(p, async () => { const P = window.__mpc.profe; const ids = Object.keys(P.dur); const miss = []; for (const id of ids) { const r = await fetch(P.url(id)); if (!r.ok || (r.headers.get('content-type') || '').indexOf('audio') < 0) miss.push(id); } return { n: ids.length, miss, on: P.on, v: P.v }; });
+    rec(F, 'Las frases de la profe vienen con la app (índice y audio de cada una)', ix.on && ix.n >= 140 && ix.miss.length === 0 && !!ix.v, JSON.stringify({ n: ix.n, faltan: ix.miss.slice(0, 5), v: ix.v }));
+
+    // no habla antes del primer toque; al tocar, se presenta y luego explica la portada
+    const before = (await said()).length;
+    await p.fill('#hello-name', 'Lucía');
+    await act(p, 'hello-ok');
+    const intro = await waitSaid('hola_primera', 8000);
+    const guide = await waitSaid('guia_home', 40000);
+    const fab = await S(p, () => !!document.querySelector('.profe-fab'));
+    rec(F, 'No habla hasta el primer toque; entonces se presenta y explica la portada; hay botón 🗣️ para repetir', before === 0 && intro && guide && fab, JSON.stringify(await said()));
+
+    // apagar y encender la voz (se guarda)
+    await act(p, 'profe-toggle');
+    const off = await S(p, async () => ({ on: window.__mpc.profe.on, meta: await window.__mpc.db.getMeta('profe'), fab: !!document.querySelector('.profe-fab'), btn: document.querySelector('.profe-toggle')?.textContent.trim() }));
+    await act(p, 'profe-toggle');
+    const back = await waitSaid('voz_activada', 5000);
+    rec(F, 'Se puede apagar (se guarda y desaparece el botón) y al encenderla saluda', !off.on && off.meta?.on === false && !off.fab && /no/.test(off.btn) && back, JSON.stringify({ ...off, back }));
+
+    // atril «Te espero»: prepara, corrige la nota equivocada por su nombre y no se oye a sí misma
+    await act(p, 'go-repertorio');
+    await p.waitForSelector('.piece-card');
+    await act(p, 'open-piece', 'luces');
+    await p.waitForSelector('#score svg');
+    await act(p, 'atril');
+    await p.waitForSelector('.at-mode', { timeout: 20000 });
+    await S(p, () => { window.__mpc.AT.sim = true; }); // lo que «oye» lo pone la prueba, no el micrófono de imitación
+    await act(p, 'atril-go', 'espera');
+    await p.waitForTimeout(600);
+    if (await p.locator('.modal [data-ok]').count()) await p.click('.modal [data-ok]');
+    const prep = await waitSaid('prep_saxo', 15000);
+    const listening = await waitFor(p, () => window.__mpc.AT.state === 'play' && !!window.__mpc.AT.f && !window.__mpc.profe.speaking(), 30000);
+    if (!listening) throw new Error('el atril no llega a escuchar: ' + JSON.stringify(await S(p, () => ({ st: window.__mpc.AT.state, f: !!window.__mpc.AT.f, said: window.__said, modal: document.querySelector('.modal')?.textContent?.slice(0, 80) }))));
+    // la profe no corrige justo después de hablar ni antes de la pista de «atascada»: se adelanta su reloj
+    await S(p, () => { window.__mpc.profe.lastEnd = 0; window.__mpc.AT.hintAt = performance.now() + 60000; });
+    const wrong = await S(p, async () => {
+      const M = window.__mpc; M.AT.sim = true;
+      const want = M.AT.f.current.midi;
+      for (let t = 0; t < 40 && !M.profe.speaking(); t++) { M.atrilFeed({ midi: want + 2, rms: 0.2, t: performance.now() }); await new Promise((r) => setTimeout(r, 16)); }
+      const speaking = M.profe.speaking();
+      // mientras habla, aunque suene la nota buena no avanza (es la profe, no ella)
+      for (let t = 0; t < 14; t++) { M.atrilFeed({ midi: want, rms: 0.2, t: performance.now() }); await new Promise((r) => setTimeout(r, 16)); }
+      return { speaking, pos: M.AT.f.pos, cur: M.profe.cur?.id || '', name: M.S.pieceShowParsed.order[M.AT.f.current.i].name };
+    });
+    rec(F, '«Te espero»: la profe prepara («coge el saxo»), dice qué nota buscar cuando se equivoca y, mientras habla, no se confunde con el saxo',
+      prep && listening && wrong.speaking && wrong.pos === 0 && wrong.cur.startsWith('mal_'), JSON.stringify({ prep, listening, ...wrong, said: (await said()).slice(-4) }));
+
+    // tocar toda la canción un poco alta (+25 cents): al final felicita y da el consejo de no morder
+    const fin = await S(p, async () => {
+      const M = window.__mpc;
+      while (M.profe.speaking()) await new Promise((r) => setTimeout(r, 50));
+      let n = 0;
+      while (M.AT.f && !M.AT.f.done && n < 400) {
+        if (M.profe.speaking()) { await new Promise((r) => setTimeout(r, 50)); continue; }
+        const m = M.AT.f.current.midi;
+        for (let t = 0; t < 14; t++) { M.atrilFeed({ midi: m + 0.25, rms: 0.2, t: performance.now() }); await new Promise((r) => setTimeout(r, 16)); }
+        for (let t = 0; t < 4; t++) { M.atrilFeed({ midi: null, rms: 0, t: performance.now() }); await new Promise((r) => setTimeout(r, 16)); }
+        n++;
+      }
+      return { n, state: M.AT.state, stars: M.AT.stars };
+    });
+    const praised = await waitFor(p, () => window.__said.some((s) => /^fin_/.test(s)), 15000);
+    const advice = await waitSaid('nota_alta_saxo', 30000);
+    const hito = await waitSaid('hito_primera', 30000);
+    rec(F, 'Al acabar felicita según las estrellas, le da un consejo con lo medido (notas altas → no morder) y celebra su primera estrella',
+      fin.state === 'done' && praised && advice && hito, JSON.stringify({ ...fin, said: (await said()).slice(-5) }));
+
+    // las frases con su nombre vienen del ordenador de casa (con la clave) y se usan si el nombre coincide
+    await act(p, 'atril-exit');
+    const sync = await p.evaluate(async ({ u, k }) => {
+      const M = window.__mpc;
+      M.S.srv = { u, k };
+      const r = await M.profeSync();
+      const named = M.profe.namedOk();
+      M.profe.stop();
+      const ok = await M.profe.say('hola_manana', { prio: 3 });
+      const src = window.__said[window.__said.length - 1];
+      M.profe.setKid('Otra'); const other = M.profe.namedOk(); M.profe.setKid('Lucía');
+      return { r, named, ok, src, other, stored: !!(await M.db.getMeta('voz:hola_manana'))?.data };
+    }, { u: `http://127.0.0.1:${PORT_VOZ}`, k: KEY }).catch((e) => ({ err: e.message }));
+    rec(F, 'Las frases con su nombre las da el ordenador de casa con la clave, se guardan en la tablet y solo se usan si el nombre coincide (Lucía = Lucia)',
+      sync.r?.ok && sync.r.n === 2 && sync.named && sync.ok && sync.src === 'blob:hola_manana' && !sync.other && sync.stored, JSON.stringify(sync));
+
+    // afinador: dice el consejo en voz alta
+    await p.goto(URL0);
+    await p.waitForSelector('[data-act="go-afinador"]');
+    await p.mouse.click(8, 8); // primer toque (en una esquina vacía)
+    await act(p, 'go-afinador');
+    const tuned = await waitFor(p, () => window.__said.some((s) => /^afin_/.test(s)), 30000);
+    rec(F, 'Afinador: la profe dice el consejo (más alta, más baja, afinado)', tuned, JSON.stringify((await said()).filter((s) => /^afin_|guia_afin/.test(s))));
+    rec(F, 'Sin errores de JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
+  } catch (e) {
+    rec(F, 'Recorrido completo', false, e.message.split('\n')[0]);
+    await p.screenshot({ path: join(ROOT, 'test-results', 'fallo_profe.png') }).catch(() => {});
+  } finally { await b.close(); casa.close(); }
+}
+
+const flows = { profe: flowProfe, sync: flowSync, pelicula: flowPelicula, partituras: flowPartituras, sacar: flowSacar, compartir: flowCompartir, casa: flowCasa, buscar: flowBuscar, atril: flowAtril, instrumentos: flowInstrumentos, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
 for (const [k, f] of Object.entries(flows)) if (!only || only === k) await f();
 srv.close();
 

@@ -75,7 +75,11 @@ export const profe = {
     if (!this.on || !id) return Promise.resolve(false);
     if (Array.isArray(id)) id = this.pick(id);
     if (!id || !this.has(id)) return Promise.resolve(false);
-    if (!this.unlocked) { if (early) this.pending = { id, opts, t: now() }; return Promise.resolve(false); }
+    if (!this.unlocked) {
+      if (early) this.pending = { id, opts, t: now() };
+      else if (queue && this.pending) this.next = { id, opts: { ...opts, queue: false } }; // detrás del saludo
+      return Promise.resolve(false);
+    }
     if (this.cur && this.speaking()) {
       if (queue) { this.next = { id, opts: { ...opts, queue: false } }; return Promise.resolve(false); }
       if (prio <= this.cur.prio) return Promise.resolve(false);
