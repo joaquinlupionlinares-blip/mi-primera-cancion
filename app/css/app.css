@@ -539,4 +539,10 @@ details.more[open] > summary::after { transform: rotate(180deg); }
 /* el botón que Corchi le dice que pulse */
 .corchi-mira { position: relative; z-index: 2; animation: corchi-mira 1s ease-in-out 8; outline: 4px solid #ffc400; outline-offset: 3px; }
 @keyframes corchi-mira { 50% { outline-color: rgba(255, 196, 0, .25); transform: scale(1.04); } }
+.corchi-log { text-align: left; font-size: 14px; margin: 4px 0 8px; }
+.corchi-log summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.corchi-log ul { list-style: none; padding: 0; margin: 6px 0; max-height: 220px; overflow: auto; }
+.corchi-log li { padding: 4px 0; border-bottom: 1px solid rgba(0, 0, 0, .06); }
+.corchi-log li.no { color: #b3261e; }
+.corchi-log small { opacity: .6; margin-right: 4px; }
 .home-links .profe-toggle { grid-column: 1 / -1; }

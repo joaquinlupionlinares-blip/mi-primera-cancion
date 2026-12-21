@@ -1539,6 +1539,27 @@ async function flowCorchi() {
       && r.said.join() === 'corchi_gracias,corchi_nohice,corchi_no_entiendo,guia_home,corchi_vale,r_mias';
     rec(F, 'No se activa si no la llaman; «gracias», «¿cómo lo he hecho?», «calla» (corta lo que dice) y «¿dónde están mis canciones?»', okR, JSON.stringify(r));
 
+    // lo que le han dicho, en «Para mayores» (para ajustarla a la voz de la niña): solo lo que iba para ella
+    await S(p, async () => { const C = window.__mpc.corchi; C.heardText('corcho [unk] papá [unk]'); for (let i = 0; i < 300 && window.__mpc.profe.speaking(); i++) await new Promise((ok) => setTimeout(ok, 100)); C.atentoHasta = 0; });
+    await p.waitForTimeout(1300);
+    await act(p, 'adults');
+    await p.waitForSelector('.modal .corchi-log');
+    const lg = await S(p, async () => {
+      const d = document.querySelector('.modal .corchi-log');
+      const items = [...d.querySelectorAll('li')].map((li) => li.textContent.replace(/^\S+ \S+ /, ''));
+      return { summary: d.querySelector('summary').textContent, items, no: d.querySelectorAll('li.no').length, saved: (await window.__mpc.db.getMeta('corchiOido'))?.length, txt: d.textContent };
+    });
+    const okLog = lg.items.length === 8 && lg.saved === 8 && lg.no === 1 && /8 veces, entendió 7/.test(lg.summary) && /«Corchi … papá …» → ❓ no lo entendió/.test(lg.items[0])
+      && lg.items.some((x) => /«Corchi dónde están mis canciones» → sus canciones/.test(x)) && !/mamá/.test(lg.txt);
+    await p.click('.modal .corchi-log summary');
+    await p.click('.modal [data-corchi-borrar]');
+    await p.waitForTimeout(300);
+    const borrado = await S(p, async () => ({ list: !!document.querySelector('.modal .corchi-log'), saved: (await window.__mpc.db.getMeta('corchiOido'))?.length, mem: window.__mpc.corchi.log.length }));
+    rec(F, '«Para mayores» enseña lo que le dijeron a Corchi y qué entendió (marca lo que no; nunca lo que no iba para ella), se guarda en la tablet y se puede borrar',
+      okLog && !borrado.list && borrado.saved === 0 && borrado.mem === 0, JSON.stringify({ ...lg, txt: undefined, borrado }));
+    await p.click('.modal [data-close]');
+    await p.waitForTimeout(300);
+
     // apagarla desde «Para mayores»
     await act(p, 'adults');
     await p.waitForSelector('.modal [data-corchi]');

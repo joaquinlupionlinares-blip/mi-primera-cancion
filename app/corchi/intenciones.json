@@ -6,7 +6,7 @@
   {"id": "repetir", "palabras": ["repite", "repítelo", "repetir", "no te he oído"]},
   {"id": "gracias", "palabras": ["gracias"]},
   {"id": "comolohice", "palabras": ["hecho", "qué tal", "salido", "me ha salido"]},
-  {"id": "afinar", "palabras": ["afinar", "afina", "afinador", "afinado", "afinación", "desafinado"]},
+  {"id": "afinar", "palabras": ["afinar", "afina", "afinado", "afinación", "desafinado"]},
   {"id": "grabar", "palabras": ["grabar", "grabo", "graba", "grabación", "grabarlo", "grabas", "grabarla"]},
   {"id": "sacar", "palabras": ["sacar", "saco", "saca", "escribir", "escribe", "escribes", "sacas", "escribo"]},
   {"id": "buscar", "palabras": ["buscar", "busco", "busca", "encontrar", "encuentro", "buscas"]},

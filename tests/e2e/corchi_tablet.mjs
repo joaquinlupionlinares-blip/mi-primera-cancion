@@ -49,6 +49,7 @@ const tapAt = async (x, y) => { for (const type of ['mousePressed', 'mouseReleas
 const shot = async (f) => { const r = await c.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(OUT, f), Buffer.from(r.data, 'base64')); };
 const estado = () => ev(async () => { const m = window.__mpc; const pv = await m.db.getMeta('profeVisto'); const kid = await m.db.getMeta('kid'); const pr = await m.db.getMeta('profe'); return { nombre: kid?.name || '', hola: !!pv?.hola, profeOn: pr?.on !== false, corchi: await m.db.getMeta('corchi') }; });
 
+let logAntes = null;
 try {
   // 1) que mande la v20
   let ver = '';
@@ -62,6 +63,8 @@ try {
   const hasCorchi = await ev(() => !!window.__mpc?.corchi);
   rec('La app publicada en la tablet ya es la v20 (con Corchi)', hasCorchi, ver);
   const antes = await estado();
+  // su lista de «lo que le han dicho a Corchi»: las frases de esta prueba no deben quedarse en ella
+  logAntes = await ev(async () => (await window.__mpc.db.getMeta('corchiOido')) || []);
   console.log('estado antes:', JSON.stringify(antes));
   const perm = await ev(async () => (await navigator.permissions.query({ name: 'microphone' })).state);
   rec('Permiso de micrófono de la app publicada', perm === 'granted', perm);
@@ -109,10 +112,26 @@ try {
   const st2 = await ev(() => window.__mpc.corchi.state);
   const res = await ev(() => performance.getEntriesByType('resource').filter((e) => /modelo-es/.test(e.name)).map((e) => ({ t: Math.round(e.duration), tx: e.transferSize, sw: e.workerStart > 0 })));
   rec('Al abrirla otra vez arranca sin volver a bajarlo de internet', ok2 >= 0 && st2 === 'escucha', `${((Date.now() - t1) / 1000).toFixed(1)} s · ${JSON.stringify(res)}`);
+  // «Para mayores» enseña lo que le dijeron (aquí, las frases de la prueba)
+  await ev(() => window.__mpc.A.adults());
+  await waitFor(() => !!document.querySelector('.modal .corchi-log'), 10000);
+  await ev(() => { const d = document.querySelector('.modal .corchi-log'); if (d) d.open = true; });
+  await sleep(600);
+  const lg = await ev(() => ({ n: document.querySelectorAll('.modal .corchi-log li').length, sum: document.querySelector('.modal .corchi-log summary')?.textContent }));
+  rec('«Para mayores» enseña lo que le han dicho a Corchi y qué entendió', lg.n > 0, JSON.stringify(lg));
+  await ev(() => document.querySelector('.modal .corchi-log')?.scrollIntoView({ block: 'center' }));
+  await sleep(400);
+  await shot('3_para_mayores.png');
+  await ev(() => document.querySelector('.modal [data-close]')?.click());
+  // deja su lista como estaba
+  await sleep(1500);
+  const logOk = await ev(async (l) => { const C = window.__mpc.corchi; clearTimeout(C._logT); C.log = l.slice(); await window.__mpc.db.setMeta('corchiOido', l); return ((await window.__mpc.db.getMeta('corchiOido')) || []).length === l.length; }, logAntes);
+  rec('Su lista queda como estaba (sin las frases de la prueba)', logOk, `${logAntes.length} frases suyas`);
   const despues = await estado();
   console.log('estado después:', JSON.stringify(despues));
   rec('El estado para el vídeo sigue igual (nombre, profe sin presentarse, profe encendida)', despues.nombre === antes.nombre && despues.hola === antes.hola && despues.profeOn === antes.profeOn, JSON.stringify(despues));
 } finally {
+  if (logAntes) await ev(async (l) => { const C = window.__mpc.corchi; clearTimeout(C._logT); C.log = l.slice(); await window.__mpc.db.setMeta('corchiOido', l); }, logAntes).catch(() => {});
   c.close();
   await br.send('Target.closeTarget', { targetId: tid }).catch(() => {});
   br.close();
