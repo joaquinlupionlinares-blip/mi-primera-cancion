@@ -2,12 +2,14 @@
 // Comparte los datos de la app publicada: no cambia el nombre ni la presentación de la profe (lo comprueba).
 // Uso: node tests/e2e/corchi_tablet.mjs [carpeta de capturas]. Requisitos: tablet autorizada (adb devices → device).
 import { execFileSync } from 'node:child_process';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ADB = join(process.env.LOCALAPPDATA, 'Android', 'Sdk', 'platform-tools', 'adb.exe');
 const adb = (...a) => execFileSync(ADB, a, { encoding: 'utf8' }).trim();
 const URL0 = 'https://joaquinlupionlinares-blip.github.io/mi-primera-cancion/';
+// la versión que se espera publicada: la de este ordenador
+const VER = readFileSync(new URL('../../app/sw.js', import.meta.url), 'utf8').match(/VERSION = '([^']+)'/)[1];
 const OUT = process.argv[2] || 'test-results/corchi_tablet';
 mkdirSync(OUT, { recursive: true });
 const CDP = 9333, base = `http://127.0.0.1:${CDP}`;
@@ -56,12 +58,12 @@ try {
   for (let i = 0; i < 6; i++) {
     await waitFor(() => !!window.__mpc, 20000);
     ver = await ev(async () => (await caches.keys()).join(',') + ' | ctl=' + !!navigator.serviceWorker.controller);
-    const v20 = await ev(async () => { const r = await fetch('sw.js', { cache: 'no-store' }); const t = await r.text(); return /mpc-v20/.test(t) && !!(await caches.keys()).find((k) => /v20/.test(k)); });
+    const v20 = await ev(async (v) => { const r = await fetch('sw.js', { cache: 'no-store' }); const t = await r.text(); return t.includes(`'${v}'`) && (await caches.keys()).includes(v); }, VER);
     if (v20 && await ev(() => !!window.__mpc?.corchi)) break;
     await sleep(3000); await c.send('Page.reload'); await sleep(2000);
   }
   const hasCorchi = await ev(() => !!window.__mpc?.corchi);
-  rec('La app publicada en la tablet ya es la v20 (con Corchi)', hasCorchi, ver);
+  rec(`La app publicada en la tablet ya es la ${VER} (con Corchi)`, hasCorchi && ver.includes(VER), ver);
   const antes = await estado();
   // su lista de «lo que le han dicho a Corchi»: las frases de esta prueba no deben quedarse en ella
   logAntes = await ev(async () => (await window.__mpc.db.getMeta('corchiOido')) || []);
