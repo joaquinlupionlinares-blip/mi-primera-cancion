@@ -16,3 +16,8 @@ tools/voz/muestras/
 tools/voz/salida/
 tools/voz/*.log
 entrega/voz_profe/
+tools/corchi/descargas/
+tools/corchi/prueba_tablet/modelo-es.tar.gz
+tools/corchi/prueba_tablet/vosk.js
+tools/corchi/prueba_tablet/*.wav
+tools/corchi/prueba_tablet/intenciones.json

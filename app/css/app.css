@@ -532,4 +532,11 @@ details.more[open] > summary::after { transform: rotate(180deg); }
 /* la profe: botón para que vuelva a explicar la pantalla */
 .profe-fab { position: fixed; right: 14px; bottom: calc(var(--safe-b) + 104px); z-index: 60; width: 54px; height: 54px; border-radius: 50%; border: 0; background: #fff; box-shadow: 0 6px 18px rgba(64, 40, 140, .25); font-size: 26px; display: grid; place-items: center; cursor: pointer; }
 .profe-fab:active { transform: scale(.94); }
+/* Corchi escuchando: una orejita; al oír «Corchi», el botón se ilumina */
+.profe-fab[data-corchi="escucha"]::after, .profe-fab[data-corchi="atento"]::after { content: "👂"; position: absolute; right: -4px; top: -6px; font-size: 18px; background: #fff; border-radius: 50%; width: 24px; height: 24px; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(64, 40, 140, .25); }
+.profe-fab[data-corchi="atento"] { background: #ffe9a8; box-shadow: 0 0 0 6px rgba(255, 196, 0, .45), 0 6px 18px rgba(64, 40, 140, .25); animation: corchi-atento 1.1s ease-in-out infinite; }
+@keyframes corchi-atento { 50% { box-shadow: 0 0 0 12px rgba(255, 196, 0, .15), 0 6px 18px rgba(64, 40, 140, .25); } }
+/* el botón que Corchi le dice que pulse */
+.corchi-mira { position: relative; z-index: 2; animation: corchi-mira 1s ease-in-out 8; outline: 4px solid #ffc400; outline-offset: 3px; }
+@keyframes corchi-mira { 50% { outline-color: rgba(255, 196, 0, .25); transform: scale(1.04); } }
 .home-links .profe-toggle { grid-column: 1 / -1; }

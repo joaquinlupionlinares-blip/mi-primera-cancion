@@ -6,7 +6,7 @@
   "description": "App web para ensayar violín, piano y voz, y crear canciones desde el móvil.",
   "scripts": {
     "serve": "node tools/serve.mjs",
-    "test": "node --test tests/unit/",
+    "test": "node --test \"tests/unit/*.test.mjs\"",
     "test:e2e": "node tests/e2e/run.mjs",
     "build:basic-pitch": "node tools/basic-pitch/build.mjs"
   },

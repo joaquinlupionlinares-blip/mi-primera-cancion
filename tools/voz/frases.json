@@ -1,7 +1,7 @@
 {
  "_nota": "Frases de la profesora. txt: versión sin nombre (va en la app publicada). con: versión con el nombre (se genera aparte, privada, solo en el ordenador de casa). {N} se cambia por el nombre al generar. Las de notas se generan solas (ver NOTAS).",
  "frases": [
-  {"id": "hola_primera", "cat": "bienvenida", "txt": "¡Hola! Soy tu profe de música. Voy a estar contigo mientras practicas: te explico cada cosa, te escucho y te ayudo. ¿Empezamos?", "con": "¡Hola, {N}! Soy tu profe de música. Voy a estar contigo mientras practicas: te explico cada cosa, te escucho y te ayudo. ¿Empezamos?"},
+  {"id": "hola_primera", "cat": "bienvenida", "txt": "¡Hola! Soy Corchi, tu profe de música. Voy a estar contigo mientras practicas: te explico cada cosa, te escucho y te ayudo. Si necesitas algo, di Corchi, y pregúntame. ¿Empezamos?", "con": "¡Hola, {N}! Soy Corchi, tu profe de música. Voy a estar contigo mientras practicas: te explico cada cosa, te escucho y te ayudo. Si necesitas algo, di Corchi, y pregúntame. ¿Empezamos?"},
   {"id": "hola_manana", "cat": "bienvenida", "txt": "¡Buenos días! ¿Qué tocamos hoy?", "con": "¡Buenos días, {N}! ¿Qué tocamos hoy?"},
   {"id": "hola_tarde", "cat": "bienvenida", "txt": "¡Buenas tardes! ¿Qué te apetece tocar?", "con": "¡Buenas tardes, {N}! ¿Qué te apetece tocar?"},
   {"id": "hola_noche", "cat": "bienvenida", "txt": "¡Buenas noches! Un ratito de música antes de dormir, ¿vale? Tocamos suave.", "con": "¡Buenas noches, {N}! Un ratito de música antes de dormir, ¿vale? Tocamos suave."},
@@ -107,7 +107,27 @@
   {"id": "c_estudio_descanso", "cat": "consejo", "txt": "Consejo de la profe: si te cansas o te duelen los labios, descansa un minuto. Descansar también es practicar."},
 
   {"id": "voz_activada", "cat": "ajustes", "txt": "¡Aquí estoy! Te acompaño mientras tocas.", "con": "¡Aquí estoy, {N}! Te acompaño mientras tocas."},
-  {"id": "ayuda_repite", "cat": "ajustes", "txt": "Te lo explico otra vez."}
+  {"id": "ayuda_repite", "cat": "ajustes", "txt": "Te lo explico otra vez."},
+  {"id": "corchi_llamada", "cat": "corchi", "txt": "¿Sí? Dime.", "con": "¿Sí, {N}? Dime."},
+  {"id": "corchi_hola", "cat": "corchi", "txt": "¡Hola! Aquí estoy. Pregúntame lo que quieras.", "con": "¡Hola, {N}! Aquí estoy. Pregúntame lo que quieras."},
+  {"id": "corchi_no_entiendo", "cat": "corchi", "txt": "Perdona, no te he entendido. Prueba a decir: Corchi, ¿cómo afino?", "con": "Perdona, {N}, no te he entendido. Prueba a decir: Corchi, ¿cómo afino?"},
+  {"id": "corchi_ayuda", "cat": "corchi", "txt": "Puedes preguntarme cómo afinar, cómo ensayar, dónde están tus canciones o cómo sacar una canción nueva. Solo di Corchi, y pregúntame.", "con": "{N}, puedes preguntarme cómo afinar, cómo ensayar, dónde están tus canciones o cómo sacar una canción nueva. Solo di Corchi, y pregúntame."},
+  {"id": "corchi_gracias", "cat": "corchi", "txt": "¡De nada! Para eso estoy.", "con": "¡De nada, {N}! Para eso estoy."},
+  {"id": "corchi_vale", "cat": "corchi", "txt": "Vale, me callo."},
+  {"id": "corchi_vamos", "cat": "corchi", "txt": "¡Vamos!", "con": "¡Vamos, {N}!"},
+  {"id": "corchi_nohice", "cat": "corchi", "txt": "Todavía no te he oído tocar. Toca una canción en el atril, y te lo digo.", "con": "Todavía no te he oído tocar, {N}. Toca una canción en el atril, y te lo digo."},
+  {"id": "r_afinar", "cat": "corchi", "txt": "Para afinar, en el inicio pulsa Afinar el saxo. ¿Te llevo? Di: vamos.", "con": "{N}, para afinar, en el inicio pulsa Afinar el saxo. ¿Te llevo? Di: vamos."},
+  {"id": "r_ensayar", "cat": "corchi", "txt": "Para ensayar, pulsa Ensayar, elige una base y toca encima. ¿Te llevo? Di: vamos.", "con": "{N}, para ensayar, pulsa Ensayar, elige una base y toca encima. ¿Te llevo? Di: vamos."},
+  {"id": "r_canciones", "cat": "corchi", "txt": "Tus partituras están en Tocar canciones. ¿Te llevo? Di: vamos.", "con": "{N}, tus partituras están en Tocar canciones. ¿Te llevo? Di: vamos."},
+  {"id": "r_buscar", "cat": "corchi", "txt": "Escribe el nombre de la canción arriba, en Busca una canción. Te la busco enseguida.", "con": "{N}, escribe el nombre de la canción arriba, en Busca una canción. Te la busco enseguida."},
+  {"id": "r_sacar", "cat": "corchi", "txt": "Escribe el nombre de la canción en Busca una canción. Si no la tengo, la escucho y te escribo la partitura.", "con": "{N}, escribe el nombre de la canción en Busca una canción. Si no la tengo, la escucho y te escribo la partitura."},
+  {"id": "r_crear", "cat": "corchi", "txt": "Para inventar tu propia canción, pulsa Crear una canción. ¿Te llevo? Di: vamos.", "con": "{N}, para inventar tu propia canción, pulsa Crear una canción. ¿Te llevo? Di: vamos."},
+  {"id": "r_mias", "cat": "corchi", "txt": "Las canciones que has creado están en Mis canciones. ¿Te llevo? Di: vamos.", "con": "{N}, las canciones que has creado están en Mis canciones. ¿Te llevo? Di: vamos."},
+  {"id": "r_grabar", "cat": "corchi", "txt": "Para grabarte, entra en Ensayar, elige una base y pulsa grabar. Luego te puedes escuchar.", "con": "{N}, para grabarte, entra en Ensayar, elige una base y pulsa grabar. Luego te puedes escuchar."},
+  {"id": "r_facil", "cat": "corchi", "txt": "Si te cuesta, abre la canción y elige Más fácil. Tiene menos notas, pero el mismo ritmo.", "con": "{N}, si te cuesta, abre la canción y elige Más fácil. Tiene menos notas, pero el mismo ritmo."},
+  {"id": "r_lento", "cat": "corchi", "txt": "En el atril, con Con música, pulsa Lento, y la canción irá más despacio. Y con Te espero, vas a tu ritmo.", "con": "{N}, en el atril, con Con música, pulsa Lento, y la canción irá más despacio. Y con Te espero, vas a tu ritmo."},
+  {"id": "r_atril", "cat": "corchi", "txt": "El atril pone la partitura grande, para tocar con la tablet delante. Con Te espero, te escucho y avanzo cuando tocas bien cada nota.", "con": "{N}, el atril pone la partitura grande, para tocar con la tablet delante. Con Te espero, te escucho y avanzo cuando tocas bien cada nota."},
+  {"id": "r_digitacion", "cat": "corchi", "txt": "Al lado de cada nota tienes el dibujo de los dedos: los círculos rellenos son las llaves que tienes que tapar.", "con": "{N}, al lado de cada nota tienes el dibujo de los dedos: los círculos rellenos son las llaves que tienes que tapar."}
  ],
  "notas": {
   "_nota": "Por cada nota se generan tres frases. {X} = el nombre hablado de la nota.",

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prueba de Corchi</title>
+<style>body{font:18px system-ui;margin:24px}pre{white-space:pre-wrap}</style></head>
+<body><h1>Prueba de Corchi (reconocedor sin internet)</h1><pre id="out">cargando…</pre>
+<script src="vosk.js"></script>
+<script>
+// Carga el modelo en la tablet y le pasa frases grabadas como si llegaran del micrófono (en trozos, a 48 kHz),
+// con la corrección «agravar» de la voz de niña. Mide: tiempo de carga, si acierta, y cuánto tarda en contestar.
+const out = document.getElementById('out');
+const log = (s) => { out.textContent += '\n' + s; };
+window.__res = { fase: 'cargando' };
+(async () => {
+  try {
+    const AGRAVAR = 1.25;
+    const reglas = await (await fetch('intenciones.json')).json();
+    const words = new Set([...reglas.despertar, ...reglas.relleno]);
+    for (const it of reglas.intenciones) for (const p of it.palabras) p.split(' ').forEach((w) => words.add(w));
+    const gram = JSON.stringify([...words, '[unk]']);
+    const t0 = performance.now();
+    const model = await Vosk.createModel('modelo-es.tar.gz');
+    const carga = Math.round(performance.now() - t0);
+    out.textContent = `modelo cargado en ${carga} ms`;
+    window.__res = { fase: 'probando', carga, frases: [] };
+    const ctx = new AudioContext({ sampleRate: 48000 });
+    for (const n of ['corchi_afinar', 'corchi_ensayar', 'corchi_mias', 'corchi_solo', 'mama', 'corchi_buscar']) {
+      const buf = await ctx.decodeAudioData(await (await fetch(n + '.wav')).arrayBuffer());
+      const x = buf.getChannelData(0);
+      const rec = new model.KaldiRecognizer(48000 / AGRAVAR, gram);
+      const textos = [];
+      let resolveFinal; const fin = new Promise((r) => { resolveFinal = r; });
+      rec.on('result', (m) => { const t = m.result?.text || ''; if (t) textos.push(t); });
+      const tA = performance.now();
+      // como el micrófono: trozos de 4096 muestras al ritmo real (85 ms cada uno)
+      for (let i = 0; i < x.length; i += 4096) {
+        rec.acceptWaveformFloat(x.slice(i, i + 4096), 48000 / AGRAVAR);
+        await new Promise((r) => setTimeout(r, 4096 / 48));
+      }
+      const tB = performance.now();
+      rec.on('result', () => resolveFinal());
+      rec.retrieveFinalResult();
+      await Promise.race([fin, new Promise((r) => setTimeout(r, 8000))]);
+      const tardaFin = Math.round(performance.now() - tB);
+      rec.remove();
+      const r = { frase: n, oye: textos.join(' | '), dura: +(x.length / 48000).toFixed(2), tardaFin, total: Math.round(performance.now() - tA) };
+      window.__res.frases.push(r);
+      log(JSON.stringify(r));
+    }
+    window.__res.fase = 'hecho';
+    log('hecho');
+  } catch (e) { window.__res = { fase: 'error', error: String(e && e.stack || e) }; log('ERROR ' + e); }
+})();
+</script></body></html>

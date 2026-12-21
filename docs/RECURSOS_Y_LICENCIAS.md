@@ -16,6 +16,8 @@ Muestras descartadas al verificar el tono: violín Sol3 *p*, contrabajo Mi1 y co
 
 | Basic Pitch 1.0.1 (`app/vendor/basic-pitch/`: código y modelo) | «Sacar la partitura»: detecta las notas de un audio dentro del móvil | Spotify AB | Apache 2.0 (texto en `LICENSE-basic-pitch.txt`, aviso en `NOTICE.txt`) | https://github.com/spotify/basic-pitch-ts (paquete npm `@spotify/basic-pitch`) | Empaquetado con esbuild (`tools/basic-pitch/build.mjs`); la exportación a MIDI se sustituye por un módulo vacío |
 | TensorFlow.js 3.21 (núcleo, convertidor, motores WebGL y CPU; dentro de `basic-pitch.js`) | Ejecuta el modelo de Basic Pitch | Google LLC | Apache 2.0 (avisos originales al final de `basic-pitch.js`) | https://github.com/tensorflow/tfjs | Solo las partes que usa Basic Pitch |
+| vosk-browser 0.0.8 (`app/corchi/vosk.js`, con Vosk en WebAssembly dentro) | Corchi: reconoce dentro del dispositivo lo que la niña le dice | ccoreilly y colaboradores; Vosk de Alpha Cephei | Apache 2.0 (texto en `app/corchi/LICENCIAS.txt`) | https://github.com/ccoreilly/vosk-browser (paquete npm `vosk-browser`) | Ninguno |
+| vosk-model-small-es-0.42 (`app/corchi/modelo-es.tar.gz`) | Modelo de español de Corchi (solo se descarga si Corchi escucha) | AC Technologies LLC (Alpha Cephei) | Apache 2.0 (texto en `app/corchi/LICENCIAS.txt`) | https://alphacephei.com/vosk/models | Reempaquetado de zip a tar.gz, sin cambios |
 
 ## Repertorio de «Tocar canciones» (`app/js/music/repertoire.js`)
 

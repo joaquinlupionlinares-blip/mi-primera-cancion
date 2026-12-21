@@ -1477,7 +1477,82 @@ async function flowProfe() {
   } finally { await b.close(); casa.close(); }
 }
 
-const flows = { profe: flowProfe, sync: flowSync, pelicula: flowPelicula, partituras: flowPartituras, sacar: flowSacar, compartir: flowCompartir, casa: flowCasa, buscar: flowBuscar, atril: flowAtril, instrumentos: flowInstrumentos, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
+async function flowCorchi() {
+  const F = 'Chromium · Corchi escucha';
+  // micrófono falso: «Corchi, ¿cómo afino el saxo?» con voz sintética acelerada (imita una niña), en bucle
+  const fake = join(ROOT, 'tests', 'fixtures', 'corchi_afinar.wav');
+  const { b, ctx, p, errors } = await newPage(chromium, devices['Galaxy Tab S4 landscape'], ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${fake}`, '--autoplay-policy=no-user-gesture-required']);
+  try {
+    await ctx.addInitScript(() => {
+      window.__profeOn = true; window.__corchiOn = true; window.__said = [];
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () { const s = String(this.src || ''); if (/voz\/|^blob:/.test(s)) window.__said.push(s.split('/').pop().split('?')[0].replace('.mp3', '')); return play.call(this); };
+    });
+    const said = () => S(p, () => window.__said.slice());
+    const st = () => S(p, () => ({ st: window.__mpc.corchi.state, mic: !!window.__mpc.corchi.stream, heard: window.__mpc.corchi.heard, screen: window.__mpc.S.screen }));
+    await p.goto(URL0);
+    await p.waitForSelector('#hello-name');
+    await waitFor(p, () => Object.keys(window.__mpc.profe.dur || {}).length > 0, 10000);
+    const before = await st();
+    await p.fill('#hello-name', 'Lucía');
+    await act(p, 'hello-ok'); // primer toque
+    await p.waitForTimeout(800);
+    await S(p, () => window.__mpc.profe.stop());
+    const t0 = Date.now();
+    const listening = await waitFor(p, () => ['escucha', 'atento'].includes(window.__mpc.corchi.state), 90000);
+    // (Playwright da la página por «tocada» al navegar, así que aquí no se puede imitar el «antes del primer toque»)
+    rec(F, 'Carga el reconocedor dentro del navegador y escucha en la portada (con permiso de micrófono); no abre el micrófono antes de estar listo', !before.mic && listening, JSON.stringify({ antes: before, ahora: await st(), cargaMs: Date.now() - t0 }));
+
+    const answered = await waitFor(p, () => window.__said.includes('r_afinar'), 60000);
+    const info = { ...(await st()), brilla: await S(p, () => !!document.querySelector('[data-act="go-afinador"].corchi-mira')), boton: await S(p, () => document.querySelector('.profe-fab')?.dataset.corchi) };
+    rec(F, 'Oye por el micrófono «Corchi, ¿cómo afino el saxo?», contesta cómo hacerlo y hace brillar el botón', answered && info.brilla && /corcho/.test(info.heard), JSON.stringify(info));
+
+    await waitFor(p, () => !window.__mpc.profe.speaking(), 20000);
+    await S(p, () => window.__mpc.corchi.heardText('vamos'));
+    const went = await waitFor(p, () => window.__mpc.S.screen === 'afinador', 5000);
+    await p.waitForTimeout(600);
+    const inTuner = await st();
+    rec(F, 'Si después dice «vamos» (sin repetir su nombre), la lleva al afinador; allí suelta el micrófono para el saxo', went && !inTuner.mic && inTuner.st === 'off' && (await said()).includes('corchi_vamos'), JSON.stringify(inTuner));
+
+    await S(p, () => { window.__mpc.profe.stop(); history.back(); });
+    const back = await waitFor(p, () => window.__mpc.S.screen === 'home' && ['escucha', 'atento'].includes(window.__mpc.corchi.state), 20000);
+    rec(F, 'Al volver a un menú vuelve a escuchar', back, JSON.stringify(await st()));
+
+    // más cosas que entiende (se le dan como las devuelve el reconocedor)
+    const r = await S(p, async () => {
+      const C = window.__mpc.corchi, P = window.__mpc.profe;
+      C.pause(); P.stop(); window.__said.length = 0;
+      const quiet = async () => { for (let i = 0; i < 300 && P.speaking(); i++) await new Promise((ok) => setTimeout(ok, 100)); C.atentoHasta = 0; };
+      const out = {};
+      out.mama = C.heardText('hola mamá que hay de comer'); await quiet();
+      out.gracias = C.heardText('corcho gracias'); await quiet();
+      out.hice = C.heardText('corcho cómo lo he hecho'); await quiet();
+      out.vamosSinOferta = C.heardText('corcho vamos'); await quiet();
+      P.say('guia_home', { prio: 3 }); await new Promise((ok) => setTimeout(ok, 600));
+      out.calla = C.heardText('corcho calla'); await quiet();
+      out.mias = C.heardText('corcho dónde están mis canciones');
+      out.brillaMias = !!document.querySelector('[data-act="go-canciones"].corchi-mira'); await quiet();
+      out.said = window.__said.slice();
+      return out;
+    });
+    const okR = r.mama === null && r.gracias === 'gracias' && r.hice === 'comolohice' && r.vamosSinOferta === 'llevame' && r.calla === 'callar' && r.mias === 'mias' && r.brillaMias
+      && r.said.join() === 'corchi_gracias,corchi_nohice,corchi_no_entiendo,guia_home,corchi_vale,r_mias';
+    rec(F, 'No se activa si no la llaman; «gracias», «¿cómo lo he hecho?», «calla» (corta lo que dice) y «¿dónde están mis canciones?»', okR, JSON.stringify(r));
+
+    // apagarla desde «Para mayores»
+    await act(p, 'adults');
+    await p.waitForSelector('.modal [data-corchi]');
+    await p.click('.modal [data-corchi]');
+    await p.waitForTimeout(500);
+    const offState = { ...(await st()), on: await S(p, () => window.__mpc.corchi.on), meta: await S(p, () => window.__mpc.db.getMeta('corchi')), fab: await S(p, () => document.querySelector('.profe-fab')?.dataset.corchi) };
+    rec(F, 'Se puede apagar en «Para mayores»: suelta el micrófono y se guarda', !offState.on && !offState.mic && offState.meta?.on === false && offState.fab === 'off', JSON.stringify(offState));
+    rec(F, 'Sin errores de JavaScript', errors.length === 0, errors.slice(0, 3).join(' | '));
+  } catch (e) {
+    rec(F, 'Recorrido', false, e.message.split('\n')[0]);
+  } finally { await b.close(); }
+}
+
+const flows = { profe: flowProfe, corchi: flowCorchi, sync: flowSync, pelicula: flowPelicula, partituras: flowPartituras, sacar: flowSacar, compartir: flowCompartir, casa: flowCasa, buscar: flowBuscar, atril: flowAtril, instrumentos: flowInstrumentos, webkit: flowWebkit, bases: flowBases, mezcla: flowMix };
 for (const [k, f] of Object.entries(flows)) if (!only || only === k) await f();
 srv.close();
 
