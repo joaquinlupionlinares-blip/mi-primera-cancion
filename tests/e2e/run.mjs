@@ -126,7 +126,7 @@ async function flowPelicula() {
     // otra versión conservando la anterior
     await p.click('[data-act=t-again]');
     await p.waitForSelector('[data-stop]', { timeout: 10000 });
-    await p.waitForTimeout(6000);
+    await p.waitForTimeout(10000); // dos compases de entrada y algo grabado
     await p.click('[data-stop]');
     await waitFor(p, () => window.__mpc.S.song.tracks[0].takes.length === 2, 10000);
     const versions = await S(p, () => window.__mpc.S.song.tracks[0].takes.map((k) => k.label));
@@ -424,8 +424,11 @@ async function flowPartituras() {
     rec(F, 'Digitaciones de saxofón de las notas de la canción', fing2.cards.length >= 5 && fing2.filled > 10, fing2.cards.join(' · '));
 
     await act(p, 'p-play');
-    const moving = await waitFor(p, () => !!document.querySelector('#score .abcjs-note.now'), 15000);
+    // durante la entrada la primera nota ya está marcada («Empieza en…»): se espera a que suene la canción
+    const counting = await waitFor(p, () => /Empieza en/.test(document.getElementById('playbtn')?.textContent || '') && !!document.querySelector('#score .abcjs-note.now'), 10000);
+    const moving = await waitFor(p, () => !!document.querySelector('#score .abcjs-note.now') && /Parar/.test(document.getElementById('playbtn')?.textContent || ''), 20000);
     const st = await S(p, () => ({ playing: window.__mpc.audio.transport.playing, parts: window.__mpc.audio.transport.o.arr.parts, bpm: window.__mpc.audio.transport.bpm, meter: window.__mpc.audio.transport.o.style.meter }));
+    rec(F, 'Al pulsar «Empezar»: cuenta atrás de dos compases con la primera nota ya marcada', counting);
     rec(F, 'Suena con base y melodía guía, y la nota que suena se marca en la partitura', moving && st.playing && st.parts.includes('guia') && st.bpm === 66, JSON.stringify(st));
     await act(p, 'p-tempo', 'lento');
     await p.waitForTimeout(3500);
